@@ -1,0 +1,186 @@
+# App requirements
+
+**Vision Controll:** to be decided
+
+**In one line:** a web app where groups write documents together without overwriting each other, using Git's ideas without Git's commands.
+
+**Problems it solves**
+
+- People overwrite each other's work.
+- People lose track of versions.
+
+**First users:** student groups writing papers (to be confirmed).
+
+**Status marks:** `[x]` built and tested, `[~]` designed only, `[ ]` not started. A `[x]` covers the logic or database. No working screens exist yet.
+
+---
+
+## 1. MVP features
+
+### Accounts
+
+- [~] Sign in with an email link (no password)
+- [~] Sign in with Google (needs Google Cloud setup, so add it after email links)
+- [x] Create a profile at first sign-in, with name and picture
+- [x] People can edit only their own name and picture
+- [ ] Sign out
+
+### Projects and members
+
+- [ ] List of my projects, with a "New project" button
+- [x] Create a project, and its creator becomes the owner
+- [~] Project page with Documents, Reviews, Members and Settings tabs
+- [x] Invite by link: owner only, expires after 7 days, can be turned off
+- [~] Join screen that shows the project name and who sent the invite
+- [x] Leave a project, or remove a member as the owner
+- [x] Hand ownership to another member (required before the owner can leave)
+- [x] Setting for who can merge: anyone (default), or only the owner after a review
+
+### Documents and drafts
+
+- [x] Create a document in a project
+- [x] Upload a document in a project
+- [x] Start a private draft from the main document, one open draft per person per document
+- [~] Editor with paragraphs, headings, bold and italic
+- [ ] Give every paragraph a permanent, unique ID, including after splitting and pasting
+- [x] Autosave the draft
+- [x] Save a version with a short note
+- [~] Notice when the main document has changed since the draft started
+- [x] Bring the main document's newer changes into a draft
+
+### Reviewing changes
+
+- [x] Side-by-side diff matched by paragraph, with changed words highlighted
+- [x] Detect moved paragraphs and formatting-only changes
+- [~] Diff screen in GitHub's colors, with + and − signs
+- [ ] Diff colors for dark mode
+- [ ] Single-column diff on phones
+
+### Merging
+
+- [x] Merge automatically when changes don't clash
+- [x] Detect conflicts when two people change the same paragraph
+- [~] Conflict screen: keep mine, keep theirs, or combine both
+- [x] Save nothing if someone else merged first, then merge again with the newest version
+- [x] Keep earlier conflict choices when merging again, if those paragraphs haven't changed
+
+### Owner review (when turned on)
+
+- [x] Submit a draft, which locks it
+- [x] Withdraw a submitted draft to keep writing
+- [x] Owner merges it, or sends it back with a required note
+- [~] "Waiting for your review" list
+- [x] Restoring old versions follows this setting too
+
+### Version history
+
+- [x] Every version records its author, date and note
+- [x] Layout for the version graph, showing the main document, drafts and merges
+- [~] History screen with the graph and each version's changes
+- [ ] Choose any two versions to compare
+- [x] Restore an old version by adding it on top, so nothing is deleted
+
+---
+
+## 2. Screens
+
+| Screen | Status |
+|---|---|
+| Sign in | Designed |
+| Join a project | Designed |
+| Project page (4 tabs) | Designed |
+| Draft editor | Designed |
+| Review changes | Designed |
+| Resolve a conflict | Designed |
+| Version history | Designed |
+| Submit for review, waiting, sent back | Designed |
+| Owner review | Designed |
+| My projects and New project | Not designed |
+| New document | Not designed |
+| Profile and sign out | Not designed |
+| Empty, loading and error states | Not designed |
+
+---
+
+## 3. Rules the app must follow
+
+1. Nobody edits the main document directly. Changes arrive through a merge or a restore.
+2. The app never discards someone's work silently. If it can't decide, it asks.
+3. A draft is private while its author is writing. Members can see it once it's submitted or merged.
+4. Members merge only their own drafts. The owner can also merge drafts submitted to them.
+5. A submitted draft is locked, so the owner merges exactly what they read.
+6. If a submitted draft conflicts with the main document, send it back so its author can resolve it.
+7. A draft with unsaved text can't be submitted or merged.
+8. When someone leaves, their merged work and name stay, but their access ends.
+9. Use plain words in the app: "draft" and "version", not "branch" and "commit".
+
+---
+
+## 4. Technical setup
+
+| Part | Choice |
+|---|---|
+| Platform | Web app |
+| Language | TypeScript |
+| Frontend | React, Next.js, Tailwind |
+| Editor | Tiptap |
+| Database and sign-in | Supabase (Postgres) |
+| Word-level diff | `jsdiff` |
+| Tests | Vitest |
+| Hosting | Vercel |
+
+### Security
+
+- [x] Only members can read a project
+- [x] All changes go through checked database functions, not direct table edits
+- [x] Document size limit (5 MB of text data)
+- [ ] Keep Supabase secret keys out of the browser and out of GitHub
+- [ ] Set up an email provider for sign-in links, since Supabase's built-in one is meant for testing
+- [ ] Set up database backups before real users join
+
+### Quality
+
+- [ ] Works with a keyboard and a screen reader
+- [ ] Works on phones for reading, reviewing and merging
+- [ ] Test two merges at the same moment on the real Supabase project
+- [ ] Test with a real group writing a real document
+
+---
+
+## 5. After the MVP
+
+In this order:
+
+1. Upload a Word file, with a preview of anything that couldn't be brought in, and download as Word
+2. Tables and images (view, move and delete at first)
+3. Equations (move up to second if engineering students are the first users)
+4. Re-upload a file edited in Word, as a draft
+5. Read-only link for a teacher or adviser
+6. "Ben is also editing this paragraph" warning
+7. Comments
+8. Files that can't be merged, such as CAD drawings, with check-out and version history
+
+**Not planned for now:** live co-editing, drafts of drafts, PDF import, and a desktop (.exe) app.
+
+---
+
+## 6. Still to decide
+
+- [ ] What is the app called?
+- [ ] Who is it for first: student groups in general, or engineering students?
+- [ ] Is this for a class, a thesis, or a public launch?
+- [ ] Who can rename or delete a project or document? (Not in the database yet)
+- [ ] Can someone discard a draft? (Not in the database yet)
+- [ ] What happens to a person's versions if they delete their account? (Not in the database yet)
+
+---
+
+## 7. Build order
+
+- [x] **Step 1:** version graph, merge and diff logic
+- [x] **Step 2:** database, access rules and owner review
+- [ ] **Step 3:** sign-in, projects page and editor
+- [ ] **Step 4:** diff, conflict, review and history screens
+- [ ] **Step 5:** test with a real group, fix problems, then launch
+
+**The MVP is done when** two people can change the same paragraph, resolve the conflict and merge, without losing any work and without help.
