@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { AuthorRing, Logo, RingLogo } from '@/components/landing/AuthorRing';
+import { Orchid } from '@/components/Orchid';
+import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
 import { Bento } from '@/components/landing/Bento';
 import { ProductPreview } from '@/components/landing/ProductPreview';
 import { Reveal } from '@/components/landing/Reveal';
@@ -31,7 +32,7 @@ export default function Landing() {
       </main>
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-8 text-sm text-muted">
         <span className="inline-flex items-center gap-2">
-          <Logo size={16} /> PepperBranch
+          <Orchid size={16} /> PepperBranch
         </span>
         <span>Write together without overwriting each other.</span>
       </footer>
@@ -43,7 +44,7 @@ function Nav() {
   return (
     <header className="glass sticky top-3 z-10 mx-3 mt-3 flex h-12 items-center justify-between gap-3 rounded-full px-2 text-[13px] lg:mx-auto lg:max-w-4xl">
       <Link href="/" className="inline-flex items-center gap-2 pl-2 text-sm font-semibold tracking-tight text-ink no-underline sm:pl-2.5">
-        <Logo size={20} /> PepperBranch
+        <Orchid size={20} /> PepperBranch
       </Link>
       <div className="flex items-center gap-1">
         {/* Same glass as the bar, a shade deeper on hover: a quiet pill that stays put. */}

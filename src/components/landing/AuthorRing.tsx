@@ -1,3 +1,5 @@
+import { OrchidShapes } from '@/components/Orchid';
+
 /**
  * Rings of dots running through the six author colours: the app's mark for
  * "everyone writes in their own colour". Shared with the signed-out screen's design.
@@ -42,28 +44,11 @@ export function AuthorRing({ className = '', children }: { className?: string; c
   );
 }
 
-/** The PepperBranch mark, sized to sit in the middle of an AuthorRing. */
+/** The orchid, in colour, sized to sit in the middle of an AuthorRing. */
 export function RingLogo() {
   return (
-    <g transform="translate(-24 -24) scale(2)" fill="none" strokeWidth="2.5">
-      <path d="M7 4v16" stroke="var(--ink)" />
-      <path d="M7 18c0-5 10-3 10-9" stroke="var(--accent)" />
-      <circle cx="7" cy="19" r="2.5" fill="var(--bg)" stroke="var(--ink)" />
-      <circle cx="7" cy="5" r="2.5" fill="var(--bg)" stroke="var(--ink)" />
-      <circle cx="17" cy="8" r="2.5" fill="var(--bg)" stroke="var(--accent)" />
+    <g transform="translate(0 2) scale(0.82)">
+      <OrchidShapes />
     </g>
-  );
-}
-
-/** The PepperBranch mark: a main line with a draft branching off it. */
-export function Logo({ size = 22 }: { size?: number }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={2.5}>
-      <path d="M7 4v16" stroke="var(--ink)" />
-      <path d="M7 18c0-5 10-3 10-9" stroke="var(--accent)" />
-      <circle cx="7" cy="19" r="2.5" fill="var(--surface-solid)" stroke="var(--ink)" />
-      <circle cx="7" cy="5" r="2.5" fill="var(--surface-solid)" stroke="var(--ink)" />
-      <circle cx="17" cy="8" r="2.5" fill="var(--surface-solid)" stroke="var(--accent)" />
-    </svg>
   );
 }
