@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Projects</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.proj{position:relative;display:flex;flex-direction:column;gap:14px;height:100%;padding:22px;transition:transform 220ms var(--ease-out),box-shadow 220ms var(--ease-out)}
+.proj h2{margin:0;font-size:1.2em;font-weight:600;letter-spacing:-0.015em}
+.proj h2 a{color:var(--ink);text-decoration:none}
+.proj h2 a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.proj p{margin:2px 0 0;color:var(--muted)}
+.proj .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.proj .tags{display:flex;flex-wrap:wrap;gap:6px}
+.chip.due{background:var(--accent);color:var(--on-accent);font-weight:600}
+@media (hover:hover) and (pointer:fine){.proj:hover{transform:translateY(-2px)}}
+.proj:has(a:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.proj a:focus-visible{outline:none}
+.grid .skel + .skel{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.proj:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="top" data-crumbs="Projects" data-user="ben"></header>
+<main class="wide">
+  <div class="page-head">
+    <div><h1>Your projects</h1><p class="lede">Each project is a group of people and the documents they write together.</p></div>
+    <div class="actions"><button class="btn primary" type="button" data-act="new">New project</button></div>
+  </div>
+
+  <!-- Normal -->
+  <ul class="grid" data-state="">
+    <li><article class="card proj">
+      <div class="tags"><span class="chip">Owner</span><span class="chip due">1 waiting for your review</span></div>
+      <div><h2><a href="project.html">Thesis Group 3</a></h2><p>Our survey on how students write papers together.</p></div>
+      <div class="foot"><span class="stack" aria-label="3 members: Ben, Ana, Carl"><span class="av by-ben">B</span><span class="av by-ana">A</span><span class="av by-carl">C</span></span><span class="meta">3 documents · Today, 2:10 PM</span></div>
+    </article></li>
+    <li><article class="card proj">
+      <div class="tags"><span class="chip">Member</span><span class="chip">Your draft is open</span></div>
+      <div><h2><a href="#">Optics lab report</a></h2><p>Lab 4: measuring the speed of light with a rotating mirror.</p></div>
+      <div class="foot"><span class="stack" aria-label="4 members: Maya, Ben, Leo, Priya"><span class="av a1">M</span><span class="av a2">B</span><span class="av a3">L</span><span class="av a4">P</span></span><span class="meta">1 document · Yesterday</span></div>
+    </article></li>
+    <li><article class="card proj">
+      <div class="tags"><span class="chip">Member</span></div>
+      <div><h2><a href="#">Reading group notes</a></h2><p>Weekly summaries for the history of science seminar.</p></div>
+      <div class="foot"><span class="stack" aria-label="2 members: Sofia, Ben"><span class="av a1">S</span><span class="av a2">B</span></span><span class="meta">6 documents · Last week</span></div>
+    </article></li>
+  </ul>
+
+  <!-- Empty: no projects yet -->
+  <section class="card" data-state="empty" hidden>
+    <div class="empty">
+      <span class="icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></span>
+      <h2>No projects yet</h2>
+      <p>Start a project for your group, then send them an invite link. If someone invited you, open the link they sent.</p>
+      <div class="btn-row"><button class="btn primary" type="button" data-act="new">New project</button></div>
+    </div>
+  </section>
+
+  <!-- Loading -->
+  <ul class="grid" data-state="loading" hidden aria-busy="true" aria-label="Loading your projects">
+    <li><div class="card proj" aria-hidden="true"><span class="skel" style="width:30%"></span><div><span class="skel" style="width:60%;height:1.3em"></span><span class="skel" style="width:90%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
+    <li><div class="card proj" aria-hidden="true"><span class="skel" style="width:30%"></span><div><span class="skel" style="width:50%;height:1.3em"></span><span class="skel" style="width:80%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
+    <li><div class="card proj" aria-hidden="true"><span class="skel" style="width:30%"></span><div><span class="skel" style="width:55%;height:1.3em"></span><span class="skel" style="width:85%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
+  </ul>
+</main>
+
+<dialog class="sheet-dialog" aria-labelledby="np-title">
+  <form method="dialog" novalidate>
+    <div><h2 id="np-title">New project</h2><p class="lede">You'll be the owner. You can invite people as soon as it's made.</p></div>
+    <div class="field">
+      <label for="np-name">Project name</label>
+      <input id="np-name" type="text" placeholder="Thesis Group 3" autocomplete="off" aria-describedby="np-error">
+      <p class="alert" id="np-error" role="alert" hidden>Give the project a name.</p>
+    </div>
+    <div class="field">
+      <label for="np-about">What is it for? <span class="meta" style="font-weight:400">Optional</span></label>
+      <input id="np-about" type="text" placeholder="Our survey on how students write papers together" autocomplete="off">
+    </div>
+    <div class="btn-row"><button class="btn quiet" type="button" data-act="cancel">Cancel</button><button class="btn primary" type="submit" data-act="create">Create project</button></div>
+  </form>
+</dialog>
+
+<nav class="demo" data-states="Projects|;No projects|empty;Loading|loading"></nav>
+
+<script>
+const $ = (s) => document.querySelector(s);
+document.querySelectorAll('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== PB.state; });
+if (PB.state) document.querySelector('.page-head .actions').hidden = true;
+
+const dlg = $('dialog'), name = $('#np-name'), err = $('#np-error');
+function setError(on) { err.hidden = !on; if (on) name.setAttribute('aria-invalid', 'true'); else name.removeAttribute('aria-invalid'); }
+document.querySelectorAll('[data-act=new]').forEach((b) => b.addEventListener('click', () => { setError(false); dlg.showModal(); name.focus(); }));
+$('[data-act=cancel]').addEventListener('click', () => dlg.close());
+$('[data-act=create]').addEventListener('click', (e) => {
+  if (!name.value.trim()) { e.preventDefault(); setError(true); name.focus(); return; }
+  e.preventDefault(); location.href = 'project.html?tab=members';
+});
+name.addEventListener('input', () => setError(false));
+</script>
+</body>
+</html>

@@ -21,6 +21,8 @@
 aside{display:flex;flex-direction:column;gap:16px;position:sticky;top:var(--sticky-top)}
 .saved{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.87em}
 .saved::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.saved[data-off]{color:var(--danger)}
+.saved[data-off]::before{background:var(--danger)}
 .versions{margin:0;padding:0 20px 8px;list-style:none}
 .versions li{padding:10px 0;border-top:1px solid var(--line)}
 .versions li:first-child{border-top:0}
@@ -46,6 +48,10 @@ aside{display:flex;flex-direction:column;gap:16px;position:sticky;top:var(--stic
       <textarea class="para" aria-labelledby="h-results" rows="1">Results go here.</textarea>
     </article>
     <aside>
+      <section class="notice" data-state="offline" role="status" style="--pc:var(--danger)" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.6a10 10 0 0 1 5.2-2.5M16.8 10.9a10 10 0 0 1 2.2 1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg>
+        <div><h2>Can't save right now</h2><p>You're offline. Keep writing: your changes stay on this device and save as soon as you're back online.</p></div>
+      </section>
       <section class="card card-b field enter" data-slot="save" hidden>
         <label for="note">What did you change?</label>
         <input id="note" type="text" placeholder="Fix the survey details">
@@ -63,6 +69,7 @@ aside{display:flex;flex-direction:column;gap:16px;position:sticky;top:var(--stic
     </aside>
   </div>
 </main>
+<nav class="demo" data-states="Draft|;Offline|offline"></nav>
 <script>
 const versions = [{ note: 'Fix the survey details', when: 'Today, 3:25 PM' }, { note: 'Write the introduction', when: 'Today, 1:40 PM' }];
 const $ = (s) => document.querySelector(s);
@@ -90,6 +97,11 @@ document.querySelectorAll('.para').forEach((p) => p.addEventListener('input', ()
   clearTimeout(t); t = setTimeout(() => { saved.textContent = 'Saved'; }, 600);
 }));
 renderVersions();
+if (PB.state === 'offline') {
+  document.querySelector('[data-state=offline]').hidden = false;
+  saved.textContent = 'Not saved'; saved.dataset.off = '';
+  clearTimeout(t); document.querySelectorAll('.para').forEach((p) => p.addEventListener('input', () => { clearTimeout(t); saved.textContent = 'Not saved'; }));
+}
 </script>
 </body>
 </html>
