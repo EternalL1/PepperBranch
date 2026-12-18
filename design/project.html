@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thesis Group 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+<style>
+.policy{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0}
+.policy legend{padding:0 0 12px;font-size:1.07em;font-weight:600}
+.policy label{display:flex;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;cursor:pointer;transition:border-color var(--state) ease,background-color var(--state) ease}
+.policy label:has(input:checked){border-color:var(--accent);background:var(--hover)}
+.policy input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent)}
+.policy span span{display:block;color:var(--muted)}
+.drafts{flex:0 0 120px;color:var(--muted)}
+.when{flex:0 0 120px;color:var(--muted);text-align:right}
+@media (max-width:720px){.when{text-align:left}}
+</style>
+</head>
+<body>
+<header class="top" data-crumbs="Projects|#;Thesis Group 3" data-user="ben"></header>
+<main class="wide">
+  <div class="page-head">
+    <div><h1>Thesis Group 3</h1><p class="lede">Our survey on how students write papers together.</p></div>
+    <div class="actions"><button class="btn primary" type="button">New document</button></div>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Project">
+    <button role="tab" data-tab="docs" aria-selected="true">Documents</button>
+    <button role="tab" data-tab="reviews" aria-selected="false">Reviews<span class="count" data-slot="count">1</span></button>
+    <button role="tab" data-tab="members" aria-selected="false">Members</button>
+    <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+  </nav>
+
+  <section class="card" data-panel="docs">
+    <div class="card-h"><h2>Documents</h2></div>
+    <ul class="rows">
+      <li class="by-ana"><div class="grow"><a class="title" href="editor.html">Survey paper</a><span class="meta">Ana merged her methodology</span></div><span class="drafts">2 open drafts</span><span class="when">Today, 2:10 PM</span></li>
+      <li><div class="grow"><a class="title" href="#">Interview questions</a><span class="meta">Carl restored an earlier version</span></div><span class="drafts">No drafts</span><span class="when">Yesterday</span></li>
+      <li><div class="grow"><a class="title" href="#">Consent form</a><span class="meta">Ben created the document</span></div><span class="drafts">No drafts</span><span class="when">Monday</span></li>
+    </ul>
+  </section>
+
+  <section class="card" data-panel="reviews" hidden>
+    <div class="card-h"><h2>Waiting for your review</h2></div>
+    <ul class="rows" data-show="owner">
+      <li class="by-carl"><span class="av" aria-hidden="true">C</span><div class="grow"><span class="title">Add the first results</span><span class="meta">Carl, in Survey paper. Merges without conflicts.</span></div><a class="btn" href="owner-review.html">Review draft</a></li>
+    </ul>
+    <p class="card-b meta" data-show="anyone" style="margin:0;border-top:1px solid var(--line)">Reviews are off, so anyone in the project can merge. You can turn them on in Settings.</p>
+  </section>
+
+  <section class="card" data-panel="members" hidden>
+    <div class="card-h"><h2>Members</h2><button class="btn small" type="button" data-act="copy">Copy invite link</button></div>
+    <ul class="rows">
+      <li class="by-ben"><span class="av" aria-hidden="true">B</span><span class="grow">Ben</span><span class="meta">Owner</span></li>
+      <li class="by-ana"><span class="av" aria-hidden="true">A</span><span class="grow">Ana</span><span class="meta">Member</span></li>
+      <li class="by-carl"><span class="av" aria-hidden="true">C</span><span class="grow">Carl</span><span class="meta">Member</span></li>
+    </ul>
+    <p class="card-b meta" style="margin:0;border-top:1px solid var(--line)">Invite links expire after 7 days.</p>
+  </section>
+
+  <section class="card card-b" data-panel="settings" hidden>
+    <fieldset class="policy">
+      <legend>Who can merge a draft into the main document?</legend>
+      <label><input type="radio" name="policy" value="anyone"><span><strong>Anyone in the project</strong><span>Members merge their own drafts when they are ready.</span></span></label>
+      <label><input type="radio" name="policy" value="owner" checked><span><strong>Only me, after a review</strong><span>Members submit drafts. You merge them or send them back with a note.</span></span></label>
+    </fieldset>
+  </section>
+</main>
+<script>
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function show(name) {
+  tabs.forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === name));
+  document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+}
+function syncPolicy() {
+  const policy = document.querySelector('[name=policy]:checked').value;
+  document.querySelectorAll('[data-show]').forEach((el) => { el.hidden = el.dataset.show !== policy; });
+  document.querySelector('[data-slot=count]').hidden = policy !== 'owner';
+}
+tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
+document.querySelectorAll('[name=policy]').forEach((r) => r.addEventListener('change', syncPolicy));
+document.querySelector('[data-act=copy]').addEventListener('click', (e) => {
+  e.currentTarget.textContent = 'Link copied';
+});
+const start = new URLSearchParams(location.search).get('tab');
+if (start) show(start);
+syncPolicy();
+</script>
+</body>
+</html>

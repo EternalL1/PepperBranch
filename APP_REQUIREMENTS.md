@@ -52,8 +52,8 @@
 
 - [x] Side-by-side diff matched by paragraph, with changed words highlighted
 - [x] Detect moved paragraphs and formatting-only changes
-- [~] Diff screen in GitHub's colors, with + and − signs
-- [ ] Diff colors for dark mode
+- [~] Diff screen in the Glass · Authors theme: each person's changes in their own color, no red/green (see `design/theme.css`)
+- [~] Diff colors for dark mode (tokens in `design/theme.css`)
 - [ ] Single-column diff on phones
 
 ### Merging
@@ -124,6 +124,7 @@
 | Language | TypeScript |
 | Frontend | React, Next.js, Tailwind |
 | Editor | Tiptap |
+| Theme | Glass · Authors: frosted-glass panels over a warm backdrop, SF/Inter UI, serif documents. `design/theme.css` (light and dark tokens, Tailwind v4 `@theme`), all designed screens rebuilt on it in `design/` (start at `design/index.html`) |
 | Database and sign-in | Supabase (Postgres) |
 | Word-level diff | `jsdiff` |
 | Tests | Vitest |

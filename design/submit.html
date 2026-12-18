@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submit for Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+<style>
+.lock{display:inline-flex;align-items:center;gap:6px}
+.diff[data-locked] .diff-row > div:last-child{background:repeating-linear-gradient(135deg,transparent 0 8px,var(--hover) 8px 9px)}
+</style>
+</head>
+<body>
+<!-- Screens 6 and 8: open with ?step=back to see the draft after the owner sent it back. -->
+<header class="top" data-crumbs="Thesis Group 3|project.html;Survey paper" data-user="carl"></header>
+<nav class="tabs" aria-label="Document"><a href="#" aria-current="page">My draft</a><a href="history.html">History</a></nav>
+<main class="wide">
+  <div class="page-head">
+    <div><h1>Review your changes</h1><p class="lede">You changed 1 paragraph. It doesn't conflict with the main document.</p></div>
+    <div class="actions">
+      <button class="btn primary" type="button" data-act="submit">Submit for review</button>
+      <button class="btn" type="button" data-act="withdraw" hidden>Withdraw</button>
+    </div>
+  </div>
+
+  <section class="notice by-ben" data-step="ready">
+    <span class="av" aria-hidden="true">B</span>
+    <div><h2>Ben reviews changes in this project</h2><p>When you submit, he can merge your draft or send it back with a note.</p></div>
+  </section>
+  <section class="notice enter by-ben" data-step="waiting" role="status" hidden>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <div><h2>Waiting for Ben's review</h2><p>Your draft is locked so Ben reads exactly what will be merged. Withdraw it if you want to keep writing.</p></div>
+  </section>
+  <section class="notice by-ben" data-step="back" hidden>
+    <span class="av" aria-hidden="true">B</span>
+    <div><h2>Ben sent this back</h2><p class="doc" style="font-size:17px;color:var(--ink)">“Please say how many of the groups lost work, then resubmit.”</p></div>
+  </section>
+
+  <section class="card diff by-carl" aria-label="Changes side by side">
+    <div class="diff-cols">
+      <div><strong>Before</strong><span class="meta">The version your draft started from</span></div>
+      <div><strong>Your draft</strong><span class="meta">Add the first results, today, 3:40 PM</span></div>
+    </div>
+    <h2 class="diff-sec">Methodology</h2>
+    <div class="diff-row same">
+      <div><span class="sign" aria-hidden="true"></span><p class="doc">We surveyed 120 students.</p></div>
+      <div><span class="sign" aria-hidden="true"></span><p class="doc">We surveyed 120 students.</p></div>
+    </div>
+    <h2 class="diff-sec">Results</h2>
+    <div class="diff-row">
+      <div><span class="sign" aria-hidden="true">−</span><p class="doc"><del>Results go here.</del></p></div>
+      <div><span class="sign" aria-hidden="true">+</span><p class="doc"><ins class="author-ins">Most groups had lost work before.</ins></p></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let step = new URLSearchParams(location.search).get('step') === 'back' ? 'back' : 'ready';
+function render() {
+  document.querySelectorAll('[data-step]').forEach((el) => { el.hidden = el.dataset.step !== step; });
+  $('[data-act=submit]').hidden = step === 'waiting';
+  $('[data-act=submit]').textContent = step === 'back' ? 'Resubmit for review' : 'Submit for review';
+  $('[data-act=withdraw]').hidden = step !== 'waiting';
+  $('.diff').toggleAttribute('data-locked', step === 'waiting');
+}
+$('[data-act=submit]').addEventListener('click', () => { step = 'waiting'; render(); $('[data-act=withdraw]').focus(); });
+$('[data-act=withdraw]').addEventListener('click', () => { step = 'ready'; render(); $('[data-act=submit]').focus(); });
+render();
+</script>
+</body>
+</html>
