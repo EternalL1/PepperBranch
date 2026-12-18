@@ -1,3 +1,3 @@
 ﻿# PepperBranch
 
-# Git but for Documents
+# Version control for Documents
