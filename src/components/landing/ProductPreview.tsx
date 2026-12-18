@@ -62,8 +62,8 @@ export function ProductPreview() {
 
         <div className="font-doc text-[17px] leading-relaxed" style={ben}>
           {/* One divider for the whole document, drawn once, so it runs unbroken
-              past the section headings instead of stopping at every row. */}
-          <div className="relative">
+              past the section headings and down to the card's edge. */}
+          <div className="relative pb-7">
           <span className="absolute inset-y-0 left-1/2 hidden w-px bg-line sm:block" />
           <h3 className="px-6 pt-5 pb-1 text-lg font-semibold">Introduction</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2">
@@ -82,8 +82,10 @@ export function ProductPreview() {
               We surveyed 50 students <ins className="author-ins">in April</ins>.
             </p>
           </div>
-          </div>
+          {/* Inside the divider's box, so the line runs to the card's bottom edge
+              and the notification lands on top of it, before and after it arrives. */}
           <ConflictNotification />
+          </div>
         </div>
       </div>
     </div>
@@ -103,7 +105,7 @@ function ConflictNotification() {
   const card = 'rounded-[22px] border border-line bg-(--surface-strong) backdrop-blur-xl';
   return (
     // Arrives once the card itself is a quarter of the way up the screen, so it's seen.
-    <Reveal bare margin="0px 0px -25% 0px" className="relative mx-4 mb-7 font-ui sm:mx-6">
+    <Reveal bare margin="0px 0px -25% 0px" className="relative mx-4 font-ui sm:mx-6">
       {/* The stack: one card behind, a little narrower and fainter: "and one more". */}
       <div className={`${card} notif-in absolute inset-x-3.5 -bottom-[9px] h-12 opacity-90 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.3)]`} style={{ transitionDelay: '320ms' }} />
 
