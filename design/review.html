@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Changes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+</head>
+<body>
+<header class="top" data-crumbs="Thesis Group 3|project.html;Survey paper" data-user="ben"></header>
+<nav class="tabs" aria-label="Document"><a href="editor.html" aria-current="page">My draft</a><a href="history.html">History</a></nav>
+<main class="wide">
+  <div class="page-head">
+    <div><h1>Review your changes</h1><p class="lede">You changed 2 paragraphs. 1 of them conflicts with the main document.</p></div>
+    <div class="actions"><a class="btn" href="editor.html">Keep writing</a><a class="btn primary" href="conflict.html">Resolve 1 conflict</a></div>
+  </div>
+
+  <section class="card diff by-ben" aria-label="Changes side by side">
+    <div class="diff-cols">
+      <div><strong>Before</strong><span class="meta">The version your draft started from</span></div>
+      <div><strong>Your draft</strong><span class="meta">Fix the survey details, today, 3:25 PM</span></div>
+    </div>
+
+    <h2 class="diff-sec">Introduction</h2>
+    <div class="diff-row">
+      <div><span class="sign" aria-hidden="true">−</span><p class="doc"><del>Introduction goes here.</del></p></div>
+      <div><span class="sign" aria-hidden="true">+</span><p class="doc"><ins class="author-ins">Many students write papers in groups. Most share one online document and edit it at the same time.</ins></p></div>
+    </div>
+
+    <h2 class="diff-sec">Methodology</h2>
+    <div class="diff-row">
+      <div><span class="sign" aria-hidden="true">−</span><p class="doc">We surveyed 50 students.</p></div>
+      <div><span class="sign" aria-hidden="true">+</span><p class="doc">We surveyed 50 students <ins class="author-ins">in April</ins>.</p></div>
+    </div>
+    <div class="diff-flag by-ana"><span class="av" aria-hidden="true">A</span><span><strong>Conflict.</strong> Ana also changed this sentence in the main document.</span><a class="btn small" href="conflict.html">Compare both versions</a></div>
+
+    <h2 class="diff-sec">Results</h2>
+    <div class="diff-row same">
+      <div><span class="sign" aria-hidden="true"></span><p class="doc">Results go here.</p></div>
+      <div><span class="sign" aria-hidden="true"></span><p class="doc">Results go here.</p></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

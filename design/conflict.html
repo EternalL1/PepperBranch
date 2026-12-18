@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resolve a Conflict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+<style>
+.was{margin:0;font-family:var(--font-doc);font-size:17px;color:var(--muted);padding-left:16px;border-left:2px solid var(--line-strong)}
+.was q{quotes:none;color:var(--ink)}
+.sides{display:flex;flex-direction:column;gap:16px}
+.side{display:flex;flex-direction:column;gap:14px;padding:24px;border-radius:var(--radius);box-shadow:inset 3px 0 0 var(--pc),var(--shadow);transition:box-shadow 180ms ease}
+.side[data-picked]{box-shadow:inset 0 0 0 2px var(--pc),var(--shadow)}
+.side-head{display:flex;align-items:center;gap:10px}
+.side-head h2{margin:0;font-size:1em;font-weight:600;line-height:1.3}
+.side .btn{align-self:flex-start;color:var(--pc);border-color:color-mix(in oklab,var(--pc) 45%,transparent)}
+.side[data-picked] .btn{background:var(--pc);border-color:var(--pc);color:var(--on-author)}
+@media (hover:hover) and (pointer:fine){.side .btn:hover{border-color:var(--pc)}}
+.combine{display:flex;flex-direction:column;gap:10px}
+.combine label{font-weight:600}
+.combine textarea{width:100%;min-height:72px;resize:vertical;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--field);color:var(--ink);font:var(--text-doc)/1.55 var(--font-doc);transition:border-color var(--state) ease,box-shadow var(--state) ease}
+.combine textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+.combine textarea[data-picked]{border-color:var(--ink)}
+.combine .btn{align-self:flex-start}
+.result{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:24px;border:1px dashed var(--line-strong);border-radius:var(--radius)}
+.result-text{flex:1 1 320px;min-width:0}
+.result-text strong{display:block;font-size:.87em;font-weight:600;color:var(--muted);margin-bottom:4px}
+.result-text p{margin:0}
+.result-text .empty{color:var(--muted);font-style:italic}
+.alert{margin:6px 0 0}
+</style>
+</head>
+<body>
+<header class="top" data-crumbs="Thesis Group 3|project.html;Survey paper" data-user="ben"></header>
+<nav class="tabs" aria-label="Document"><a href="editor.html" aria-current="page">My draft</a><a href="history.html">History</a></nav>
+
+<main>
+  <div>
+    <h1><span class="p by-ben">You</span> and <span class="p by-ana">Ana</span> changed the same sentence</h1>
+    <p class="lede">Conflict 1 of 1, in Methodology. Choose what the main document should say.</p>
+  </div>
+  <p class="was">It used to say: <q>We surveyed 50 students.</q></p>
+  <div class="sides" role="group" aria-label="Versions">
+    <section class="side by-ben" data-side="mine">
+      <div class="side-head"><span class="av" aria-hidden="true">B</span><div><h2>Your draft</h2><div class="meta">Ben · today, 3:25 PM</div></div></div>
+      <p class="doc">We surveyed 50 students <ins class="author-ins">in April</ins>.</p>
+      <button class="btn" type="button" data-act="mine" aria-pressed="false" data-off="Keep mine" data-on="Keeping yours">Keep mine</button>
+    </section>
+    <section class="side by-ana" data-side="theirs">
+      <div class="side-head"><span class="av" aria-hidden="true">A</span><div><h2>Main document</h2><div class="meta">Ana · today, 2:10 PM</div></div></div>
+      <p class="doc">We surveyed <del>50</del> <ins class="author-ins">120</ins> students.</p>
+      <button class="btn" type="button" data-act="theirs" aria-pressed="false" data-off="Keep Ana's" data-on="Keeping Ana's">Keep Ana's</button>
+    </section>
+  </div>
+  <div class="combine">
+    <label for="final">Or combine them yourself</label>
+    <textarea id="final" rows="2" placeholder="Type the sentence you both want"></textarea>
+    <button class="btn quiet" type="button" data-act="start">Start from Ana's and add mine</button>
+  </div>
+  <div data-slot="outcome"></div>
+</main>
+
+<script>
+const PREVIEW = {
+  mine: 'We surveyed 50 students <ins class="author-ins by-ben">in April</ins>.',
+  theirs: 'We surveyed <ins class="author-ins by-ana">120</ins> students.',
+};
+const COMBINED = 'We surveyed 120 students in April.';
+
+const s = { pick: '', text: '', error: false, merged: false };
+const ta = document.getElementById('final');
+const outcome = document.querySelector('[data-slot=outcome]');
+
+function previewHtml() {
+  if (s.pick === 'mine' || s.pick === 'theirs') return PREVIEW[s.pick];
+  return PB.esc(s.text.trim());
+}
+function renderOutcome() {
+  if (s.merged) {
+    outcome.innerHTML = `<div class="done" role="status">${PB.check}<p>Merged into main as version 14. Nothing was lost: both earlier versions are in History.</p><a href="history.html">View history</a></div>`;
+    return;
+  }
+  const p = previewHtml();
+  outcome.innerHTML = `
+    <section class="result" aria-live="polite">
+      <div class="result-text"><strong>The main document will say</strong>
+        ${p ? `<p class="doc">${p}</p>` : '<p class="empty">Nothing chosen yet.</p>'}
+        ${s.error ? '<p class="alert" role="alert">Choose a version or write one first.</p>' : ''}
+      </div>
+      <a class="btn quiet" href="review.html">Back</a>
+      <button class="btn primary" type="button" data-act="merge">Merge into main</button>
+    </section>`;
+}
+function sync() {
+  document.querySelectorAll('.side').forEach((el) => {
+    const on = el.dataset.side === s.pick;
+    el.toggleAttribute('data-picked', on);
+    const b = el.querySelector('.btn');
+    b.setAttribute('aria-pressed', on);
+    b.textContent = on ? b.dataset.on : b.dataset.off;
+  });
+  ta.toggleAttribute('data-picked', s.pick === 'edit');
+  renderOutcome();
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const act = t.dataset.act;
+  if (act === 'mine' || act === 'theirs') Object.assign(s, { pick: act, error: false });
+  if (act === 'start') { Object.assign(s, { pick: 'edit', text: COMBINED, error: false }); ta.value = COMBINED; ta.focus(); }
+  if (act === 'merge') { if (previewHtml()) s.merged = true; else s.error = true; }
+  sync();
+});
+ta.addEventListener('focus', () => { if (ta.value.trim()) { s.pick = 'edit'; sync(); } });
+ta.addEventListener('input', () => {
+  Object.assign(s, { text: ta.value, pick: ta.value.trim() ? 'edit' : '', error: false });
+  sync();
+});
+sync();
+</script>
+</body>
+</html>

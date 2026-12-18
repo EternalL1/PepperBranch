@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+</head>
+<body>
+<header class="top" data-crumbs="Thesis Group 3|project.html;Survey paper" data-user="ben"></header>
+<nav class="tabs" aria-label="Document"><a href="editor.html">My draft</a><a href="history.html">History</a></nav>
+<main class="wide">
+  <div class="page-head">
+    <div class="by-carl"><h1>Add the first results</h1><p class="lede"><span class="chip by">Carl</span> submitted this draft today, 3:42 PM. It changes 1 paragraph and merges without conflicts.</p></div>
+    <div class="actions" data-step="deciding">
+      <button class="btn" type="button" data-act="ask">Send back</button>
+      <button class="btn primary" type="button" data-act="merge">Merge into main</button>
+    </div>
+  </div>
+
+  <section class="card card-b field enter" data-step="writing" hidden>
+    <label for="why">What should Carl change?</label>
+    <textarea id="why" rows="3" placeholder="Please say how many of the groups lost work, then resubmit."></textarea>
+    <p class="alert" role="alert" data-slot="error" hidden>Tell Carl what to change first.</p>
+    <div class="btn-row"><button class="btn primary" type="button" data-act="send">Send back to Carl</button><button class="btn quiet" type="button" data-act="cancel">Cancel</button></div>
+  </section>
+  <div class="done" role="status" data-step="merged" hidden>
+    <span data-slot="check"></span>
+    <p><strong>Merged into the main document.</strong> It is now the newest version. You can restore an earlier one from History.</p>
+    <a href="history.html">View history</a>
+  </div>
+  <div class="done" role="status" data-step="sent" hidden>
+    <span data-slot="check"></span>
+    <p><strong>Sent back to Carl.</strong> He can edit the draft again and resubmit it. Your note: <span data-slot="note"></span></p>
+  </div>
+
+  <section class="card diff by-carl" aria-label="Changes side by side">
+    <div class="diff-cols">
+      <div><strong>Before</strong><span class="meta">The version Carl started from</span></div>
+      <div><strong>Carl's draft</strong><span class="meta">Add the first results, today, 3:40 PM</span></div>
+    </div>
+    <h2 class="diff-sec">Methodology</h2>
+    <div class="diff-row same">
+      <div><span class="sign" aria-hidden="true"></span><p class="doc">We surveyed 120 students.</p></div>
+      <div><span class="sign" aria-hidden="true"></span><p class="doc">We surveyed 120 students.</p></div>
+    </div>
+    <h2 class="diff-sec">Results</h2>
+    <div class="diff-row">
+      <div><span class="sign" aria-hidden="true">−</span><p class="doc"><del>Results go here.</del></p></div>
+      <div><span class="sign" aria-hidden="true">+</span><p class="doc"><ins class="author-ins">Most groups had lost work before.</ins></p></div>
+    </div>
+  </section>
+  <p><a href="project.html?tab=reviews">Back to the project</a></p>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const why = $('#why'), err = $('[data-slot=error]');
+document.querySelectorAll('[data-slot=check]').forEach((el) => { el.outerHTML = PB.check; });
+let step = 'deciding';
+function go(s) {
+  step = s;
+  document.querySelectorAll('[data-step]').forEach((el) => { el.hidden = el.dataset.step !== step; });
+  err.hidden = true; why.removeAttribute('aria-invalid');
+}
+$('[data-act=ask]').addEventListener('click', () => { go('writing'); why.focus(); });
+$('[data-act=cancel]').addEventListener('click', () => go('deciding'));
+$('[data-act=merge]').addEventListener('click', () => go('merged'));
+$('[data-act=send]').addEventListener('click', () => {
+  if (!why.value.trim()) { err.hidden = false; why.setAttribute('aria-invalid', 'true'); why.focus(); return; }
+  $('[data-slot=note]').textContent = why.value.trim();
+  go('sent');
+});
+why.addEventListener('input', () => { err.hidden = true; why.removeAttribute('aria-invalid'); });
+</script>
+</body>
+</html>

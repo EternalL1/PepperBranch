@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+.sheet{padding:48px 56px 56px;background:var(--surface-strong);border-radius:var(--radius)}
+.sheet .doc-title{margin:0 0 28px;font-family:var(--font-doc);font-size:28px;font-weight:600;letter-spacing:-0.01em}
+.sheet h2{margin:28px 0 6px;font-family:var(--font-doc);font-size:21px;font-weight:600}
+.sheet h2:first-of-type{margin-top:0}
+.para{display:block;width:100%;margin:0 -8px;padding:4px 8px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:var(--text-doc)/1.6 var(--font-doc);resize:none;field-sizing:content;min-height:2lh;transition:background-color var(--state) ease}
+.para:focus{outline:none;background:var(--hover)}
+aside{display:flex;flex-direction:column;gap:16px;position:sticky;top:var(--sticky-top)}
+.saved{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.87em}
+.saved::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.versions{margin:0;padding:0 20px 8px;list-style:none}
+.versions li{padding:10px 0;border-top:1px solid var(--line)}
+.versions li:first-child{border-top:0}
+@media (max-width:900px){.layout{grid-template-columns:1fr}aside{position:static}.sheet{padding:28px 20px}}
+</style>
+</head>
+<body>
+<header class="top" data-crumbs="Thesis Group 3|project.html;Survey paper" data-user="ben"></header>
+<nav class="tabs" aria-label="Document"><a href="editor.html" aria-current="page">My draft</a><a href="history.html">History</a></nav>
+<main class="wide">
+  <div class="page-head">
+    <div><h1>Write the introduction</h1><p class="lede">Your private draft. Nobody else can change it. <span class="saved" data-slot="saved">Saved</span></p></div>
+    <div class="actions"><button class="btn" type="button" data-act="open">Save version</button><a class="btn primary" href="review.html">Review changes</a></div>
+  </div>
+  <div class="layout">
+    <article class="sheet" aria-label="Survey paper, your draft">
+      <p class="doc-title">How students write papers together</p>
+      <h2 id="h-intro">Introduction</h2>
+      <textarea class="para" aria-labelledby="h-intro" rows="2">Many students write papers in groups. Most share one online document and edit it at the same time.</textarea>
+      <h2 id="h-method">Methodology</h2>
+      <textarea class="para" aria-labelledby="h-method" rows="1">We surveyed 50 students in April.</textarea>
+      <h2 id="h-results">Results</h2>
+      <textarea class="para" aria-labelledby="h-results" rows="1">Results go here.</textarea>
+    </article>
+    <aside>
+      <section class="card card-b field enter" data-slot="save" hidden>
+        <label for="note">What did you change?</label>
+        <input id="note" type="text" placeholder="Fix the survey details">
+        <p class="alert" role="alert" data-slot="note-error" hidden>Add a short note first.</p>
+        <div class="btn-row"><button class="btn primary" type="button" data-act="save">Save</button><button class="btn quiet" type="button" data-act="close">Cancel</button></div>
+      </section>
+      <section class="notice by-ana">
+        <span class="av" aria-hidden="true">A</span>
+        <div><h2>The main document has changed</h2><p>Ana merged her methodology after you started. You can keep writing and bring it together when you merge.</p></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Versions in this draft</h2></div>
+        <ol class="versions" data-slot="versions"></ol>
+      </section>
+    </aside>
+  </div>
+</main>
+<script>
+const versions = [{ note: 'Fix the survey details', when: 'Today, 3:25 PM' }, { note: 'Write the introduction', when: 'Today, 1:40 PM' }];
+const $ = (s) => document.querySelector(s);
+const save = $('[data-slot=save]'), note = $('#note'), err = $('[data-slot=note-error]'), saved = $('[data-slot=saved]');
+
+function renderVersions() {
+  $('[data-slot=versions]').innerHTML = versions.map((v) => `<li><div>${PB.esc(v.note)}</div><div class="meta">${v.when}</div></li>`).join('');
+}
+function setError(on) { err.hidden = !on; note.setAttribute('aria-invalid', on); }
+
+$('[data-act=open]').addEventListener('click', () => { save.hidden = false; note.focus(); });
+$('[data-act=close]').addEventListener('click', () => { save.hidden = true; setError(false); });
+$('[data-act=save]').addEventListener('click', () => {
+  if (!note.value.trim()) { setError(true); note.focus(); return; }
+  versions.unshift({ note: note.value.trim(), when: 'Just now' });
+  note.value = ''; save.hidden = true; renderVersions();
+});
+note.addEventListener('input', () => setError(false));
+note.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act=save]').click(); });
+
+// Autosave: show "Saving…" while typing, "Saved" once the typing pauses.
+let t;
+document.querySelectorAll('.para').forEach((p) => p.addEventListener('input', () => {
+  saved.textContent = 'Saving…';
+  clearTimeout(t); t = setTimeout(() => { saved.textContent = 'Saved'; }, 600);
+}));
+renderVersions();
+</script>
+</body>
+</html>

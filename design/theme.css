@@ -1,0 +1,228 @@
+/*
+ * PepperBranch theme — "Glass · Authors"
+ *
+ * Frosted glass panels floating over a soft, warm backdrop (after visionOS
+ * and macOS), with Apple's system type and one restrained accent. Documents
+ * keep a serif, so the writing still reads like a paper.
+ *
+ * One colour per person: a member's changes, highlights and choices are
+ * always drawn in their colour. Neither side of a conflict is "wrong", so
+ * no red/green.
+ *
+ * Use: import this file once (e.g. from app/globals.css). The @theme block
+ * maps the tokens to Tailwind v4 utilities (bg-surface, text-muted,
+ * border-line, font-doc, …); browsers ignore it when the file is loaded raw.
+ *
+ * Dark mode follows the system unless <html data-theme="light|dark"> is set.
+ * Every text colour here passes WCAG AA (4.5:1) on glass, measured over the
+ * brightest (dark mode) or darkest (light mode) point of the backdrop.
+ */
+
+:root {
+  /* Type: SF on Apple devices, Inter elsewhere; New York / Source Serif for documents */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-doc: ui-serif, "New York", "Source Serif 4", Georgia, serif;
+  --text-ui: 15px;
+  --text-doc: 19px;
+
+  /* Shape: soft panels, pill controls */
+  --radius: 22px;
+  --radius-sm: 12px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --press: 160ms;
+  --state: 150ms;
+
+  /* Glass */
+  --blur: blur(28px) saturate(1.6);
+  --bar-h: 52px;
+
+  /* Backdrop: the "room" the glass floats in */
+  --bg: #e9e4dc;
+  --backdrop:
+    radial-gradient(60% 50% at 12% 0%, rgba(214, 188, 156, 0.55), transparent 70%),
+    radial-gradient(50% 45% at 92% 12%, rgba(186, 198, 214, 0.5), transparent 70%),
+    radial-gradient(70% 50% at 50% 105%, rgba(222, 200, 186, 0.5), transparent 70%),
+    #e9e4dc;
+
+  /* Surfaces and ink */
+  --surface: rgba(255, 255, 255, 0.6);
+  --surface-strong: rgba(255, 255, 255, 0.82); /* reading surfaces: document sheets, sticky headers */
+  --surface-solid: #f7f5f2;
+  --field: rgba(255, 255, 255, 0.7);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --shadow: 0 1px 2px rgba(60, 44, 28, 0.06), 0 18px 48px -18px rgba(60, 44, 28, 0.28);
+  --ink: #1d1d1f;
+  --muted: #5f5b55;
+  --line: rgba(40, 30, 20, 0.09);
+  --line-strong: rgba(40, 30, 20, 0.18);
+
+  /* Actions: an ink pill for the main action, one blue accent for links, focus and selection */
+  --primary: #1d1d1f;
+  --primary-hover: #3a3a3c;
+  --on-primary: #ffffff;
+  --accent: #0062c4;
+  --accent-hover: #004f9e;
+  --on-accent: #ffffff;
+  --ring: rgba(0, 113, 227, 0.28);
+  --hover: rgba(40, 30, 20, 0.06);
+  --selected: rgba(255, 255, 255, 0.95);
+
+  /* Changes: author colour first; these are the fallbacks */
+  --ins: rgba(255, 214, 10, 0.4);
+  --del: #9c3f26;
+  --danger: #c4001a;
+  --ok-bg: rgba(52, 199, 89, 0.16);
+  --ok-ink: #165c2c;
+
+  /* Authors: assigned to members in join order, cycling after six (Apple system hues, no red/green) */
+  --author-1: #8944ab; /* purple */
+  --author-2: #0b6f80; /* teal */
+  --author-3: #a04800; /* orange */
+  --author-4: #4b48c8; /* indigo */
+  --author-5: #b0306e; /* pink */
+  --author-6: #7a5c3c; /* brown */
+  --on-author: #ffffff;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16130f;
+    --backdrop:
+      radial-gradient(60% 50% at 12% 0%, rgba(122, 90, 58, 0.42), transparent 70%),
+      radial-gradient(50% 45% at 92% 12%, rgba(66, 76, 92, 0.45), transparent 70%),
+      radial-gradient(70% 50% at 50% 105%, rgba(98, 66, 42, 0.4), transparent 70%),
+      #16130f;
+    --surface: rgba(120, 110, 98, 0.26);
+    --surface-strong: rgba(58, 53, 47, 0.86);
+    --surface-solid: #2c2823;
+    --field: rgba(0, 0, 0, 0.22);
+    --glass-edge: rgba(255, 255, 255, 0.14);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+    --ink: #f5f5f7;
+    --muted: #cdc6bc;
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.2);
+    --primary: #f5f5f7;
+    --primary-hover: #ffffff;
+    --on-primary: #1d1d1f;
+    --accent: #7cc0ff;
+    --accent-hover: #a3d2ff;
+    --on-accent: #0b1f33;
+    --ring: rgba(124, 192, 255, 0.32);
+    --hover: rgba(255, 255, 255, 0.08);
+    --selected: rgba(255, 255, 255, 0.2);
+    --ins: rgba(255, 214, 10, 0.26);
+    --del: #ffb29c;
+    --danger: #ff958c;
+    --ok-bg: rgba(48, 209, 88, 0.16);
+    --ok-ink: #a8f0bb;
+    --author-1: #e2b2f8;
+    --author-2: #70d7e8;
+    --author-3: #ffb35c;
+    --author-4: #bdbbff;
+    --author-5: #ffa8d0;
+    --author-6: #ddc29f;
+    --on-author: #1d1d1f;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #16130f;
+  --backdrop:
+    radial-gradient(60% 50% at 12% 0%, rgba(122, 90, 58, 0.42), transparent 70%),
+    radial-gradient(50% 45% at 92% 12%, rgba(66, 76, 92, 0.45), transparent 70%),
+    radial-gradient(70% 50% at 50% 105%, rgba(98, 66, 42, 0.4), transparent 70%),
+    #16130f;
+  --surface: rgba(120, 110, 98, 0.26);
+  --surface-strong: rgba(58, 53, 47, 0.86);
+  --surface-solid: #2c2823;
+  --field: rgba(0, 0, 0, 0.22);
+  --glass-edge: rgba(255, 255, 255, 0.14);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  --ink: #f5f5f7;
+  --muted: #cdc6bc;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  --primary: #f5f5f7;
+  --primary-hover: #ffffff;
+  --on-primary: #1d1d1f;
+  --accent: #7cc0ff;
+  --accent-hover: #a3d2ff;
+  --on-accent: #0b1f33;
+  --ring: rgba(124, 192, 255, 0.32);
+  --hover: rgba(255, 255, 255, 0.08);
+  --selected: rgba(255, 255, 255, 0.2);
+  --ins: rgba(255, 214, 10, 0.26);
+  --del: #ffb29c;
+  --danger: #ff958c;
+  --ok-bg: rgba(48, 209, 88, 0.16);
+  --ok-ink: #a8f0bb;
+  --author-1: #e2b2f8;
+  --author-2: #70d7e8;
+  --author-3: #ffb35c;
+  --author-4: #bdbbff;
+  --author-5: #ffa8d0;
+  --author-6: #ddc29f;
+  --on-author: #1d1d1f;
+  color-scheme: dark;
+}
+
+/* A glass panel: translucent fill, frosted backdrop, a bright top edge and a soft drop shadow. */
+.glass {
+  background: var(--surface);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow);
+}
+
+/* An author's highlight: set --pc on any container to that member's colour. */
+.author-ins {
+  text-decoration: none;
+  background: color-mix(in oklab, var(--pc) 18%, transparent);
+  box-shadow: inset 0 -1.5px 0 var(--pc);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+@theme inline {
+  --font-ui: var(--font-ui);
+  --font-doc: var(--font-doc);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-surface-solid: var(--surface-solid);
+  --color-field: var(--field);
+  --color-glass-edge: var(--glass-edge);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-selected: var(--selected);
+  --color-danger: var(--danger);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-ink: var(--ok-ink);
+  --color-author-1: var(--author-1);
+  --color-author-2: var(--author-2);
+  --color-author-3: var(--author-3);
+  --color-author-4: var(--author-4);
+  --color-author-5: var(--author-5);
+  --color-author-6: var(--author-6);
+  --radius-DEFAULT: var(--radius);
+  --radius-sm: var(--radius-sm);
+  --radius-pill: var(--radius-pill);
+  --shadow-glass: var(--shadow);
+  --ease-out: var(--ease-out);
+}
