@@ -13,6 +13,8 @@
 
 **Status marks:** `[x]` built and tested, `[~]` designed only, `[ ]` not started. A `[x]` covers the logic or database. No working screens exist yet.
 
+**Correction (18 Dec 2026):** the database and account items were marked `[x]` but no code for them existed, so they are back to `[ ]`. The version logic (`src/lib/versioning/`) is built and covered by tests.
+
 ---
 
 ## 1. MVP features
@@ -21,30 +23,35 @@
 
 - [~] Sign in with an email link (no password)
 - [~] Sign in with Google (needs Google Cloud setup, so add it after email links)
-- [x] Create a profile at first sign-in, with name and picture
-- [x] People can edit only their own name and picture
+- [ ] Create a profile at first sign-in, with name and picture
+- [ ] People can edit only their own name and picture
 - [~] Sign out (on the profile screen)
+- [ ] Delete my account: my versions stay but show as "Former member"; my name, email, picture and unmerged drafts are deleted. Owners hand over ownership first
 
 ### Projects and members
 
 - [~] List of my projects, with a "New project" button
-- [x] Create a project, and its creator becomes the owner
+- [ ] Create a project, and its creator becomes the owner
 - [~] Project page with Documents, Reviews, Members and Settings tabs
-- [x] Invite by link: owner only, expires after 7 days, can be turned off
+- [ ] Invite by link: owner only, expires after 7 days, can be turned off
 - [~] Join screen that shows the project name and who sent the invite
-- [x] Leave a project, or remove a member as the owner
-- [x] Hand ownership to another member (required before the owner can leave)
-- [x] Setting for who can merge: anyone (default), or only the owner after a review
+- [ ] Leave a project, or remove a member as the owner
+- [ ] Hand ownership to another member (required before the owner can leave)
+- [ ] Rename: any member renames a document; only the owner renames the project
+- [ ] Delete: only the owner deletes a project or document, after a warning that names anyone with an open draft
+- [ ] "Recently deleted": the owner can restore a deleted project or document for 30 days
+- [ ] Setting for who can merge: anyone (default), or only the owner after a review
 
 ### Documents and drafts
 
-- [x] Create a document in a project
-- [x] Upload a document in a project
-- [x] Start a private draft from the main document, one open draft per person per document
+- [ ] Create a document in a project
+- [ ] Upload a document in a project
+- [ ] Start a private draft from the main document, one open draft per person per document
+- [ ] Discard my own draft (withdraw it first if it's waiting for review). Its saved versions stay in History, hidden behind "Show discarded drafts"
 - [~] Editor with paragraphs, headings, bold and italic
-- [ ] Give every paragraph a permanent, unique ID, including after splitting and pasting
-- [x] Autosave the draft
-- [x] Save a version with a short note
+- [x] Give every paragraph a permanent, unique ID, including after splitting and pasting
+- [ ] Autosave the draft
+- [ ] Save a version with a short note
 - [~] Notice when the main document has changed since the draft started
 - [x] Bring the main document's newer changes into a draft
 
@@ -61,24 +68,24 @@
 - [x] Merge automatically when changes don't clash
 - [x] Detect conflicts when two people change the same paragraph
 - [~] Conflict screen: keep mine, keep theirs, or combine both
-- [x] Save nothing if someone else merged first, then merge again with the newest version
+- [ ] Save nothing if someone else merged first, then merge again with the newest version
 - [x] Keep earlier conflict choices when merging again, if those paragraphs haven't changed
 
 ### Owner review (when turned on)
 
-- [x] Submit a draft, which locks it
-- [x] Withdraw a submitted draft to keep writing
-- [x] Owner merges it, or sends it back with a required note
+- [ ] Submit a draft, which locks it
+- [ ] Withdraw a submitted draft to keep writing
+- [ ] Owner merges it, or sends it back with a required note
 - [~] "Waiting for your review" list
-- [x] Restoring old versions follows this setting too
+- [ ] Restoring old versions follows this setting too
 
 ### Version history
 
-- [x] Every version records its author, date and note
+- [ ] Every version records its author, date and note
 - [x] Layout for the version graph, showing the main document, drafts and merges
 - [~] History screen with the graph and each version's changes
 - [ ] Choose any two versions to compare
-- [x] Restore an old version by adding it on top, so nothing is deleted
+- [ ] Restore an old version by adding it on top, so nothing is deleted
 
 ---
 
@@ -132,9 +139,9 @@
 
 ### Security
 
-- [x] Only members can read a project
-- [x] All changes go through checked database functions, not direct table edits
-- [x] Document size limit (5 MB of text data)
+- [ ] Only members can read a project
+- [ ] All changes go through checked database functions, not direct table edits
+- [ ] Document size limit (5 MB of text data)
 - [ ] Keep Supabase secret keys out of the browser and out of GitHub
 - [ ] Set up an email provider for sign-in links, since Supabase's built-in one is meant for testing
 - [ ] Set up database backups before real users join
@@ -170,16 +177,16 @@ In this order:
 - [ ] What is the app called?
 - [ ] Who is it for first: student groups in general, or engineering students?
 - [ ] Is this for a class, a thesis, or a public launch?
-- [ ] Who can rename or delete a project or document? (Not in the database yet)
-- [ ] Can someone discard a draft? (Not in the database yet)
-- [ ] What happens to a person's versions if they delete their account? (Not in the database yet)
+- [x] Who can rename or delete a project or document? Decided 18 Dec 2026: any member renames documents; only the owner renames the project and deletes anything; deleted items can be restored for 30 days
+- [x] Can someone discard a draft? Decided 18 Dec 2026: yes, their own; its versions stay in History, hidden
+- [x] What happens to a person's versions if they delete their account? Decided 18 Dec 2026: they stay, shown as "Former member"; personal data and unmerged drafts are deleted. Leaving a project keeps their name
 
 ---
 
 ## 7. Build order
 
 - [x] **Step 1:** version graph, merge and diff logic
-- [x] **Step 2:** database, access rules and owner review
+- [ ] **Step 2:** database, access rules and owner review
 - [ ] **Step 3:** sign-in, projects page and editor
 - [ ] **Step 4:** diff, conflict, review and history screens
 - [ ] **Step 5:** test with a real group, fix problems, then launch

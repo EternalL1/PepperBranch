@@ -1,0 +1,60 @@
+/**
+ * The document model shared by the editor, diff, merge and history.
+ *
+ * A document is an ordered list of blocks (headings and paragraphs). Every
+ * block carries a permanent id: it survives edits, moves, splits and pastes,
+ * so two versions of a document can be compared paragraph by paragraph.
+ */
+
+export type BlockType = 'paragraph' | 'heading';
+
+/** A run of text with the same formatting. */
+export interface Run {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+}
+
+export interface Block {
+  id: string;
+  type: BlockType;
+  /** Heading level, 1–3. Only set on headings. */
+  level?: 1 | 2 | 3;
+  runs: Run[];
+}
+
+export type Doc = Block[];
+
+/** The plain text of a block, without formatting. */
+export function blockText(block: Block): string {
+  return block.runs.map((r) => r.text).join('');
+}
+
+/**
+ * A string that changes when, and only when, the block's formatting changes:
+ * its type, heading level, and where bold and italic start and end.
+ */
+export function formatKey(block: Block): string {
+  const runs = normalizeRuns(block.runs).map((r) => `${r.text.length}:${r.bold ? 'b' : ''}${r.italic ? 'i' : ''}`);
+  return `${block.type}${block.level ?? ''}|${runs.join(',')}`;
+}
+
+/** True when two blocks have the same text, type and formatting. */
+export function sameBlock(a: Block, b: Block): boolean {
+  return blockText(a) === blockText(b) && formatKey(a) === formatKey(b);
+}
+
+/** Merge neighbouring runs that share formatting and drop empty runs. */
+export function normalizeRuns(runs: Run[]): Run[] {
+  const out: Run[] = [];
+  for (const r of runs) {
+    if (!r.text) continue;
+    const last = out[out.length - 1];
+    if (last && !!last.bold === !!r.bold && !!last.italic === !!r.italic) {
+      last.text += r.text;
+    } else {
+      out.push({ text: r.text, ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}) });
+    }
+  }
+  return out;
+}
