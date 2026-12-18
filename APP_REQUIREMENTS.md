@@ -26,6 +26,7 @@
 - [ ] Create a profile at first sign-in, with name and picture
 - [ ] People can edit only their own name and picture
 - [~] Sign out (on the profile screen)
+- [ ] Delete my account: my versions stay but show as "Former member"; my name, email, picture and unmerged drafts are deleted. Owners hand over ownership first
 
 ### Projects and members
 
@@ -36,6 +37,9 @@
 - [~] Join screen that shows the project name and who sent the invite
 - [ ] Leave a project, or remove a member as the owner
 - [ ] Hand ownership to another member (required before the owner can leave)
+- [ ] Rename: any member renames a document; only the owner renames the project
+- [ ] Delete: only the owner deletes a project or document, after a warning that names anyone with an open draft
+- [ ] "Recently deleted": the owner can restore a deleted project or document for 30 days
 - [ ] Setting for who can merge: anyone (default), or only the owner after a review
 
 ### Documents and drafts
@@ -43,6 +47,7 @@
 - [ ] Create a document in a project
 - [ ] Upload a document in a project
 - [ ] Start a private draft from the main document, one open draft per person per document
+- [ ] Discard my own draft (withdraw it first if it's waiting for review). Its saved versions stay in History, hidden behind "Show discarded drafts"
 - [~] Editor with paragraphs, headings, bold and italic
 - [x] Give every paragraph a permanent, unique ID, including after splitting and pasting
 - [ ] Autosave the draft
@@ -172,9 +177,9 @@ In this order:
 - [ ] What is the app called?
 - [ ] Who is it for first: student groups in general, or engineering students?
 - [ ] Is this for a class, a thesis, or a public launch?
-- [ ] Who can rename or delete a project or document? (Not in the database yet)
-- [ ] Can someone discard a draft? (Not in the database yet)
-- [ ] What happens to a person's versions if they delete their account? (Not in the database yet)
+- [x] Who can rename or delete a project or document? Decided 18 Dec 2026: any member renames documents; only the owner renames the project and deletes anything; deleted items can be restored for 30 days
+- [x] Can someone discard a draft? Decided 18 Dec 2026: yes, their own; its versions stay in History, hidden
+- [x] What happens to a person's versions if they delete their account? Decided 18 Dec 2026: they stay, shown as "Former member"; personal data and unmerged drafts are deleted. Leaving a project keeps their name
 
 ---
 
