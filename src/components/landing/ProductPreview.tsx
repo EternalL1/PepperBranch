@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Logo } from './AuthorRing';
+import { Reveal } from './Reveal';
 
 const ben = { '--pc': 'var(--author-1)' } as CSSProperties;
 const ana = { '--pc': 'var(--author-2)' } as CSSProperties;
@@ -26,7 +27,7 @@ export function ProductPreview() {
     <div
       role="img"
       aria-label="The review screen: Ben's draft side by side with the main document, his added words highlighted in his colour, and a note that Ana changed the same sentence."
-      className="relative mx-auto w-full max-w-4xl"
+      className="preview-drift relative mx-auto w-full max-w-4xl"
     >
       <div aria-hidden="true" className="glass overflow-hidden rounded-[28px] text-left">
         {/* Window bar */}
@@ -87,21 +88,21 @@ export function ProductPreview() {
 /**
  * The clash note as an Apple-style notification: a frosted card with the
  * sender's picture and a small app badge, their name with the time on the
- * right, the message underneath, and two faint cards stacked behind it.
+ * right, the message underneath, and one fainter card stacked behind it.
  *
- * It arrives once the preview window has settled: the card drops in from just
- * above, like an iOS notification, and the stack settles in behind it.
+ * It arrives once the card is well on screen: it drops in from just above,
+ * like an iOS notification, and the card behind settles in after it.
  * Timing lives in globals.css (.notif-in); the delays are set per card here.
  */
 function ConflictNotification() {
   const card = 'rounded-[22px] border border-line bg-(--surface-strong) backdrop-blur-xl';
   return (
-    <div className="relative mx-4 mb-9 font-ui sm:mx-6">
-      {/* The stack: each card behind is a little narrower and fainter. */}
-      <div className={`${card} notif-in absolute inset-x-7 -bottom-[18px] h-12 opacity-60 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.3)]`} style={{ transitionDelay: '840ms' }} />
-      <div className={`${card} notif-in absolute inset-x-3.5 -bottom-[9px] h-12 opacity-90 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.3)]`} style={{ transitionDelay: '770ms' }} />
+    // Arrives once the card itself is a quarter of the way up the screen, so it's seen.
+    <Reveal bare margin="0px 0px -25% 0px" className="relative mx-4 mb-7 font-ui sm:mx-6">
+      {/* The stack: one card behind, a little narrower and fainter: "and one more". */}
+      <div className={`${card} notif-in absolute inset-x-3.5 -bottom-[9px] h-12 opacity-90 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.3)]`} style={{ transitionDelay: '320ms' }} />
 
-      <div className={`${card} notif-in relative flex items-center gap-3 px-3.5 py-3 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.25)]`} style={{ transitionDelay: '700ms' }}>
+      <div className={`${card} notif-in relative flex items-center gap-3 px-3.5 py-3 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.25)]`} style={{ transitionDelay: '250ms' }}>
         <span className="relative flex-none">
           <Avatar who={ana} letter="A" className="size-10 text-base" />
           {/* App badge, like Messages on an iPhone notification */}
@@ -117,6 +118,6 @@ function ConflictNotification() {
           <span className="block text-[15px] text-pretty text-ink">Changed this sentence too. Keep yours, keep hers, or combine both.</span>
         </span>
       </div>
-    </div>
+    </Reveal>
   );
 }

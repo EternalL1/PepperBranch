@@ -61,19 +61,40 @@
 
 /*
  * Ana's notification in the product preview (see ProductPreview.tsx). It waits
- * for the preview's Reveal, then drops in from just above, like an iOS
- * notification, on the iOS sheet curve. Each card sets its own delay.
+ * until the card itself is well on screen (its own bare Reveal), then drops in
+ * from just above, like an iOS notification, on the iOS sheet curve. Each card
+ * sets its own delay.
  */
 .notif-in {
   transition: opacity 400ms var(--ease-out), transform 550ms var(--ease-drawer);
 }
 @media (scripting: enabled) {
-  [data-reveal]:not([data-shown]) .notif-in {
+  [data-trigger]:not([data-shown]) .notif-in {
     opacity: 0;
     transform: translateY(-12px) scale(0.97);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .notif-in { transition: opacity 300ms ease; }
-  [data-reveal]:not([data-shown]) .notif-in { transform: none; }
+  [data-trigger]:not([data-shown]) .notif-in { transform: none; }
+}
+
+/*
+ * The product preview drifts slightly slower than the page as you scroll past
+ * it, so it reads as sitting a little behind the text. Scroll-driven, so it
+ * runs on the compositor with no JavaScript; browsers without support, and
+ * people who reduce motion, get the still preview.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .preview-drift {
+      animation: preview-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+  }
+}
+@keyframes preview-drift {
+  from { transform: translateY(40px); }
+  to { transform: translateY(-40px); }
 }
