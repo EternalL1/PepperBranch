@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { Logo } from './AuthorRing';
 
 const ben = { '--pc': 'var(--author-1)' } as CSSProperties;
 const ana = { '--pc': 'var(--author-2)' } as CSSProperties;
@@ -76,39 +77,44 @@ export function ProductPreview() {
               We surveyed 50 students <ins className="author-ins">in April</ins>.
             </p>
           </div>
-          <div
-            style={ana}
-            className="mx-6 mb-6 flex items-center gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--pc)_35%,transparent)] bg-[color-mix(in_oklab,var(--pc)_12%,transparent)] px-4 py-3 font-ui text-sm"
-          >
-            <Avatar who={ana} letter="A" />
-            <span className="flex-1">
-              <b className="font-semibold">Ana changed this sentence too.</b>{' '}
-              <span className="text-muted">Keep yours, keep hers, or combine both.</span>
-            </span>
-            <span className="hidden rounded-full bg-(--hover) px-3 py-1 font-medium sm:inline">Compare</span>
-          </div>
+          <ConflictNotification />
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Floating notes, desktop only */}
-      <div
-        aria-hidden="true"
-        className="glass absolute -top-6 -right-6 hidden items-center gap-2.5 rounded-full py-2 pr-4 pl-2 text-sm lg:flex"
-      >
-        <Avatar who={carl} letter="C" />
-        <span>
-          <b className="font-semibold">Carl merged</b> <span className="text-muted">his results</span>
+/**
+ * The clash note as an Apple-style notification: a frosted card with the
+ * sender's picture and a small app badge, their name with the time on the
+ * right, the message underneath, and two faint cards stacked behind it.
+ *
+ * It arrives once the preview window has settled: the card drops in from just
+ * above, like an iOS notification, and the stack settles in behind it.
+ * Timing lives in globals.css (.notif-in); the delays are set per card here.
+ */
+function ConflictNotification() {
+  const card = 'rounded-[22px] border border-line bg-(--surface-strong) backdrop-blur-xl';
+  return (
+    <div className="relative mx-4 mb-9 font-ui sm:mx-6">
+      {/* The stack: each card behind is a little narrower and fainter. */}
+      <div className={`${card} notif-in absolute inset-x-7 -bottom-[18px] h-12 opacity-60 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.3)]`} style={{ transitionDelay: '840ms' }} />
+      <div className={`${card} notif-in absolute inset-x-3.5 -bottom-[9px] h-12 opacity-90 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.3)]`} style={{ transitionDelay: '770ms' }} />
+
+      <div className={`${card} notif-in relative flex items-center gap-3 px-3.5 py-3 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.25)]`} style={{ transitionDelay: '700ms' }}>
+        <span className="relative flex-none">
+          <Avatar who={ana} letter="A" className="size-10 text-base" />
+          {/* App badge, like Messages on an iPhone notification */}
+          <span className="absolute -right-1 -bottom-1 inline-flex size-[18px] items-center justify-center rounded-[6px] bg-(--surface-solid) shadow-[0_0_0_1.5px_var(--surface-strong)]">
+            <Logo size={11} />
+          </span>
         </span>
-      </div>
-      <div
-        aria-hidden="true"
-        className="glass absolute -bottom-6 -left-6 hidden items-center gap-2 rounded-full px-4 py-2 text-sm lg:flex"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M20 6 9 17l-5-5" />
-        </svg>
-        <span>
-          <b className="font-semibold">14 versions</b> <span className="text-muted">saved, nothing lost</span>
+        <span className="min-w-0 flex-1 leading-snug">
+          <span className="flex items-baseline gap-3">
+            <b className="flex-1 truncate text-[15px] font-semibold">Ana</b>
+            <span className="text-[13px] text-muted">now</span>
+          </span>
+          <span className="block text-[15px] text-pretty text-ink">Changed this sentence too. Keep yours, keep hers, or combine both.</span>
         </span>
       </div>
     </div>

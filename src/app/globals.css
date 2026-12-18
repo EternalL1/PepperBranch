@@ -67,3 +67,22 @@
 @media (prefers-reduced-motion: reduce) {
   .nav-pill-slide { transition: opacity 200ms ease; }
 }
+
+/*
+ * Ana's notification in the product preview (see ProductPreview.tsx). It waits
+ * for the preview's Reveal, then drops in from just above, like an iOS
+ * notification, on the iOS sheet curve. Each card sets its own delay.
+ */
+.notif-in {
+  transition: opacity 400ms var(--ease-out), transform 550ms var(--ease-drawer);
+}
+@media (scripting: enabled) {
+  [data-reveal]:not([data-shown]) .notif-in {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notif-in { transition: opacity 300ms ease; }
+  [data-reveal]:not([data-shown]) .notif-in { transform: none; }
+}
