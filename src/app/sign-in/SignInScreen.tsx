@@ -128,10 +128,12 @@ function Flow({ heading, onRestart, restarted }: { heading: string; onRestart: (
               </p>
             )}
             <button type="submit" disabled={sending} className={`${primary} mt-1`}>
-              {sending ? 'Sending…' : 'Email me a sign-in link'}
+              {/* Stand-in wording; back to "Email me a sign-in link" with the TODO in actions.ts. */}
+              {sending ? 'Signing in…' : 'Continue'}
             </button>
           </form>
-          <p className="mt-6 text-[0.9em] text-pretty text-muted">No password needed. Your account is created the first time you sign in.</p>
+          {/* Honest while the stand-in is in place; remove with the TODO in actions.ts. */}
+          <p className="mt-6 text-[0.9em] text-pretty text-muted">Sign-in emails aren’t connected yet, so for now this signs you straight in.</p>
         </>
       )}
     </>
