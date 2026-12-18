@@ -32,6 +32,7 @@
 
   /* Motion */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* iOS-like sheet and notification curve */
   --press: 160ms;
   --state: 150ms;
 
@@ -225,4 +226,5 @@
   --radius-pill: var(--radius-pill);
   --shadow-glass: var(--shadow);
   --ease-out: var(--ease-out);
+  --ease-drawer: var(--ease-drawer);
 }
