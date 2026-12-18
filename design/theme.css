@@ -13,7 +13,9 @@
  * maps the tokens to Tailwind v4 utilities (bg-surface, text-muted,
  * border-line, font-doc, …); browsers ignore it when the file is loaded raw.
  *
- * Dark mode follows the system unless <html data-theme="light|dark"> is set.
+ * Dark mode follows the system unless <html data-theme="light|dark"> is set,
+ * or a page holds an element with data-page-theme="light" (the landing page
+ * does): that keeps the whole page light, with no flash, from the server.
  * Every text colour here passes WCAG AA (4.5:1) on glass, measured over the
  * brightest (dark mode) or darkest (light mode) point of the backdrop.
  */
@@ -91,7 +93,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme="light"]):not(:has([data-page-theme="light"])) {
     --bg: #16130f;
     --backdrop:
       radial-gradient(60% 50% at 12% 0%, rgba(122, 90, 58, 0.42), transparent 70%),

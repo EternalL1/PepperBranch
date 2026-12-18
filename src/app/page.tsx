@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { AuthorRing, Logo } from '@/components/landing/AuthorRing';
 import { Bento } from '@/components/landing/Bento';
-import { NavLinks } from '@/components/landing/NavLinks';
 import { ProductPreview } from '@/components/landing/ProductPreview';
 import { Reveal } from '@/components/landing/Reveal';
 
@@ -21,7 +20,8 @@ const emphasis = '[&_em]:text-muted';
 
 export default function Landing() {
   return (
-    <>
+    // The landing page stays light even when the system is dark (see design/theme.css).
+    <div data-page-theme="light" className="contents">
       <Nav />
       <main>
         <Welcome />
@@ -35,23 +35,28 @@ export default function Landing() {
         </span>
         <span>Write together without overwriting each other.</span>
       </footer>
-    </>
+    </div>
   );
 }
 
 function Nav() {
   return (
-    <header className="glass sticky top-3 z-10 mx-3 mt-3 grid h-12 grid-cols-[1fr_auto] items-center gap-3 rounded-full px-1.5 text-sm sm:grid-cols-[1fr_auto_1fr] lg:mx-auto lg:max-w-4xl">
-      <Link href="/" className="inline-flex items-center gap-2 justify-self-start pl-2.5 text-[15px] sm:pl-3.5 font-semibold tracking-tight text-ink no-underline">
+    <header className="glass sticky top-3 z-10 mx-3 mt-3 flex h-12 items-center justify-between gap-3 rounded-full px-2 text-[13px] lg:mx-auto lg:max-w-4xl">
+      <Link href="/" className="inline-flex items-center gap-2 pl-2 text-sm font-semibold tracking-tight text-ink no-underline sm:pl-2.5">
         <Logo size={20} /> PepperBranch
       </Link>
-      <NavLinks />
-      <div className="flex items-center gap-4 justify-self-end sm:gap-5">
-        <Link href="/sign-in" className="font-medium whitespace-nowrap text-ink no-underline hover:underline">Sign in</Link>
-        {/* 36px tall in a 48px bar: an even 6px of glass on every side. */}
+      <div className="flex items-center gap-1">
+        {/* Same glass as the bar, a shade deeper on hover: a quiet pill that stays put. */}
         <Link
           href="/sign-in"
-          className="inline-flex h-9 items-center rounded-full bg-primary px-4 font-medium whitespace-nowrap text-on-primary no-underline transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]"
+          className="inline-flex h-8 items-center rounded-full px-3.5 whitespace-nowrap text-ink no-underline transition-colors duration-200 hover:bg-(--hover)"
+        >
+          Sign in
+        </Link>
+        {/* 32px tall in a 48px bar: an even 8px of glass around it, its radius concentric with the bar's. */}
+        <Link
+          href="/sign-in"
+          className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 font-medium whitespace-nowrap text-on-primary no-underline transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]"
         >
           Start writing
         </Link>
@@ -79,7 +84,7 @@ function Welcome() {
         <h1 className={`text-[clamp(44px,9vw,92px)] leading-[0.98] font-bold tracking-[-0.045em] text-balance ${emphasis}`}>
           Everyone in their <em>own colour.</em>
         </h1>
-        <p className="mx-auto mt-7 max-w-md text-[clamp(17px,2.4vw,21px)] leading-relaxed text-balance text-muted">
+        <p className="mx-auto mt-7 max-w-md text-[clamp(17px,2.4vw,21px)] leading-relaxed text-balance text-muted sm:max-w-none sm:whitespace-nowrap">
           Start a project, send your group an invite link, and write.
         </p>
       </Reveal>
