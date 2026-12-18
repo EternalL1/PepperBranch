@@ -61,12 +61,16 @@ export function ProductPreview() {
         </div>
 
         <div className="font-doc text-[17px] leading-relaxed" style={ben}>
+          {/* One divider for the whole document, drawn once, so it runs unbroken
+              past the section headings instead of stopping at every row. */}
+          <div className="relative">
+          <span className="absolute inset-y-0 left-1/2 hidden w-px bg-line sm:block" />
           <h3 className="px-6 pt-5 pb-1 text-lg font-semibold">Introduction</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2">
             <p className="hidden px-6 pb-5 sm:block">
               <del className="text-(--del) decoration-(--del)">Introduction goes here.</del>
             </p>
-            <p className="px-6 pb-5 sm:border-l sm:border-line">
+            <p className="px-6 pb-5">
               <ins className="author-ins">Many students write papers in groups. Most share one document and edit it at once.</ins>
             </p>
           </div>
@@ -74,9 +78,10 @@ export function ProductPreview() {
           <h3 className="border-t border-line px-6 pt-5 pb-1 text-lg font-semibold">Methodology</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2">
             <p className="hidden px-6 pb-4 sm:block">We surveyed 50 students.</p>
-            <p className="px-6 pb-4 sm:border-l sm:border-line">
+            <p className="px-6 pb-4">
               We surveyed 50 students <ins className="author-ins">in April</ins>.
             </p>
+          </div>
           </div>
           <ConflictNotification />
         </div>
