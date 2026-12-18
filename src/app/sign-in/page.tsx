@@ -1,12 +1,10 @@
-import Link from 'next/link';
+import type { Metadata } from 'next';
+import { SignInScreen } from './SignInScreen';
 
-// Holding page until sign-in is built (Step 3), so the landing page's links never 404.
-export default function SignIn() {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-3 px-6">
-      <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
-      <p className="text-muted">Signing in isn&apos;t ready yet. It&apos;s the next part being built.</p>
-      <Link href="/">Back to the home page</Link>
-    </main>
-  );
+export const metadata: Metadata = { title: 'Sign in · PepperBranch' };
+
+// "Sign in" on the landing page. Same flow as /get-started: the account is
+// created the first time someone signs in.
+export default function SignInPage() {
+  return <SignInScreen heading="Sign in" />;
 }

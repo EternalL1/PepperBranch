@@ -55,7 +55,7 @@ function Nav() {
         </Link>
         {/* 32px tall in a 48px bar: an even 8px of glass around it, its radius concentric with the bar's. */}
         <Link
-          href="/sign-in"
+          href="/get-started"
           className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 font-medium whitespace-nowrap text-on-primary no-underline transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]"
         >
           Start writing
@@ -104,7 +104,7 @@ function Hero() {
           Everyone writes in a private draft. Changes come together paragraph by paragraph.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
-          <Link href="/sign-in" className={primary}>Start writing</Link>
+          <Link href="/get-started" className={primary}>Start writing</Link>
           <a href="#how" className={textLink}>
             See how it works
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
@@ -140,7 +140,7 @@ function Start() {
           Your group’s next paper, <em>without the chaos.</em>
         </h2>
         <div className="mt-9">
-          <Link href="/sign-in" className={primary}>Start writing</Link>
+          <Link href="/get-started" className={primary}>Start writing</Link>
         </div>
       </Reveal>
     </section>
