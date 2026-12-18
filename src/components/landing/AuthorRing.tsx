@@ -42,6 +42,19 @@ export function AuthorRing({ className = '', children }: { className?: string; c
   );
 }
 
+/** The PepperBranch mark, sized to sit in the middle of an AuthorRing. */
+export function RingLogo() {
+  return (
+    <g transform="translate(-24 -24) scale(2)" fill="none" strokeWidth="2.5">
+      <path d="M7 4v16" stroke="var(--ink)" />
+      <path d="M7 18c0-5 10-3 10-9" stroke="var(--accent)" />
+      <circle cx="7" cy="19" r="2.5" fill="var(--bg)" stroke="var(--ink)" />
+      <circle cx="7" cy="5" r="2.5" fill="var(--bg)" stroke="var(--ink)" />
+      <circle cx="17" cy="8" r="2.5" fill="var(--bg)" stroke="var(--accent)" />
+    </g>
+  );
+}
+
 /** The PepperBranch mark: a main line with a draft branching off it. */
 export function Logo({ size = 22 }: { size?: number }) {
   return (

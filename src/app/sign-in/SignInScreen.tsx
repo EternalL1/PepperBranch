@@ -2,31 +2,46 @@
 
 import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { Logo } from '@/components/landing/AuthorRing';
+import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
 import { requestSignInLink, type SignInState } from './actions';
 
 const button =
-  'inline-flex min-h-[46px] w-full items-center justify-center rounded-full border font-medium whitespace-nowrap no-underline transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60';
+  'inline-flex min-h-12 w-full items-center justify-center rounded-full border font-medium whitespace-nowrap no-underline transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60';
 const primary = `${button} border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover`;
 const secondary = `${button} border-line bg-(--hover) text-ink hover:border-line-strong hover:bg-selected`;
 
+/*
+ * The card is the glass material from theme.css, written as utilities so it
+ * can drop away on phones, where the content fills the screen instead.
+ * Bigger than a chip, so a deeper, softer shadow: it reads as a thicker pane.
+ */
+const card =
+  'w-full max-w-[440px] px-6 py-10 text-center sm:rounded-[32px] sm:border sm:border-glass-edge sm:bg-surface sm:px-11 sm:py-12 sm:shadow-[0_40px_80px_-36px_rgb(0_0_0/0.35),0_2px_8px_rgb(0_0_0/0.04)] sm:[-webkit-backdrop-filter:var(--blur)] sm:[backdrop-filter:var(--blur)]';
+
 /**
- * Sign in with an email link (design/sign-in.html): enter an email, then
- * "Check your email". Used by /sign-in and /get-started with their own heading.
- * "Use a different email" starts a fresh form, so a new attempt never shows
- * the last one's state.
+ * Sign in with an email link, as one centred card (after Apple's sign-in):
+ * the author-colour ring, a heading, one email field, then "Check your email".
+ * Used by /sign-in and /get-started with their own heading. "Use a different
+ * email" starts a fresh form, so a new attempt never shows the last one's state.
  */
 export function SignInScreen({ heading }: { heading: string }) {
   const [attempt, setAttempt] = useState(0);
   return (
     <>
-      <header className="glass sticky top-3 z-10 mx-3 mt-3 flex h-12 items-center rounded-full px-2 lg:mx-auto lg:max-w-4xl">
-        <Link href="/" className="inline-flex items-center gap-2 pl-2 text-sm font-semibold tracking-tight text-ink no-underline sm:pl-2.5">
-          <Logo size={20} /> PepperBranch
-        </Link>
-      </header>
-      <main className="mx-auto flex max-w-[420px] flex-col gap-5 px-6 pt-[72px] pb-16">
-        <Flow key={attempt} heading={heading} onRestart={() => setAttempt((n) => n + 1)} restarted={attempt > 0} />
+      {/* The way out: the page has no bar, so home stays one click away. */}
+      <Link
+        href="/"
+        className="absolute top-4 left-4 inline-flex h-9 items-center gap-1 rounded-full pr-3.5 pl-2.5 text-sm text-muted no-underline transition-colors duration-200 hover:bg-(--hover) hover:text-ink"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m15 6-6 6 6 6" />
+        </svg>
+        PepperBranch
+      </Link>
+      <main className="flex min-h-svh items-center justify-center sm:px-6 sm:py-20">
+        <div className={card}>
+          <Flow key={attempt} heading={heading} onRestart={() => setAttempt((n) => n + 1)} restarted={attempt > 0} />
+        </div>
       </main>
     </>
   );
@@ -36,11 +51,12 @@ function Flow({ heading, onRestart, restarted }: { heading: string; onRestart: (
   const [state, send, sending] = useActionState(requestSignInLink, { status: 'idle' } as SignInState);
   const emailRef = useRef<HTMLInputElement>(null);
   const sentRef = useRef<HTMLHeadingElement>(null);
-  // The error clears as soon as the address is edited (as in the design), and
-  // returns if the next attempt is wrong too: `editedAfter` remembers which result was edited.
+  // The error clears as soon as the address is edited, and returns if the next
+  // attempt is wrong too: `editedAfter` remembers which result was edited.
   const [editedAfter, setEditedAfter] = useState<SignInState | null>(null);
   const invalid = state.status === 'invalid';
   const showError = invalid && editedAfter !== state;
+  const sent = state.status === 'sent';
 
   // Move focus to what changed: the error, the "check your email" step, or a fresh field.
   useEffect(() => {
@@ -48,61 +64,70 @@ function Flow({ heading, onRestart, restarted }: { heading: string; onRestart: (
     else if (invalid || restarted) emailRef.current?.focus();
   }, [state, invalid, restarted]);
 
-  if (state.status === 'sent') {
-    return (
-      <>
-        <div role="status">
-          <h1 ref={sentRef} tabIndex={-1} className="text-[32px] leading-tight font-bold tracking-[-0.03em] outline-none">
-            Check your email
-          </h1>
-          <p className="mt-1.5 text-muted">
-            We sent a link to <strong className="font-semibold text-ink">{state.email}</strong>. Open it on this device to sign in.
-          </p>
-        </div>
-        <button type="button" className={secondary} onClick={onRestart}>
-          Use a different email
-        </button>
-        {/* Honest while the stand-in is in place; remove with the TODO in actions.ts. */}
-        <p className="m-0 text-[0.9em] text-muted">Sign-in emails aren’t connected yet, so no email was actually sent.</p>
-      </>
-    );
-  }
-
   return (
     <>
-      <div>
-        <h1 className="text-[32px] leading-tight font-bold tracking-[-0.03em]">{heading}</h1>
-        <p className="mt-1.5 text-muted">Write papers together without overwriting each other.</p>
-      </div>
-      <form action={send} noValidate className="flex flex-col gap-2">
-        <label htmlFor="email" className="font-semibold">
-          Email
-        </label>
-        <input
-          ref={emailRef}
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          inputMode="email"
-          placeholder="name@school.edu"
-          defaultValue={invalid ? state.email : undefined}
-          // 16px on phones: iOS zooms the page into any field with smaller text.
-          onInput={() => setEditedAfter(state)}
-          aria-invalid={showError || undefined}
-          aria-describedby={showError ? 'email-error' : undefined}
-          className="min-h-11 w-full rounded-full max-sm:text-base border border-line bg-(--field) px-[18px] py-2.5 text-ink transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-muted placeholder:opacity-80 focus:border-accent focus:shadow-[0_0_0_4px_var(--ring)] aria-invalid:border-danger"
-        />
-        {showError && (
-          <p id="email-error" role="alert" className="m-0 text-[0.93em] text-danger">
-            Enter a full email address, like name@school.edu.
-          </p>
-        )}
-        <button type="submit" disabled={sending} className={`${primary} mt-2`}>
-          {sending ? 'Sending…' : 'Email me a sign-in link'}
-        </button>
-      </form>
-      <p className="m-0 text-[0.9em] text-muted">No password needed. Your account is created the first time you sign in.</p>
+      {/* Keyed on the step, so the dots draw in again when the link is sent: same card, next moment. */}
+      <AuthorRing key={sent ? 'sent' : 'start'} className="mx-auto mb-7 w-[120px]">
+        <RingLogo />
+      </AuthorRing>
+
+      {sent ? (
+        <>
+          <div role="status">
+            <h1 ref={sentRef} tabIndex={-1} className="text-[28px] leading-tight font-bold tracking-[-0.03em] outline-none">
+              Check your email
+            </h1>
+            <p className="mt-2 text-pretty text-muted">
+              We sent a link to <strong className="font-semibold break-all text-ink">{state.email}</strong>. Open it on this device to sign in.
+            </p>
+          </div>
+          <button type="button" className={`${secondary} mt-8`} onClick={onRestart}>
+            Use a different email
+          </button>
+          {/* Honest while the stand-in is in place; remove with the TODO in actions.ts. */}
+          <p className="mt-6 text-[0.9em] text-pretty text-muted">Sign-in emails aren’t connected yet, so no email was actually sent.</p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-[28px] leading-tight font-bold tracking-[-0.03em]">{heading}</h1>
+          <p className="mt-2 text-pretty text-muted">Write papers together without overwriting each other.</p>
+          <form action={send} noValidate className="mt-8 flex flex-col gap-3 text-left">
+            {/* The label sits in the field and moves up once you focus or type, so it never disappears. */}
+            <div className="relative">
+              <input
+                ref={emailRef}
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                placeholder=" "
+                defaultValue={invalid ? state.email : undefined}
+                onInput={() => setEditedAfter(state)}
+                aria-invalid={showError || undefined}
+                aria-describedby={showError ? 'email-error' : undefined}
+                // 16px text: iOS zooms the page into any field with smaller text.
+                className="peer h-[54px] w-full rounded-full border border-line bg-(--field) px-5 pt-4 text-base text-ink transition-[border-color,box-shadow] duration-150 outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--ring)] aria-invalid:border-danger"
+              />
+              <label
+                htmlFor="email"
+                className="pointer-events-none absolute inset-y-0 left-5 flex origin-left items-center text-base text-muted transition-transform duration-200 ease-(--ease-out) peer-focus:-translate-y-[11px] peer-focus:scale-[0.78] peer-[:not(:placeholder-shown)]:-translate-y-[11px] peer-[:not(:placeholder-shown)]:scale-[0.78] motion-reduce:transition-none"
+              >
+                Email
+              </label>
+            </div>
+            {showError && (
+              <p id="email-error" role="alert" className="m-0 px-5 text-[0.93em] text-danger">
+                Enter a full email address, like name@school.edu.
+              </p>
+            )}
+            <button type="submit" disabled={sending} className={`${primary} mt-1`}>
+              {sending ? 'Sending…' : 'Email me a sign-in link'}
+            </button>
+          </form>
+          <p className="mt-6 text-[0.9em] text-pretty text-muted">No password needed. Your account is created the first time you sign in.</p>
+        </>
+      )}
     </>
   );
 }

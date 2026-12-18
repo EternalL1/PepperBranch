@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AuthorRing, Logo } from '@/components/landing/AuthorRing';
+import { AuthorRing, Logo, RingLogo } from '@/components/landing/AuthorRing';
 import { Bento } from '@/components/landing/Bento';
 import { ProductPreview } from '@/components/landing/ProductPreview';
 import { Reveal } from '@/components/landing/Reveal';
@@ -71,13 +71,7 @@ function Welcome() {
     <section className="mx-auto flex min-h-[calc(100svh-4rem)] max-w-4xl flex-col items-center justify-center px-6 py-24 text-center">
       <Reveal>
         <AuthorRing className="mx-auto mb-12 w-[min(240px,58vw)]">
-          <g transform="translate(-24 -24) scale(2)" fill="none" strokeWidth="2.5">
-            <path d="M7 4v16" stroke="var(--ink)" />
-            <path d="M7 18c0-5 10-3 10-9" stroke="var(--accent)" />
-            <circle cx="7" cy="19" r="2.5" fill="var(--bg)" stroke="var(--ink)" />
-            <circle cx="7" cy="5" r="2.5" fill="var(--bg)" stroke="var(--ink)" />
-            <circle cx="17" cy="8" r="2.5" fill="var(--bg)" stroke="var(--accent)" />
-          </g>
+          <RingLogo />
         </AuthorRing>
       </Reveal>
       <Reveal delay={120}>
