@@ -78,7 +78,12 @@ function Flow({ heading, onRestart, restarted }: { heading: string; onRestart: (
               Check your email
             </h1>
             <p className="mt-2 text-pretty text-muted">
-              We sent a link to <strong className="font-semibold break-all text-ink">{state.email}</strong>. Open it on this device to sign in.
+              We sent a link to
+              {/* The address gets its own line and, if it's too long for one, breaks at the @, never mid-word. */}
+              <strong className="my-0.5 block font-semibold text-ink [overflow-wrap:anywhere]">
+                <EmailAddress email={state.email} />
+              </strong>
+              Open it on this device to sign in.
             </p>
           </div>
           <button type="button" className={`${secondary} mt-8`} onClick={onRestart}>
@@ -117,8 +122,9 @@ function Flow({ heading, onRestart, restarted }: { heading: string; onRestart: (
               </label>
             </div>
             {showError && (
-              <p id="email-error" role="alert" className="m-0 px-5 text-[0.93em] text-danger">
-                Enter a full email address, like name@school.edu.
+              <p id="email-error" role="alert" className="m-0 px-5 text-[0.93em] text-pretty text-danger">
+                {/* Short enough for one line in the card; the example never splits from itself. */}
+                Enter a full email, like <span className="whitespace-nowrap">name@school.edu</span>
               </p>
             )}
             <button type="submit" disabled={sending} className={`${primary} mt-1`}>
@@ -128,6 +134,19 @@ function Flow({ heading, onRestart, restarted }: { heading: string; onRestart: (
           <p className="mt-6 text-[0.9em] text-pretty text-muted">No password needed. Your account is created the first time you sign in.</p>
         </>
       )}
+    </>
+  );
+}
+
+/** An email address with a preferred line break just before the @. */
+function EmailAddress({ email }: { email: string }) {
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return <>{email}</>;
+  return (
+    <>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
     </>
   );
 }
