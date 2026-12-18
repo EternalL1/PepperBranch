@@ -10,8 +10,8 @@ const who = (n: number) => ({ '--pc': `var(--author-${n})` }) as CSSProperties;
  */
 export function Bento() {
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <Tile className="md:col-span-2" title={<>Your own <em>private draft.</em></>} text="Write freely. Nobody else can change it." delay={0}>
+    <div className="grid gap-4 xl:grid-cols-3">
+      <Tile className="xl:col-span-2" title={<>Your own <em>private draft.</em></>} text="Write freely. Nobody else can change it." delay={0}>
         <DraftPicture />
       </Tile>
       <Tile title={<>See <em>what changed.</em></>} text="Everyone’s words in their own colour." delay={80}>
@@ -20,7 +20,7 @@ export function Bento() {
       <Tile title={<>Merge, <em>never overwrite.</em></>} text="You choose only when two people changed the same sentence." delay={0}>
         <MergePicture />
       </Tile>
-      <Tile className="md:col-span-2" title={<>Nothing is <em>ever lost.</em></>} text="Every version is kept. Even a restore can be undone." delay={80}>
+      <Tile className="xl:col-span-2" title={<>Nothing is <em>ever lost.</em></>} text="Every version is kept. Even a restore can be undone." delay={80}>
         <HistoryPicture />
       </Tile>
     </div>
@@ -35,7 +35,9 @@ function Tile({ title, text, children, className = '', delay }: { title: ReactNo
           <h3 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] [&_em]:font-semibold [&_em]:text-muted">{title}</h3>
           <p className="mt-2 text-muted">{text}</p>
         </div>
-        <div aria-hidden="true" className="mt-auto flex flex-1 items-end px-8 pt-8 pb-8">
+        {/* A small tile stretches to its row's height; centring the picture splits the spare room
+            above and below it, so text and picture never drift apart. */}
+        <div aria-hidden="true" className="flex flex-1 items-center px-8 pt-7 pb-8">
           {children}
         </div>
       </article>
@@ -63,25 +65,44 @@ function DraftPicture() {
   );
 }
 
-/** One sentence, before and after, in Ana's colour. */
+/** Two writers' changes side by side, each in their own colour. */
 function DiffPicture() {
   return (
-    <div className="w-full space-y-3 font-doc text-[17px] leading-relaxed" style={who(2)}>
-      <p className="rounded-2xl border border-line bg-surface-strong px-5 py-4">
-        We surveyed <del className="text-(--del) decoration-(--del)">50</del> <ins className="author-ins">120</ins> students.
-      </p>
+    <div className="w-full space-y-3 font-doc text-[17px] leading-relaxed">
+      <div className="space-y-1.5 rounded-2xl border border-line bg-surface-strong px-5 py-4">
+        <p style={who(2)}>
+          We surveyed <del className="text-(--del) decoration-(--del)">50</del> <ins className="author-ins">120</ins> students.
+        </p>
+        <p style={who(1)}>
+          Most share <del className="text-(--del) decoration-(--del)">one</del> <ins className="author-ins">a single</ins> file.
+        </p>
+      </div>
       <p className="flex items-center gap-2 font-ui text-sm text-muted">
-        <span className="inline-flex size-6 items-center justify-center rounded-full bg-(--pc) text-[11px] font-semibold text-(--on-author)">A</span>
-        Ana, today at 2:10 PM
+        <span className="flex">
+          <Initial n={2} letter="A" />
+          <Initial n={1} letter="B" className="-ml-1.5" />
+        </span>
+        Ana and Ben, today
       </p>
     </div>
+  );
+}
+
+function Initial({ n, letter, className = '' }: { n: number; letter: string; className?: string }) {
+  return (
+    <span
+      className={`inline-flex size-6 items-center justify-center rounded-full bg-(--pc) text-[11px] font-semibold text-(--on-author) ring-2 ring-(--surface-solid) ${className}`}
+      style={who(n)}
+    >
+      {letter}
+    </span>
   );
 }
 
 /** The three ways to settle a clash, the combined choice picked. */
 function MergePicture() {
   return (
-    <div className="flex w-full flex-col gap-2 font-ui text-sm">
+    <div className="flex w-full flex-col gap-2.5 font-ui text-sm">
       {[
         { label: 'Keep mine', n: 1 },
         { label: 'Keep Ana’s', n: 2 },
@@ -89,7 +110,7 @@ function MergePicture() {
       ].map((o) => (
         <span
           key={o.label}
-          className={`flex items-center gap-3 rounded-full border px-4 py-2.5 ${o.n === 0 ? 'border-transparent bg-primary text-on-primary' : 'border-line bg-surface-strong'}`}
+          className={`flex items-center gap-3 rounded-full border px-4 py-3 ${o.n === 0 ? 'border-transparent bg-primary text-on-primary' : 'border-line bg-surface-strong'}`}
           style={o.n ? who(o.n) : undefined}
         >
           {o.n ? <span className="size-2.5 rounded-full bg-(--pc)" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
@@ -103,19 +124,19 @@ function MergePicture() {
 /** The version graph: the main document as a straight line, drafts branching off and merging back. */
 function HistoryPicture() {
   const rows = [
-    { y: 24, lane: 0, label: 'Merge Carl’s results', who: 'Carl', main: true },
-    { y: 72, lane: 2, label: 'Add the first results', who: 'Carl' },
-    { y: 120, lane: 0, label: 'Merge Ana’s methodology', who: 'Ana', main: true },
-    { y: 168, lane: 1, label: 'Update the survey size', who: 'Ana' },
-    { y: 216, lane: 0, label: 'Create the outline', who: 'Ben', main: true },
+    { y: 20, lane: 0, label: 'Merge Carl’s results', who: 'Carl', main: true },
+    { y: 60, lane: 2, label: 'Add the first results', who: 'Carl' },
+    { y: 100, lane: 0, label: 'Merge Ana’s methodology', who: 'Ana', main: true },
+    { y: 140, lane: 1, label: 'Update the survey size', who: 'Ana' },
+    { y: 180, lane: 0, label: 'Create the outline', who: 'Ben', main: true },
   ];
   const x = (lane: number) => 20 + lane * 26;
   const colour = (lane: number) => (lane === 0 ? 'var(--ink)' : `var(--author-${lane + 1})`);
   return (
-    <svg viewBox="0 0 360 240" className="w-full max-w-lg">
-      <path d={`M${x(0)} 24V216`} stroke="var(--ink)" strokeWidth="2.5" fill="none" />
-      <path d={`M${x(0)} 216C${x(0)} 192 ${x(1)} 192 ${x(1)} 168C${x(1)} 144 ${x(0)} 144 ${x(0)} 120`} stroke={colour(1)} strokeWidth="2.5" fill="none" />
-      <path d={`M${x(0)} 120C${x(0)} 96 ${x(2)} 96 ${x(2)} 72C${x(2)} 48 ${x(0)} 48 ${x(0)} 24`} stroke={colour(2)} strokeWidth="2.5" fill="none" />
+    <svg viewBox="0 0 360 200" className="w-full max-w-[400px]">
+      <path d={`M${x(0)} 20V180`} stroke="var(--ink)" strokeWidth="2.5" fill="none" />
+      <path d={`M${x(0)} 180C${x(0)} 160 ${x(1)} 160 ${x(1)} 140C${x(1)} 120 ${x(0)} 120 ${x(0)} 100`} stroke={colour(1)} strokeWidth="2.5" fill="none" />
+      <path d={`M${x(0)} 100C${x(0)} 80 ${x(2)} 80 ${x(2)} 60C${x(2)} 40 ${x(0)} 40 ${x(0)} 20`} stroke={colour(2)} strokeWidth="2.5" fill="none" />
       {rows.map((r) => (
         <g key={r.label}>
           <circle cx={x(r.lane)} cy={r.y} r="6" fill={r.main ? 'var(--surface-solid)' : colour(r.lane)} stroke={colour(r.lane)} strokeWidth="2.5" />
