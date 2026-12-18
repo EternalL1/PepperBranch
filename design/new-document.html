@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Document</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+<style>
+.how{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;padding:0;border:0}
+.how legend{padding:0 0 10px;font-weight:600}
+.how label{display:flex;flex-direction:column;gap:4px;padding:18px;border:1px solid var(--line);border-radius:18px;cursor:pointer;transition:border-color var(--state) ease,background-color var(--state) ease,box-shadow var(--state) ease}
+.how label:has(input:checked){border-color:var(--accent);background:var(--selected);box-shadow:0 0 0 1px var(--accent)}
+.how label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.how input{position:absolute;opacity:0;pointer-events:none}
+.how svg{color:var(--muted);margin-bottom:6px}
+.how strong{font-weight:600}
+.how span{color:var(--muted);font-size:.93em}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 20px;border:1.5px dashed var(--line-strong);border-radius:18px;text-align:center;color:var(--muted);transition:border-color var(--state) ease,background-color var(--state) ease}
+.drop[data-over]{border-color:var(--accent);background:var(--hover)}
+.drop strong{color:var(--ink);font-weight:600}
+.drop[aria-invalid=true]{border-color:var(--danger)}
+.file{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--field)}
+.file .ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--hover);color:var(--accent)}
+.file .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.file .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){.how{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top" data-crumbs="Thesis Group 3|project.html;New document" data-user="ben"></header>
+<main>
+  <div><h1>New document</h1><p class="lede">Everyone in Thesis Group 3 can read it and start their own draft.</p></div>
+
+  <form class="card card-b" novalidate style="display:flex;flex-direction:column;gap:24px">
+    <fieldset class="how">
+      <legend>How do you want to start?</legend>
+      <label><input type="radio" name="how" value="blank" checked>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>
+        <strong>Start blank</strong><span>An empty page. You write the first version.</span></label>
+      <label><input type="radio" name="how" value="upload">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <strong>Upload a file</strong><span>Bring in something you've already written.</span></label>
+    </fieldset>
+
+    <div class="field" data-for="upload" hidden>
+      <span style="font-weight:600" id="file-label">File</span>
+      <div class="drop" data-slot="drop" aria-describedby="file-error">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span><strong>Drop a file here</strong> or <button class="btn quiet small" type="button" data-act="pick" aria-describedby="file-label">choose one</button></span>
+        <span class="meta">Word (.docx), Markdown (.md) or plain text (.txt), up to 10 MB</span>
+        <input type="file" accept=".docx,.md,.txt" hidden>
+      </div>
+      <div class="file" data-slot="file" hidden>
+        <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+        <div class="grow"><span class="name" data-slot="fname"></span><span class="meta" data-slot="fmeta"></span></div>
+        <button class="btn quiet small" type="button" data-act="clear">Remove</button>
+      </div>
+      <p class="alert" id="file-error" role="alert" hidden></p>
+      <p class="fine">Headings, paragraphs, bold and italic come across. Comments, tracked changes and images don't.</p>
+    </div>
+
+    <div class="field">
+      <label for="title">Title</label>
+      <input id="title" type="text" placeholder="Survey paper" autocomplete="off" aria-describedby="title-error">
+      <p class="alert" id="title-error" role="alert" hidden>Give the document a title.</p>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px">
+      <p class="fine" style="flex:1 1 260px">This becomes the first version of the main document, saved under your name.</p>
+      <div class="btn-row"><a class="btn quiet" href="project.html">Cancel</a><button class="btn primary" type="submit">Create document</button></div>
+    </div>
+  </form>
+</main>
+
+<nav class="demo" data-states="Blank|;Upload|upload;File not supported|bad-file"></nav>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const title = $('#title'), titleErr = $('#title-error');
+const drop = $('[data-slot=drop]'), file = $('[data-slot=file]'), picker = $('input[type=file]'), fileErr = $('#file-error');
+let picked = null;
+
+function mode() { return document.querySelector('[name=how]:checked').value; }
+function syncMode() { $('[data-for=upload]').hidden = mode() !== 'upload'; }
+function setFileError(msg) { fileErr.hidden = !msg; fileErr.textContent = msg || ''; drop.setAttribute('aria-invalid', !!msg); }
+
+function take(f) {
+  const ok = /\.(docx|md|txt)$/i.test(f.name);
+  if (!ok) { picked = null; setFileError(`${f.name} can't be opened here. Save it as Word (.docx), Markdown (.md) or plain text (.txt) and try again.`); return; }
+  if (f.size > 10 * 1024 * 1024) { picked = null; setFileError(`${f.name} is larger than 10 MB.`); return; }
+  picked = f; setFileError('');
+  $('[data-slot=fname]').textContent = f.name;
+  $('[data-slot=fmeta]').textContent = f.meta || `${Math.max(1, Math.round(f.size / 1024))} KB`;
+  drop.hidden = true; file.hidden = false;
+  if (!title.value.trim()) title.value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+}
+
+document.querySelectorAll('[name=how]').forEach((r) => r.addEventListener('change', syncMode));
+$('[data-act=pick]').addEventListener('click', () => picker.click());
+picker.addEventListener('change', () => picker.files[0] && take(picker.files[0]));
+$('[data-act=clear]').addEventListener('click', () => { picked = null; picker.value = ''; file.hidden = true; drop.hidden = false; $('[data-act=pick]').focus(); });
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.dataset.over = ''; }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); delete drop.dataset.over; }));
+drop.addEventListener('drop', (e) => e.dataTransfer.files[0] && take(e.dataTransfer.files[0]));
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (mode() === 'upload' && !picked) { setFileError(fileErr.hidden ? 'Choose a file to upload.' : fileErr.textContent); $('[data-act=pick]').focus(); return; }
+  if (!title.value.trim()) { titleErr.hidden = false; title.setAttribute('aria-invalid', 'true'); title.focus(); return; }
+  location.href = 'editor.html';
+});
+title.addEventListener('input', () => { titleErr.hidden = true; title.removeAttribute('aria-invalid'); });
+
+// Demo states
+if (PB.state === 'upload' || PB.state === 'bad-file') { document.querySelector('[value=upload]').checked = true; }
+if (PB.state === 'upload') take({ name: 'Survey paper draft.docx', size: 48000, meta: '48 KB · 4 headings, 23 paragraphs' });
+if (PB.state === 'bad-file') take({ name: 'Survey paper.pages', size: 210000 });
+syncMode();
+</script>
+</body>
+</html>

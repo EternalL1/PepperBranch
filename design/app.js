@@ -36,11 +36,23 @@
       <a class="brand" href="index.html">${LOGO}PepperBranch</a>
       <nav class="crumbs" aria-label="Breadcrumb">${crumbs}</nav>
       <button class="mode" type="button"></button>
-      ${user ? `<span class="who by-${user}"><span class="av" aria-hidden="true">${name[0]}</span><span>${name}</span></span>` : ''}`;
+      ${user ? `<a class="who by-${user}" href="profile.html" aria-label="Your profile, ${name}"><span class="av" aria-hidden="true">${name[0]}</span><span>${name}</span></a>` : ''}`;
+  }
+
+  // Reference build only: <nav class="demo" data-states="Normal|;Empty|empty"> switches ?state=.
+  const state = new URLSearchParams(location.search).get('state') || '';
+  function buildDemo(n) {
+    n.setAttribute('aria-label', 'Demo states');
+    n.innerHTML = '<span>Demo</span>' + n.dataset.states.split(';').map((s) => {
+      const [label, value] = s.split('|');
+      const href = value ? `?state=${value}` : location.pathname.split('/').pop();
+      return `<a href="${href}"${value === state ? ' aria-current="page"' : ''}>${label}</a>`;
+    }).join('');
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('header.top').forEach(buildHeader);
+    document.querySelectorAll('nav.demo').forEach(buildDemo);
     syncButtons();
   });
   document.addEventListener('click', (e) => {
@@ -51,6 +63,7 @@
   });
 
   window.PB = {
+    state,
     esc: (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
     check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
   };

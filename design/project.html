@@ -23,11 +23,11 @@
 </style>
 </head>
 <body>
-<header class="top" data-crumbs="Projects|#;Thesis Group 3" data-user="ben"></header>
+<header class="top" data-crumbs="Projects|projects.html;Thesis Group 3" data-user="ben"></header>
 <main class="wide">
   <div class="page-head">
     <div><h1>Thesis Group 3</h1><p class="lede">Our survey on how students write papers together.</p></div>
-    <div class="actions"><button class="btn primary" type="button">New document</button></div>
+    <div class="actions"><a class="btn primary" href="new-document.html">New document</a></div>
   </div>
 
   <nav class="tabs" role="tablist" aria-label="Project">
@@ -39,7 +39,13 @@
 
   <section class="card" data-panel="docs">
     <div class="card-h"><h2>Documents</h2></div>
-    <ul class="rows">
+    <div class="empty" data-empty hidden>
+      <span class="icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+      <h2>No documents yet</h2>
+      <p>Start a blank document or upload one you've already written. Everyone in the project can then start a draft from it.</p>
+      <div class="btn-row"><a class="btn primary" href="new-document.html">New document</a></div>
+    </div>
+    <ul class="rows" data-full>
       <li class="by-ana"><div class="grow"><a class="title" href="editor.html">Survey paper</a><span class="meta">Ana merged her methodology</span></div><span class="drafts">2 open drafts</span><span class="when">Today, 2:10 PM</span></li>
       <li><div class="grow"><a class="title" href="#">Interview questions</a><span class="meta">Carl restored an earlier version</span></div><span class="drafts">No drafts</span><span class="when">Yesterday</span></li>
       <li><div class="grow"><a class="title" href="#">Consent form</a><span class="meta">Ben created the document</span></div><span class="drafts">No drafts</span><span class="when">Monday</span></li>
@@ -72,6 +78,7 @@
     </fieldset>
   </section>
 </main>
+<nav class="demo" data-states="Project|;No documents|empty"></nav>
 <script>
 const tabs = [...document.querySelectorAll('[role=tab]')];
 function show(name) {
@@ -88,6 +95,11 @@ document.querySelectorAll('[name=policy]').forEach((r) => r.addEventListener('ch
 document.querySelector('[data-act=copy]').addEventListener('click', (e) => {
   e.currentTarget.textContent = 'Link copied';
 });
+if (PB.state === 'empty') {
+  document.querySelector('[data-empty]').hidden = false;
+  document.querySelector('[data-full]').hidden = true;
+  document.querySelector('.page-head .actions').hidden = true;
+}
 const start = new URLSearchParams(location.search).get('tab');
 if (start) show(start);
 syncPolicy();

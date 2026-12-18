@@ -23,11 +23,11 @@
 - [~] Sign in with Google (needs Google Cloud setup, so add it after email links)
 - [x] Create a profile at first sign-in, with name and picture
 - [x] People can edit only their own name and picture
-- [ ] Sign out
+- [~] Sign out (on the profile screen)
 
 ### Projects and members
 
-- [ ] List of my projects, with a "New project" button
+- [~] List of my projects, with a "New project" button
 - [x] Create a project, and its creator becomes the owner
 - [~] Project page with Documents, Reviews, Members and Settings tabs
 - [x] Invite by link: owner only, expires after 7 days, can be turned off
@@ -95,10 +95,10 @@
 | Version history | Designed |
 | Submit for review, waiting, sent back | Designed |
 | Owner review | Designed |
-| My projects and New project | Not designed |
-| New document | Not designed |
-| Profile and sign out | Not designed |
-| Empty, loading and error states | Not designed |
+| My projects and New project | Designed |
+| New document (blank or upload) | Designed |
+| Profile and sign out | Designed |
+| Empty, loading and error states | Designed: no projects, loading projects, no documents, offline editor, file not supported, and error pages for expired invites, expired sign-in links, not found and other errors |
 
 ---
 
