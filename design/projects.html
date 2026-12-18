@@ -12,7 +12,7 @@
 <script src="app.js"></script>
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin:0;padding:0;list-style:none}
-.proj{position:relative;display:flex;flex-direction:column;gap:14px;height:100%;padding:22px;transition:transform 220ms var(--ease-out),box-shadow 220ms var(--ease-out)}
+.proj{position:relative;display:flex;flex-direction:column;gap:14px;height:100%;padding:22px;}
 .proj h2{margin:0;font-size:1.2em;font-weight:600;letter-spacing:-0.015em}
 .proj h2 a{color:var(--ink);text-decoration:none}
 .proj h2 a::after{content:"";position:absolute;inset:0;border-radius:inherit}
@@ -20,11 +20,19 @@
 .proj .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
 .proj .tags{display:flex;flex-wrap:wrap;gap:6px}
 .chip.due{background:var(--accent);color:var(--on-accent);font-weight:600}
-@media (hover:hover) and (pointer:fine){.proj:hover{transform:translateY(-2px)}}
+/* A cropped picture of the project's first page. On hover the page zooms gently
+   forward inside its still, rounded frame: depth without moving the card. */
+.thumb{position:relative;height:112px;border-radius:var(--radius-sm);background:var(--hover);overflow:hidden}
+.thumb .page{position:absolute;top:18px;left:19%;right:19%;height:150px;display:flex;flex-direction:column;gap:7px;padding:15px 16px;border-radius:8px;background:var(--surface-strong);box-shadow:0 8px 20px -10px rgb(0 0 0/.3);transform-origin:50% 38px;transition:transform 300ms var(--ease-out)}
+.thumb i{display:block;height:5px;border-radius:3px;background:var(--line-strong)}
+.thumb i.h{width:58%;height:8px;margin-bottom:3px;background:var(--ink);opacity:.7}
+.thumb i.s{width:72%}
+.thumb i.mark{background:color-mix(in oklab,var(--pc) 55%,transparent)}
+@media (hover:hover) and (pointer:fine){.proj:hover .page{transform:scale(1.04);transition-duration:550ms}}
 .proj:has(a:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .proj a:focus-visible{outline:none}
 .grid .skel + .skel{margin-top:8px}
-@media (prefers-reduced-motion:reduce){.proj:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.proj:hover .page{transform:none}}
 </style>
 </head>
 <body>
@@ -38,16 +46,19 @@
   <!-- Normal -->
   <ul class="grid" data-state="">
     <li><article class="card proj">
+      <div class="thumb" aria-hidden="true"><div class="page" style="--pc:var(--author-2)"><i class="h"></i><i class=""></i><i class="mark"></i><i class=""></i><i class="s"></i></div></div>
       <div class="tags"><span class="chip">Owner</span><span class="chip due">1 waiting for your review</span></div>
       <div><h2><a href="project.html">Thesis Group 3</a></h2><p>Our survey on how students write papers together.</p></div>
       <div class="foot"><span class="stack" aria-label="3 members: Ben, Ana, Carl"><span class="av by-ben">B</span><span class="av by-ana">A</span><span class="av by-carl">C</span></span><span class="meta">3 documents · Today, 2:10 PM</span></div>
     </article></li>
     <li><article class="card proj">
+      <div class="thumb" aria-hidden="true"><div class="page" style="--pc:var(--author-1)"><i class="h"></i><i class=""></i><i class=""></i><i class="mark s"></i><i class=""></i></div></div>
       <div class="tags"><span class="chip">Member</span><span class="chip">Your draft is open</span></div>
       <div><h2><a href="#">Optics lab report</a></h2><p>Lab 4: measuring the speed of light with a rotating mirror.</p></div>
       <div class="foot"><span class="stack" aria-label="4 members: Maya, Ben, Leo, Priya"><span class="av a1">M</span><span class="av a2">B</span><span class="av a3">L</span><span class="av a4">P</span></span><span class="meta">1 document · Yesterday</span></div>
     </article></li>
     <li><article class="card proj">
+      <div class="thumb" aria-hidden="true"><div class="page" style="--pc:var(--author-4)"><i class="h"></i><i class="mark"></i><i class=""></i><i class="s"></i><i class=""></i></div></div>
       <div class="tags"><span class="chip">Member</span></div>
       <div><h2><a href="#">Reading group notes</a></h2><p>Weekly summaries for the history of science seminar.</p></div>
       <div class="foot"><span class="stack" aria-label="2 members: Sofia, Ben"><span class="av a1">S</span><span class="av a2">B</span></span><span class="meta">6 documents · Last week</span></div>
@@ -66,9 +77,9 @@
 
   <!-- Loading -->
   <ul class="grid" data-state="loading" hidden aria-busy="true" aria-label="Loading your projects">
-    <li><div class="card proj" aria-hidden="true"><span class="skel" style="width:30%"></span><div><span class="skel" style="width:60%;height:1.3em"></span><span class="skel" style="width:90%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
-    <li><div class="card proj" aria-hidden="true"><span class="skel" style="width:30%"></span><div><span class="skel" style="width:50%;height:1.3em"></span><span class="skel" style="width:80%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
-    <li><div class="card proj" aria-hidden="true"><span class="skel" style="width:30%"></span><div><span class="skel" style="width:55%;height:1.3em"></span><span class="skel" style="width:85%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
+    <li><div class="card proj" aria-hidden="true"><span class="skel" style="height:112px;border-radius:var(--radius-sm)"></span><span class="skel" style="width:30%"></span><div><span class="skel" style="width:60%;height:1.3em"></span><span class="skel" style="width:90%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
+    <li><div class="card proj" aria-hidden="true"><span class="skel" style="height:112px;border-radius:var(--radius-sm)"></span><span class="skel" style="width:30%"></span><div><span class="skel" style="width:50%;height:1.3em"></span><span class="skel" style="width:80%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
+    <li><div class="card proj" aria-hidden="true"><span class="skel" style="height:112px;border-radius:var(--radius-sm)"></span><span class="skel" style="width:30%"></span><div><span class="skel" style="width:55%;height:1.3em"></span><span class="skel" style="width:85%;margin-top:10px"></span></div><div class="foot"><span class="skel round" style="width:26px;height:26px"></span><span class="skel" style="width:40%"></span></div></div></li>
   </ul>
 </main>
 
