@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Logo } from './AuthorRing';
+import { Orchid } from '@/components/Orchid';
 import { Reveal } from './Reveal';
 
 const ben = { '--pc': 'var(--author-1)' } as CSSProperties;
@@ -107,7 +107,7 @@ function ConflictNotification() {
           <Avatar who={ana} letter="A" className="size-10 text-base" />
           {/* App badge, like Messages on an iPhone notification */}
           <span className="absolute -right-1 -bottom-1 inline-flex size-[18px] items-center justify-center rounded-[6px] bg-(--surface-solid) shadow-[0_0_0_1.5px_var(--surface-strong)]">
-            <Logo size={11} />
+            <Orchid size={12} />
           </span>
         </span>
         <span className="min-w-0 flex-1 leading-snug">

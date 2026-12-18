@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -52 100 100">
+  <!-- The orchid in colour, as in src/components/Orchid.tsx (gap 7, the small-size cut). The author colours of design/theme.css, lighter on dark tabs. -->
+  <style>
+    .a1{fill:#8944ab}.a2{fill:#0b6f80}.a3{fill:#a04800}.a4{fill:#4b48c8}.a5{fill:#b0306e}.c{fill:#1d1d1f}
+    @media (prefers-color-scheme:dark){.a1{fill:#e2b2f8}.a2{fill:#70d7e8}.a3{fill:#ffb35c}.a4{fill:#bdbbff}.a5{fill:#ffa8d0}.c{fill:#f5f5f7}}
+  </style>
+  <defs>
+    <mask id="a" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
+      <rect x="-60" y="-60" width="120" height="120" fill="#fff"/>
+      <g fill="none" stroke="#000" stroke-width="7" stroke-linejoin="round">
+        <path d="M2 -5C7 -21 29 -28 40 -16C48 -7 43 9 29 12C18 14 8 7 2 0Z"/>
+        <path d="M2 -5C7 -21 29 -28 40 -16C48 -7 43 9 29 12C18 14 8 7 2 0Z" transform="scale(-1 1)"/>
+        <path d="M0 2C6 2 9 7 8 12C7 16 4 18 3 22C2 24 -2 24 -3 22C-4 18 -7 16 -8 12C-9 7 -6 2 0 2Z"/>
+        <circle cx="0" cy="-2" r="4"/>
+      </g>
+    </mask>
+    <mask id="b" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
+      <rect x="-60" y="-60" width="120" height="120" fill="#fff"/>
+      <g fill="none" stroke="#000" stroke-width="7" stroke-linejoin="round">
+        <path d="M0 2C6 2 9 7 8 12C7 16 4 18 3 22C2 24 -2 24 -3 22C-4 18 -7 16 -8 12C-9 7 -6 2 0 2Z"/>
+        <circle cx="0" cy="-2" r="4"/>
+      </g>
+    </mask>
+    <mask id="c" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
+      <rect x="-60" y="-60" width="120" height="120" fill="#fff"/>
+      <circle cx="0" cy="-2" r="4" fill="none" stroke="#000" stroke-width="7"/>
+    </mask>
+  </defs>
+  <g>
+    <g mask="url(#a)">
+      <path class="a1" d="M0 -3C-9 -11 -12 -33 0 -43C12 -33 9 -11 0 -3Z"/>
+      <path class="a3" d="M3 2C18 2 32 18 28 40C14 38 4 22 3 2Z"/>
+      <path class="a2" d="M3 2C18 2 32 18 28 40C14 38 4 22 3 2Z" transform="scale(-1 1)"/>
+    </g>
+    <g mask="url(#b)">
+      <path class="a4" d="M2 -5C7 -21 29 -28 40 -16C48 -7 43 9 29 12C18 14 8 7 2 0Z"/>
+      <path class="a5" d="M2 -5C7 -21 29 -28 40 -16C48 -7 43 9 29 12C18 14 8 7 2 0Z" transform="scale(-1 1)"/>
+    </g>
+    <path class="c" mask="url(#c)" d="M0 2C6 2 9 7 8 12C7 16 4 18 3 22C2 24 -2 24 -3 22C-4 18 -7 16 -8 12C-9 7 -6 2 0 2Z"/>
+    <circle class="c" cx="0" cy="-2" r="4"/>
+  </g>
+</svg>
