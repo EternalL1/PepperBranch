@@ -30,10 +30,11 @@ export function ProductPreview() {
       <div aria-hidden="true" className="glass overflow-hidden rounded-[28px] text-left">
         {/* Window bar */}
         <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-          <span className="flex gap-1.5">
-            <span className="size-2.5 rounded-full bg-line-strong" />
-            <span className="size-2.5 rounded-full bg-line-strong" />
-            <span className="size-2.5 rounded-full bg-line-strong" />
+          {/* macOS window controls: close, minimise, zoom */}
+          <span className="flex gap-2">
+            <span className="size-3 rounded-full bg-[#ff5f57] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.18)]" />
+            <span className="size-3 rounded-full bg-[#febc2e] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.18)]" />
+            <span className="size-3 rounded-full bg-[#28c840] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.18)]" />
           </span>
           <span className="flex-1 truncate text-center text-sm text-muted">
             Thesis Group 3 / <b className="font-medium text-ink">Survey paper</b>
