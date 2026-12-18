@@ -43,3 +43,18 @@
 @media (prefers-reduced-motion: reduce) {
   .ring-dot { animation: none; }
 }
+
+/* Scroll reveal (see Reveal.tsx): a short fade and lift, eased out, never bouncy. */
+@media (scripting: enabled) {
+  [data-reveal]:not([data-shown]) {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+[data-reveal] {
+  transition: opacity 700ms var(--ease-out), transform 900ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal]:not([data-shown]) { transform: none; }
+  [data-reveal] { transition: opacity 300ms ease; }
+}
