@@ -26,6 +26,15 @@
 .out > div{flex:1 1 280px}
 .out h2{margin:0 0 2px;font-size:1.07em;font-weight:600}
 .out p{margin:0;color:var(--muted)}
+/* Signed out: one centred moment, a ring of every author colour around the logo */
+.bye{min-height:calc(100svh - 112px);max-width:640px;justify-content:center;align-items:center;gap:0;padding-block:40px;text-align:center}
+.bye .ring{width:min(240px,58vw);height:auto;margin-bottom:44px;overflow:visible}
+.bye .ring circle.d{transform-box:fill-box;transform-origin:center;animation:dot-in 600ms var(--ease-out) backwards}
+.bye h1{font-size:clamp(32px,6vw,46px);letter-spacing:-0.03em}
+.bye .lede{margin-top:16px;font-size:clamp(16px,2.4vw,19px);line-height:1.5}
+.bye .btn{margin-top:40px;min-width:112px}
+@keyframes dot-in{from{opacity:0;transform:scale(.3)}}
+@media (prefers-reduced-motion:reduce){.bye .ring circle.d{animation:none}}
 </style>
 </head>
 <body>
@@ -69,8 +78,11 @@
   </section>
 </main>
 
-<main class="auth" data-step="out" hidden>
-  <div role="status"><h1>You're signed out</h1><p class="lede">Your drafts and versions are safe. Sign in again to keep writing.</p></div>
+<main class="bye" data-step="out" hidden>
+  <svg class="ring" viewBox="-100 -100 200 200" aria-hidden="true"><g data-slot="dots"></g>
+    <g transform="translate(-24 -24) scale(2)" fill="none" stroke-width="2.5"><path d="M7 4v16" stroke="var(--ink)"/><path d="M7 18c0-5 10-3 10-9" stroke="var(--accent)"/><circle cx="7" cy="19" r="2.5" fill="var(--bg)" stroke="var(--ink)"/><circle cx="7" cy="5" r="2.5" fill="var(--bg)" stroke="var(--ink)"/><circle cx="17" cy="8" r="2.5" fill="var(--bg)" stroke="var(--accent)"/></g>
+  </svg>
+  <div role="status"><h1>You're signed out.</h1><p class="lede">Your drafts and versions are safe.<br>Sign in again to keep writing with your group.</p></div>
   <a class="btn primary" href="sign-in.html">Sign in</a>
 </main>
 
@@ -90,7 +102,24 @@ function sync() {
   $('[data-act=pic]').textContent = pic ? 'Change picture' : 'Choose a picture';
   if (dirty()) saved.textContent = '';
 }
+function drawRing() {
+  // Three rings of dots that run through the six author colours; the middle ring is offset by half a step.
+  const g = document.querySelector('[data-slot=dots]');
+  if (g.childElementCount) return;
+  const n = 30, rings = [{ r: 88, size: 5.2 }, { r: 70, size: 3.9 }, { r: 54, size: 2.8 }];
+  let html = '';
+  rings.forEach((ring, k) => {
+    for (let i = 0; i < n; i++) {
+      const t = (i + (k % 2) / 2) / n, a = t * 2 * Math.PI - Math.PI / 2;
+      const pos = t * 6, from = Math.floor(pos) % 6 + 1, to = (Math.floor(pos) + 1) % 6 + 1, mix = Math.round((1 - (pos % 1)) * 100);
+      const x = (ring.r * Math.cos(a)).toFixed(1), y = (ring.r * Math.sin(a)).toFixed(1);
+      html += `<circle class="d" cx="${x}" cy="${y}" r="${ring.size}" style="fill:color-mix(in oklch,var(--author-${from}) ${mix}%,var(--author-${to}));opacity:${1 - k * 0.22};animation-delay:${Math.round(t * 500 + k * 80)}ms"/>`;
+    }
+  });
+  g.innerHTML = html;
+}
 function go(step) {
+  if (step === 'out') drawRing();
   document.querySelectorAll('[data-step]').forEach((el) => { el.hidden = el.dataset.step !== step; });
   document.querySelector('header.top').hidden = step === 'out';
 }
