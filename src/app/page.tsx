@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AuthorRing, Logo } from '@/components/landing/AuthorRing';
 import { Bento } from '@/components/landing/Bento';
+import { NavLinks } from '@/components/landing/NavLinks';
 import { ProductPreview } from '@/components/landing/ProductPreview';
 import { Reveal } from '@/components/landing/Reveal';
 
@@ -40,17 +41,21 @@ export default function Landing() {
 
 function Nav() {
   return (
-    <header className="glass sticky top-3 z-10 mx-3 mt-3 flex h-12 items-center gap-3 rounded-full pr-1.5 pl-4 text-sm sm:gap-6 sm:pl-5 lg:mx-auto lg:max-w-4xl">
-      <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-ink no-underline">
+    <header className="glass sticky top-3 z-10 mx-3 mt-3 grid h-12 grid-cols-[1fr_auto] items-center gap-3 rounded-full px-1.5 text-sm sm:grid-cols-[1fr_auto_1fr] lg:mx-auto lg:max-w-4xl">
+      <Link href="/" className="inline-flex items-center gap-2 justify-self-start pl-2.5 text-[15px] sm:pl-3.5 font-semibold tracking-tight text-ink no-underline">
         <Logo size={20} /> PepperBranch
       </Link>
-      <nav aria-label="Page" className="hidden flex-1 justify-center gap-7 sm:flex">
-        <a href="#how" className="text-muted no-underline hover:text-ink">How it works</a>
-        <a href="#start" className="text-muted no-underline hover:text-ink">Get started</a>
-      </nav>
-      <span className="flex-1 sm:hidden" />
-      <Link href="/sign-in" className="font-medium whitespace-nowrap text-ink no-underline hover:underline">Sign in</Link>
-      <Link href="/sign-in" className={`${primary} min-h-9 px-4 text-sm whitespace-nowrap`}>Start writing</Link>
+      <NavLinks />
+      <div className="flex items-center gap-4 justify-self-end sm:gap-5">
+        <Link href="/sign-in" className="font-medium whitespace-nowrap text-ink no-underline hover:underline">Sign in</Link>
+        {/* 36px tall in a 48px bar: an even 6px of glass on every side. */}
+        <Link
+          href="/sign-in"
+          className="inline-flex h-9 items-center rounded-full bg-primary px-4 font-medium whitespace-nowrap text-on-primary no-underline transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]"
+        >
+          Start writing
+        </Link>
+      </div>
     </header>
   );
 }

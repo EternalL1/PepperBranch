@@ -58,3 +58,12 @@
   [data-reveal]:not([data-shown]) { transform: none; }
   [data-reveal] { transition: opacity 300ms ease; }
 }
+
+/* Island nav highlight (see NavLinks.tsx): fades in place, slides between links. */
+.nav-pill { transition: opacity 200ms ease; }
+.nav-pill-slide {
+  transition: transform 380ms var(--ease-out), width 380ms var(--ease-out), opacity 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill-slide { transition: opacity 200ms ease; }
+}
