@@ -9,6 +9,6 @@
     .policy span span { display: block; color: var(--muted); }
     .drafts { flex: 0 0 120px; color: var(--muted); }
     .when { flex: 0 0 120px; color: var(--muted); text-align: right; }
-    @media (max-width: 720px) { .when { text-align: left; } }
+    @media (max-width: 720px) { .drafts { flex: 1 0 auto; } .when { flex: none; } }
   }
 }

@@ -28,7 +28,7 @@
     }
 
     /* ── App chrome: a floating pill bar ── */
-    .top { position: sticky; top: 12px; z-index: 10; display: flex; align-items: center; gap: 16px; max-width: 1080px; height: var(--bar-h); margin: 12px auto 0; padding: 0 10px 0 20px; border-radius: var(--radius-pill); }
+    .top { position: sticky; top: 12px; z-index: 10; display: flex; align-items: center; gap: 16px; max-width: 1032px; height: var(--bar-h); margin: 12px auto 0; /* the content column's width (main.wide less its padding), so the bar's edges line up with the cards' */ padding: 0 10px 0 20px; border-radius: var(--radius-pill); }
     .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
     .crumbs { flex: 1; display: flex; gap: 8px; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .crumbs a { color: var(--muted); text-decoration: none; }
@@ -193,13 +193,15 @@
     @media (prefers-reduced-transparency: reduce) {
       .top, .tabs, .card, .notice, .sheet, .side, .diff-cols { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
     }
-    @media (max-width: 1128px) { .top { margin-inline: 12px; } }
+    @media (max-width: 1080px) { .top { margin-inline: 24px; } }
     @media (max-width: 720px) {
-      .top { padding: 0 8px 0 14px; gap: 10px; }
+      .top { margin-inline: 12px; padding: 0 8px 0 14px; gap: 10px; }
       /* No room for the whole trail: just where you are, so it's never cut mid-word. */
       .crumbs > :not(:last-child) { display: none; }
       .crumbs > :last-child { overflow: hidden; text-overflow: ellipsis; }
       .tabs { max-width: calc(100% - 24px); }
+      main > .tabs { width: 100%; }
+      main > .tabs > * { flex: 1 0 auto; justify-content: center; padding-inline: 6px; font-size: 15px; }
       main, main.wide { padding: 28px 12px; }
       h1, main.wide h1 { font-size: 27px; }
       .diff-cols { display: none; }
