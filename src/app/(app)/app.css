@@ -38,6 +38,9 @@
     .mode { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--hover); color: var(--muted); cursor: pointer; transition: transform var(--press) var(--ease-out), color var(--state) ease, background-color var(--state) ease; }
     .mode:active { transform: scale(0.92); }
     @media (hover: hover) and (pointer: fine) { .mode:hover { color: var(--ink); background: var(--selected); } }
+    /* Who's signed in: a pill around your initial and address, linking to your profile. */
+    .who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border-radius: var(--radius-pill); color: var(--muted); text-decoration: none; transition: background-color var(--state) ease, color var(--state) ease; }
+    @media (hover: hover) and (pointer: fine) { .who:hover { background: var(--hover); color: var(--ink); } }
     .av.lg { width: 52px; height: 52px; font-size: 21px; }
 
     /* Tabs: a segmented pill; the current tab is a brighter pill */
@@ -143,6 +146,16 @@
     .empty h2 { margin: 0; font-size: 1.2em; font-weight: 600; letter-spacing: -0.01em; }
     .empty p { margin: 0; max-width: 40ch; color: var(--muted); }
     .empty .btn-row { justify-content: center; margin-top: 14px; }
+
+    /* ── Auth (join a project) and error screens: one narrow column ── */
+    main.auth { max-width: 420px; padding-top: 72px; gap: 20px; }
+    .auth h1 { font-size: 32px; }
+    .auth .btn { width: 100%; min-height: 46px; }
+    .fine { margin: 0; color: var(--muted); font-size: .9em; }
+    .oops .icon { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: var(--hover); color: var(--muted); }
+    .oops .btn-row .btn { flex: 1 1 auto; width: auto; }
+    .oops .person { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; color: var(--ink); }
+    .oops .person .av { width: 22px; height: 22px; font-size: 10px; }
 
     /* ── Loading: shimmering placeholders the shape of the content ── */
     .skel { display: block; height: .9em; border-radius: 6px; background: linear-gradient(90deg, var(--hover) 0 40%, var(--selected) 50%, var(--hover) 60% 100%) 0 0 / 300% 100%; animation: skel 1.4s ease-in-out infinite; }

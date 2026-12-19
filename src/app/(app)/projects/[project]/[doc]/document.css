@@ -62,3 +62,8 @@
     .result-text .alert { margin: 6px 0 0; }
   }
 }
+
+/* Submitted for review: the draft is locked, so the reviewer reads exactly what will be merged (design/submit.html). */
+@layer components {
+  .app .diff[data-locked] .diff-row > div:last-child { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--hover) 8px 9px); }
+}
