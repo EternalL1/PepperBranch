@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { SavedCloud } from '@/components/SavedCloud';
-import type { DraftVersion, HistoryEntry, Section } from '@/lib/demo';
+import { toast } from '@/components/app/Toaster';
+import { colour, type DraftVersion, type HistoryEntry, type Section } from '@/lib/demo';
 import './document.css';
 
 type Draft = { name: string; title: string; startedFrom: { version: number }; sections: Section[]; versions: DraftVersion[] };
@@ -12,7 +13,16 @@ type Draft = { name: string; title: string; startedFrom: { version: number }; se
  * Ben's draft: the paper on a sheet, autosave, and "Save version" with a short
  * note. Demo data: edits and versions live on this page until the database.
  */
-export function Editor({ draft, upstream, documentTitle, base }: { draft: Draft; upstream: HistoryEntry; documentTitle: string; base: string }) {
+/**
+ * `upstream` is what was merged into main after the draft started; `startText`
+ * is the text of the main version the draft started from, one entry per section.
+ */
+export function Editor({ draft, upstream, startText, documentTitle, base }: { draft: Draft; upstream: HistoryEntry; startText: string[]; documentTitle: string; base: string }) {
+  // A merged change clashes when the draft changed that same sentence too.
+  const clashes = upstream.changes.map(([before]) => {
+    const i = startText.indexOf(before);
+    return i >= 0 && draft.sections[i] !== undefined && draft.sections[i].text !== startText[i];
+  });
   const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [versions, setVersions] = useState(draft.versions);
@@ -40,7 +50,9 @@ export function Editor({ draft, upstream, documentTitle, base }: { draft: Draft;
       noteRef.current?.focus();
       return;
     }
-    setVersions((v) => [{ note: note.trim(), when: 'Just now' }, ...v]);
+    const saved = { note: note.trim(), when: 'Just now' };
+    setVersions((v) => [saved, ...v]);
+    toast(`Saved “${saved.note}” as a version`, { label: 'Undo', run: () => setVersions((v) => v.filter((x) => x !== saved)) });
     setNote('');
     setAsking(false);
   }
@@ -120,21 +132,21 @@ export function Editor({ draft, upstream, documentTitle, base }: { draft: Draft;
               </div>
             </section>
           )}
-          <section className="notice a2">
+          <section className={`notice ${colour(upstream.by)}`}>
             <span className="av" aria-hidden="true">
-              A
+              {upstream.by.name[0]}
             </span>
             <div className="min-w-0 flex-1">
               <h2>The main document has changed</h2>
               <p>
-                {upstream.by.name} merged her methodology after you started. You can keep writing and bring it together when you merge.
+                {upstream.by.name} merged changes into it after you started. You can keep writing and bring them together when you merge.
               </p>
               <button className="btn small mt-3" type="button" aria-expanded={previewing} aria-controls="upstream" onClick={() => setPreviewing((v) => !v)}>
                 {previewing ? 'Hide changes' : 'Preview changes'}
               </button>
               {previewing && (
                 <div id="upstream" className="upstream">
-                  {upstream.changes.map(([before, after]) => (
+                  {upstream.changes.map(([before, after], i) => (
                     <div key={after}>
                       {before && (
                         <p className="doc">
@@ -144,10 +156,10 @@ export function Editor({ draft, upstream, documentTitle, base }: { draft: Draft;
                       <p className="doc">
                         <ins className="author-ins">{after}</ins>
                       </p>
+                      {/* Say so now, not only at merge time. */}
+                      {clashes[i] && <p className="meta">You changed this sentence too, so you’ll choose between them when you merge.</p>}
                     </div>
                   ))}
-                  {/* The same sentence Ben changed: say so now, not only at merge time. */}
-                  <p className="meta">You changed this sentence too, so you’ll choose between them when you merge.</p>
                 </div>
               )}
             </div>

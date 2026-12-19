@@ -26,7 +26,7 @@ export function ProductPreview() {
   return (
     <div
       role="img"
-      aria-label="The review screen: Ben's draft side by side with the main document, his added words highlighted in his colour, and a note that Ana changed the same sentence."
+      aria-label="The review screen: Ben's draft side by side with the main document, Ben’s added words highlighted in Ben’s colour, and a note that Ana changed the same sentence."
       className="preview-drift relative mx-auto w-full max-w-4xl"
     >
       <div aria-hidden="true" className="glass overflow-hidden rounded-[28px] text-left">

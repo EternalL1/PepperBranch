@@ -56,7 +56,7 @@ export function Submit() {
           </span>
           <div>
             <h2>Ben reviews changes in this project</h2>
-            <p>When you submit, he can merge your draft or send it back with a note.</p>
+            <p>When you submit, Ben can merge your draft or send it back with a note.</p>
           </div>
         </section>
       )}

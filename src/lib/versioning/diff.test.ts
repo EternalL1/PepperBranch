@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffDocs, diffText, lcs } from './diff';
+import { diffDocs, diffText, lcs, wordDiff } from './diff';
 import { h, p } from './test-helpers';
 
 const kinds = (before: Parameters<typeof diffDocs>[0], after: Parameters<typeof diffDocs>[1]) =>
@@ -64,5 +64,46 @@ describe('lcs', () => {
   it('finds the longest run of ids in the same order', () => {
     expect(lcs(['a', 'b', 'c', 'd'], ['b', 'a', 'c', 'd'])).toHaveLength(3);
     expect(lcs([], ['a'])).toEqual([]);
+  });
+});
+
+describe('wordDiff', () => {
+  it('marks only the words that changed', () => {
+    expect(wordDiff('We surveyed 50 students.', 'We surveyed 50 students in April.')).toEqual([
+      { op: 'same', text: 'We surveyed 50 students' },
+      { op: 'ins', text: ' in April' },
+      { op: 'same', text: '.' },
+    ]);
+    expect(wordDiff('We surveyed 50 students.', 'We surveyed 120 students.')).toEqual([
+      { op: 'same', text: 'We surveyed ' },
+      { op: 'del', text: '50' },
+      { op: 'ins', text: '120' },
+      { op: 'same', text: ' students.' },
+    ]);
+  });
+
+  it('reads a rewritten sentence as one removal and one insertion', () => {
+    expect(wordDiff('Introduction goes here.', 'Many students write papers in groups.')).toEqual([
+      { op: 'del', text: 'Introduction goes here' },
+      { op: 'ins', text: 'Many students write papers in groups' },
+      { op: 'same', text: '.' },
+    ]);
+  });
+
+  it('keeps a long rewrite whole, even when punctuation lines up', () => {
+    const a = 'Introduction goes here.';
+    const b = 'Many students write papers in groups. Most share one online document and edit it at the same time.';
+    const parts = wordDiff(a, b);
+    expect(parts.filter((p) => p.op !== 'del').map((p) => p.text).join('')).toBe(b);
+    expect(parts.filter((p) => p.op !== 'ins').map((p) => p.text).join('')).toBe(a);
+    expect(parts.filter((p) => p.op === 'ins')).toHaveLength(1);
+  });
+
+  it('puts the two sides back together', () => {
+    const a = 'One two three, four.';
+    const b = 'One 2 three; four and five.';
+    const parts = wordDiff(a, b);
+    expect(parts.filter((p) => p.op !== 'ins').map((p) => p.text).join('')).toBe(a);
+    expect(parts.filter((p) => p.op !== 'del').map((p) => p.text).join('')).toBe(b);
   });
 });

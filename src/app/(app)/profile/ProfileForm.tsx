@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from '@/components/app/Toaster';
 
 /**
  * Your name and picture. Save turns on once something changed; Discard puts
@@ -11,7 +12,6 @@ export function ProfileForm() {
   const [name, setName] = useState(stored.name);
   const [pic, setPic] = useState<string | null>(null);
   const [error, setError] = useState(false);
-  const [saved, setSaved] = useState(false);
   const dirty = name.trim() !== stored.name || pic !== stored.pic;
   const initial = (name.trim() || stored.name)[0].toUpperCase();
 
@@ -24,7 +24,7 @@ export function ProfileForm() {
     }
     setStored({ name: name.trim(), pic });
     setName(name.trim());
-    setSaved(true);
+    toast('Profile saved');
   }
 
   return (
@@ -45,7 +45,6 @@ export function ProfileForm() {
                 const f = e.target.files?.[0];
                 if (f) {
                   setPic(URL.createObjectURL(f));
-                  setSaved(false);
                 }
                 e.target.value = '';
               }}
@@ -70,7 +69,6 @@ export function ProfileForm() {
           onChange={(e) => {
             setName(e.target.value);
             setError(false);
-            setSaved(false);
           }}
         />
         <p className="fine" id="name-hint">
@@ -83,9 +81,7 @@ export function ProfileForm() {
         )}
       </div>
       <div className="save-bar">
-        <span className="meta" role="status">
-          {saved && !dirty ? 'Saved' : ''}
-        </span>
+        <span />
         {dirty && (
           <button
             className="btn quiet"

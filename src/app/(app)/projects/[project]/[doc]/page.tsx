@@ -36,5 +36,6 @@ async function DraftBody({ load }: { load: ReturnType<typeof loadDocument> }) {
   const { document, base } = await load;
   // What changed on main since the draft started: Ana's merge (v2).
   const upstream = surveyHistory.find((e) => e.id === 'v2')!;
-  return <Editor draft={surveyDraft} upstream={upstream} documentTitle={document.title} base={base} />;
+  const start = surveyHistory.find((e) => e.main && e.id === `v${surveyDraft.startedFrom.version}`)!;
+  return <Editor draft={surveyDraft} upstream={upstream} startText={start.text!} documentTitle={document.title} base={base} />;
 }

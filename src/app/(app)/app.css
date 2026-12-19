@@ -112,6 +112,19 @@
     .done p { margin: 0; flex: 1 1 280px; }
     .done a { color: inherit; font-weight: 600; }
 
+    /* ── Toasts (Toaster.tsx): glass, bottom right; they rise in and drop out the same way ── */
+    .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+    .toast { display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 40px)); padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); color: var(--ink); pointer-events: auto; transition: transform 400ms ease, opacity 400ms ease; }
+    .toast:not(:has(.btn)) { padding-right: 16px; }
+    .toast svg { flex: none; color: var(--ok-ink); }
+    .toast p { margin: 0; font-size: .93em; font-weight: 500; }
+    .toast .btn { flex: none; }
+    .toast[data-leaving] { opacity: 0; transform: translateY(12px) scale(.98); transition-duration: 200ms; }
+    @media (max-width: 560px) {
+      .toasts { right: 12px; left: 12px; bottom: 12px; align-items: stretch; }
+      .toast { max-width: none; }
+    }
+
     /* ── Fields: recessed, like visionOS search fields ── */
     .field { display: flex; flex-direction: column; gap: 8px; }
     .field label { font-weight: 600; }
@@ -138,6 +151,16 @@
     .diff-row.same .doc { color: var(--muted); }
     .diff-flag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 22px 18px; padding: 12px 16px; border-radius: 16px; background: color-mix(in oklab, var(--pc) 12%, transparent); border: 1px solid color-mix(in oklab, var(--pc) 35%, transparent); }
     .diff-flag > span:not(.av) { flex: 1 1 260px; }
+    .diff-flag { scroll-margin: 120px; }
+    .diff-flag:focus { outline: none; }
+    /* Arrived at from the conflict pill: a ring in the other person's colour swells and fades, once. */
+    .diff-flag[data-flash] { animation: flag-flash 900ms var(--ease-out); }
+
+    /* ── The conflict pill (review/ConflictPill.tsx): glass, bottom centre ── */
+    .conflict-pill { position: fixed; left: 50%; bottom: 20px; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); font-size: .93em; font-weight: 500; transform: translateX(-50%); transition: transform 300ms var(--ease-out), opacity 200ms ease; }
+    .conflict-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--del); }
+    .conflict-pill .btn { gap: 6px; }
+    .conflict-pill[data-hidden] { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }
 
     .stack { display: inline-flex; }
     .stack .av { width: 26px; height: 26px; font-size: 11px; box-shadow: 0 0 0 2px var(--surface-solid); }
@@ -197,6 +220,22 @@
   }
 }
 
+@starting-style {
+  .app .conflict-pill { opacity: 0; transform: translate(-50%, 12px); }
+  .app .toast { opacity: 0; transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .toast, .app .toast[data-leaving] { transform: none; }
+  .app .conflict-pill, .app .conflict-pill[data-hidden] { transform: translateX(-50%); }
+  .app .diff-flag[data-flash] { animation-name: flag-fade; }
+  @starting-style {
+    .app .toast { transform: none; }
+    .app .conflict-pill { transform: translateX(-50%); }
+  }
+}
+
+@keyframes flag-flash { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--pc) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@keyframes flag-fade { 0% { background: color-mix(in oklab, var(--pc) 30%, transparent); } }
 @keyframes skel {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
