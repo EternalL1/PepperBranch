@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
 import { PageSkeleton } from '@/components/app/Skeleton';
-import { surveyDraft } from '@/lib/demo';
+import { surveyDraft, surveyHistory } from '@/lib/demo';
 import { documentParams, loadDocument, type DocParams } from './load';
 import { Editor } from './Editor';
 
@@ -34,5 +34,7 @@ export default function DraftPage({ params }: DocParams) {
 
 async function DraftBody({ load }: { load: ReturnType<typeof loadDocument> }) {
   const { document, base } = await load;
-  return <Editor draft={surveyDraft} documentTitle={document.title} base={base} />;
+  // What changed on main since the draft started: Ana's merge (v2).
+  const upstream = surveyHistory.find((e) => e.id === 'v2')!;
+  return <Editor draft={surveyDraft} upstream={upstream} documentTitle={document.title} base={base} />;
 }

@@ -51,6 +51,24 @@ describe('layout', () => {
     expect(lanes).toBe(3);
   });
 
+  it('reuses a merged draft’s lane for a later draft, but never one still open', () => {
+    // main: m1 ─ m2 (merge of ana) ─ m3 (merge of ben)
+    // ana:   └ a1 ┘
+    // ben:   └ b1 ─────────────────┘
+    // carl:        └ c1 (open, starts after ana merged)
+    const later = new Graph([
+      v('n1', []),
+      v('na', ['n1'], 'ana'),
+      v('nb', ['n1'], 'ben'),
+      v('n2', ['n1', 'na']),
+      v('nc', ['n2'], 'carl'),
+      v('n3', ['n2', 'nb']),
+    ]);
+    const { rows, lanes } = layout(later);
+    expect(Object.fromEntries(rows.map((r) => [r.version.id, r.lane]))).toEqual({ n1: 0, n2: 0, n3: 0, na: 1, nb: 2, nc: 1 });
+    expect(lanes).toBe(3);
+  });
+
   it('draws one edge per parent, including both sides of a merge', () => {
     const { edges } = layout(graph);
     expect(edges.filter((e) => e.to === 'm3').map((e) => [e.from, e.fromLane])).toEqual([['m2', 0], ['a2', 1]]);
