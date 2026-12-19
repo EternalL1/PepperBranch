@@ -4,6 +4,7 @@ import { Fragment, Suspense, type ReactNode } from 'react';
 import { Orchid } from '@/components/Orchid';
 import { getSignedInEmail } from '@/lib/session';
 import { signOut } from '@/app/sign-in/actions';
+import { ThemeToggle } from './ThemeToggle';
 
 export type Crumb = { label: string; href?: string };
 
@@ -23,6 +24,7 @@ export function TopBar({ crumbs }: { crumbs: Crumb[] | ReactNode }) {
       <nav className="crumbs" aria-label="Breadcrumb">
         {Array.isArray(crumbs) ? <Crumbs crumbs={crumbs} /> : crumbs}
       </nav>
+      <ThemeToggle />
       <Suspense fallback={<span aria-hidden="true" className="size-7 flex-none rounded-full bg-(--hover)" />}>
         <Account />
       </Suspense>
