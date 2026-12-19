@@ -100,3 +100,66 @@ export function lcs(a: string[], b: string[]): string[] {
   }
   return out;
 }
+
+/**
+ * Word-by-word changes between two sentences, without reading the clock
+ * (unlike `diffText`, so it is safe to call while a page prerenders).
+ *
+ * Spaces and punctuation between two changes join the change, so a rewritten
+ * sentence reads as one removal and one insertion, not a scatter of pieces.
+ */
+export function wordDiff(a: string, b: string): WordPart[] {
+  const tokens = (s: string) => s.match(/\s+|[\p{L}\p{N}’']+|[^\s\p{L}\p{N}]/gu) ?? [];
+  const isWord = (t: string) => /[\p{L}\p{N}]/u.test(t);
+  const x = tokens(a);
+  const y = tokens(b);
+  const out: WordPart[] = [];
+  let del = '';
+  let ins = '';
+  let gap = ''; // spaces/punctuation kept in common, not yet known to sit inside a change
+  const push = (op: WordOp, text: string) => {
+    if (!text) return;
+    const last = out.at(-1);
+    if (last?.op === op) last.text += text;
+    else out.push({ op, text });
+  };
+  const flush = () => {
+    if (del || ins) {
+      push('del', del);
+      push('ins', ins);
+      del = ins = '';
+    }
+    push('same', gap);
+    gap = '';
+  };
+
+  let i = 0;
+  let j = 0;
+  for (const common of lcs(x, y)) {
+    while (x[i] !== common) {
+      del += gap + x[i++];
+      ins += gap;
+      gap = '';
+    }
+    while (y[j] !== common) {
+      ins += gap + y[j++];
+      del += gap;
+      gap = '';
+    }
+    if (isWord(common)) {
+      flush();
+      push('same', common);
+    } else if (del || ins) gap += common;
+    else push('same', common);
+    i++;
+    j++;
+  }
+  // Whatever is left after the last word in common belongs to the change, gap included.
+  if (i < x.length || j < y.length) {
+    del += gap + x.slice(i).join('');
+    ins += gap + y.slice(j).join('');
+    gap = '';
+  }
+  flush();
+  return out;
+}

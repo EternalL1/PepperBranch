@@ -16,7 +16,7 @@ export function EmptyPreview({ children }: { children: ReactNode }) {
         <span>
           <strong>Sample projects.</strong> So you can try every screen, these come from the designs and you see them as Ben. Changes aren’t saved yet: your own
           projects arrive with the database.{' '}
-          <button className="link" type="button" aria-pressed={showEmpty} onClick={() => setShowEmpty((v) => !v)}>
+          <button className="link" type="button" onClick={() => setShowEmpty((v) => !v)}>
             {showEmpty ? 'Show the sample projects' : 'See what a new account sees'}
           </button>
         </span>

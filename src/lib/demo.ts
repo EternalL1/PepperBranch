@@ -55,7 +55,7 @@ const projects: Project[] = [
       { ...carl, role: 'Member' },
     ],
     documents: [
-      { id: 'survey-paper', title: 'Survey paper', lastChange: 'Ana merged her methodology', lastBy: ana, drafts: 2, when: 'Today, 2:10 PM' },
+      { id: 'survey-paper', title: 'Survey paper', lastChange: 'Ana merged the methodology', lastBy: ana, drafts: 2, when: 'Today, 2:10 PM' },
       { id: 'interview-questions', title: 'Interview questions', lastChange: 'Carl restored an earlier version', drafts: 0, when: 'Yesterday' },
       { id: 'consent-form', title: 'Consent form', lastChange: 'Ben created the document', drafts: 0, when: 'Monday' },
     ],
@@ -92,11 +92,11 @@ const projects: Project[] = [
       { name: 'Ben', slot: 2, role: 'Member' },
     ],
     documents: [
-      { id: 'week-6', title: 'Week 6: Galileo', lastChange: 'Sofia merged her summary', drafts: 0, when: 'Last week' },
-      { id: 'week-5', title: 'Week 5: Kepler', lastChange: 'Ben merged his notes', drafts: 0, when: 'Last week' },
-      { id: 'week-4', title: 'Week 4: Copernicus', lastChange: 'Sofia merged her summary', drafts: 0, when: '2 weeks ago' },
-      { id: 'week-3', title: 'Week 3: Ptolemy', lastChange: 'Ben merged his notes', drafts: 0, when: '3 weeks ago' },
-      { id: 'week-2', title: 'Week 2: Aristotle', lastChange: 'Sofia merged her summary', drafts: 0, when: '4 weeks ago' },
+      { id: 'week-6', title: 'Week 6: Galileo', lastChange: 'Sofia merged the summary', drafts: 0, when: 'Last week' },
+      { id: 'week-5', title: 'Week 5: Kepler', lastChange: 'Ben merged the notes', drafts: 0, when: 'Last week' },
+      { id: 'week-4', title: 'Week 4: Copernicus', lastChange: 'Sofia merged the summary', drafts: 0, when: '2 weeks ago' },
+      { id: 'week-3', title: 'Week 3: Ptolemy', lastChange: 'Ben merged the notes', drafts: 0, when: '3 weeks ago' },
+      { id: 'week-2', title: 'Week 2: Aristotle', lastChange: 'Sofia merged the summary', drafts: 0, when: '4 weeks ago' },
       { id: 'week-1', title: 'Week 1: Introductions', lastChange: 'Sofia created the document', drafts: 0, when: '5 weeks ago' },
     ],
     reviews: [],
@@ -114,6 +114,7 @@ export type DraftVersion = { note: string; when: string };
 /** Ben's draft, as he left it. */
 export const surveyDraft = {
   name: 'Write the introduction',
+  by: ben,
   title: 'How students write papers together',
   /** The main version the draft was started from (see surveyHistory). */
   startedFrom: { version: 1 },

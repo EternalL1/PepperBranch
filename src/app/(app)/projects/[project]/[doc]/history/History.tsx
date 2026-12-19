@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Check } from '@/components/app/Check';
+import { toast } from '@/components/app/Toaster';
 import { colour, surveySections, type HistoryEntry } from '@/lib/demo';
 import { lcs } from '@/lib/versioning/diff';
 import { Graph, layout } from '@/lib/versioning/graph';
@@ -40,7 +40,7 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
 
   const [id, setId] = useState(current);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [step, setStep] = useState<'' | 'ask' | 'done'>('');
+  const [asking, setAsking] = useState(false);
   const [comparing, setComparing] = useState(false);
 
   // The branch a version belongs to, or for a merge the draft it brought in. Pointing at a card
@@ -54,7 +54,7 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
 
   function pick(next: string) {
     setId(next);
-    setStep('');
+    setAsking(false);
     setComparing(false);
   }
 
@@ -137,23 +137,22 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
                         <p className="meta m-0">This is the current main document.</p>
                       ) : !e.main ? (
                         <p className="meta m-0">Saved in {e.by.name}’s draft. Drafts reach the main document by merging, so there’s nothing to restore.</p>
-                      ) : selected && step === 'ask' ? (
+                      ) : selected && asking ? (
                         <>
                           <p className="m-0 flex-1">This adds the old text as a new version. Nothing gets deleted.</p>
                           <div className="btn-row">
-                            <button className="btn quiet small" type="button" onClick={() => setStep('')}>
+                            <button className="btn quiet small" type="button" onClick={() => setAsking(false)}>
                               Cancel
                             </button>
-                            <button className="btn primary small" type="button" onClick={() => setStep('done')}>
+                            <button className="btn primary small" type="button" onClick={() => {
+                                setAsking(false);
+                                toast(`Restored ${e.id} as the newest version`);
+                              }}
+                            >
                               Restore
                             </button>
                           </div>
                         </>
-                      ) : selected && step === 'done' ? (
-                        <div className="done flex-1 px-4! py-3!" role="status">
-                          <Check />
-                          <p>Restored as the newest version.</p>
-                        </div>
                       ) : (
                         <div className="btn-row ml-auto">
                           {e.text && (
@@ -161,7 +160,7 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
                               {selected && comparing ? 'Hide the comparison' : 'Compare with current'}
                             </button>
                           )}
-                          <button className="btn small" type="button" onClick={() => setStep('ask')}>
+                          <button className="btn small" type="button" onClick={() => setAsking(true)}>
                             Restore version
                           </button>
                         </div>

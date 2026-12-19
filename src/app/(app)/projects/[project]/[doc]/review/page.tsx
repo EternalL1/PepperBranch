@@ -3,115 +3,151 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
 import { HeadSkeleton } from '@/components/app/Skeleton';
+import { colour, surveyDraft, surveyHistory } from '@/lib/demo';
+import { wordDiff } from '@/lib/versioning/diff';
 import { documentParams, loadDocument, type DocParams } from '../load';
+import { ConflictPill } from './ConflictPill';
 
 export const generateStaticParams = documentParams;
 export const metadata: Metadata = { title: 'Review your changes · PepperBranch' };
 
+/**
+ * Each section of the draft against the version it started from. A section
+ * conflicts when main changed it too since then. Demo data: Ben's draft, with
+ * Ana's merge (v2) as what changed on main.
+ */
+function reviewRows() {
+  const start = surveyHistory.find((e) => e.main && e.id === `v${surveyDraft.startedFrom.version}`)!;
+  const upstream = surveyHistory.find((e) => e.id === 'v2')!;
+  return surveyDraft.sections.map((s, i) => {
+    const before = start.text![i];
+    const changed = s.text !== before;
+    return { ...s, before, parts: changed ? wordDiff(before, s.text) : null, conflictWith: changed && upstream.text![i] !== before ? upstream.by : null };
+  });
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 /** Your draft against the version it started from, side by side (design/review.html). */
 export default function ReviewPage({ params }: DocParams) {
   const load = loadDocument(params);
+  const rows = reviewRows();
+  const changed = rows.filter((r) => r.parts).length;
+  const conflicts = rows.filter((r) => r.conflictWith).map((r) => `conflict-${r.id}`);
   return (
     <>
       <DocHeader load={load} current="draft" />
       <main className="wide">
         <Suspense fallback={<HeadSkeleton />}>
-          <ReviewHead load={load} />
+          <ReviewHead load={load} changed={changed} conflicts={conflicts.length} />
         </Suspense>
-        <ReviewDiff />
+        <ReviewDiff rows={rows} />
+        <ConflictPill ids={conflicts} />
       </main>
     </>
   );
 }
 
 /** The heading and its actions: the only part whose links need the address. */
-async function ReviewHead({ load }: { load: ReturnType<typeof loadDocument> }) {
+async function ReviewHead({ load, changed, conflicts }: { load: ReturnType<typeof loadDocument>; changed: number; conflicts: number }) {
   const { base } = await load;
   return (
-        <div className="page-head">
-          <div>
-            <h1>Review your changes</h1>
-            <p className="lede">You changed 2 paragraphs. 1 of them conflicts with the main document.</p>
-          </div>
-          <div className="actions">
-            <Link className="btn" href={base}>
-              Keep writing
-            </Link>
-            <Link className="btn primary" href={`${base}/conflict`}>
-              Resolve 1 conflict
-            </Link>
-          </div>
-        </div>
+    <div className="page-head">
+      <div>
+        <h1>Review your changes</h1>
+        <p className="lede">
+          You changed {plural(changed, 'paragraph')}.{' '}
+          {conflicts === 0 ? 'None of them conflict with the main document.' : `${conflicts === changed && conflicts > 1 ? 'All' : conflicts} of them ${conflicts === 1 ? 'conflicts' : 'conflict'} with the main document.`}
+        </p>
+      </div>
+      <div className="actions">
+        <Link className="btn" href={base}>
+          Keep writing
+        </Link>
+        {conflicts > 0 ? (
+          <Link className="btn primary" href={`${base}/conflict`}>
+            Resolve {plural(conflicts, 'conflict')}
+          </Link>
+        ) : (
+          <Link className="btn primary" href={`${base}/submit`}>
+            Submit for review
+          </Link>
+        )}
+      </div>
+    </div>
   );
 }
 
-/** The changes side by side. Demo data: always Ben's draft of the survey paper. */
-function ReviewDiff() {
+/** The changes side by side: removed words struck through on the left, added words in your colour on the right. */
+function ReviewDiff({ rows }: { rows: ReturnType<typeof reviewRows> }) {
   return (
-        <section className="card diff a1" aria-label="Changes side by side">
-          <div className="diff-cols">
-            <div>
-              <strong>Before</strong>
-              <span className="meta">The version your draft started from</span>
-            </div>
-            <div>
-              <strong>Your draft</strong>
-              <span className="meta">Fix the survey details, today, 3:25 PM</span>
-            </div>
-          </div>
+    <section className={`card diff ${colour(surveyDraft.by)}`} aria-label="Changes side by side">
+      <div className="diff-cols">
+        <div>
+          <strong>Before</strong>
+          <span className="meta">The version your draft started from</span>
+        </div>
+        <div>
+          <strong>Your draft</strong>
+          <span className="meta">{surveyDraft.versions[0].note}, {surveyDraft.versions[0].when.replace(/^Today/, 'today')}</span>
+        </div>
+      </div>
 
-          <h2 className="diff-sec">Introduction</h2>
-          <div className="diff-row">
-            <div>
-              <span className="sign" aria-hidden="true">−</span>
-              <p className="doc">
-                <del>Introduction goes here.</del>
-              </p>
+      {rows.map((r) => (
+        <div key={r.id}>
+          <h2 className="diff-sec">{r.heading}</h2>
+          {r.parts ? (
+            <div className="diff-row">
+              <div>
+                <span className="sign" aria-hidden="true">
+                  −
+                </span>
+                <p className="doc">{r.parts.map((p, i) => (p.op === 'del' ? <del key={i}>{p.text}</del> : p.op === 'same' ? p.text : null))}</p>
+              </div>
+              <div>
+                <span className="sign" aria-hidden="true">
+                  +
+                </span>
+                <p className="doc">
+                  {r.parts.map((p, i) =>
+                    p.op === 'ins' ? (
+                      <ins key={i} className="author-ins">
+                        {p.text}
+                      </ins>
+                    ) : p.op === 'same' ? (
+                      p.text
+                    ) : null,
+                  )}
+                </p>
+              </div>
             </div>
-            <div>
-              <span className="sign" aria-hidden="true">+</span>
-              <p className="doc">
-                <ins className="author-ins">Many students write papers in groups. Most share one online document and edit it at the same time.</ins>
-              </p>
+          ) : (
+            <div className="diff-row same">
+              <div>
+                <span className="sign" aria-hidden="true" />
+                <p className="doc">{r.before}</p>
+              </div>
+              <div>
+                <span className="sign" aria-hidden="true" />
+                <p className="doc">{r.text}</p>
+              </div>
             </div>
-          </div>
-
-          <h2 className="diff-sec">Methodology</h2>
-          <div className="diff-row">
-            <div>
-              <span className="sign" aria-hidden="true">−</span>
-              <p className="doc">We surveyed 50 students.</p>
+          )}
+          {r.conflictWith && (
+            <div className={`diff-flag ${colour(r.conflictWith)}`} id={`conflict-${r.id}`} tabIndex={-1} data-conflict="">
+              <span className="av" aria-hidden="true">
+                {r.conflictWith.name[0]}
+              </span>
+              <span>
+                <strong>Conflict.</strong> {r.conflictWith.name} also changed this sentence in the main document.
+              </span>
+              <Link className="btn small" href="conflict">
+                Compare both versions
+              </Link>
             </div>
-            <div>
-              <span className="sign" aria-hidden="true">+</span>
-              <p className="doc">
-                We surveyed 50 students <ins className="author-ins">in April</ins>.
-              </p>
-            </div>
-          </div>
-          <div className="diff-flag a2">
-            <span className="av" aria-hidden="true">
-              A
-            </span>
-            <span>
-              <strong>Conflict.</strong> Ana also changed this sentence in the main document.
-            </span>
-            <Link className="btn small" href="conflict">
-              Compare both versions
-            </Link>
-          </div>
-
-          <h2 className="diff-sec">Results</h2>
-          <div className="diff-row same">
-            <div>
-              <span className="sign" aria-hidden="true" />
-              <p className="doc">Results go here.</p>
-            </div>
-            <div>
-              <span className="sign" aria-hidden="true" />
-              <p className="doc">Results go here.</p>
-            </div>
-          </div>
-        </section>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
