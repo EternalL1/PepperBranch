@@ -38,6 +38,9 @@
     .mode { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--hover); color: var(--muted); cursor: pointer; transition: transform var(--press) var(--ease-out), color var(--state) ease, background-color var(--state) ease; }
     .mode:active { transform: scale(0.92); }
     @media (hover: hover) and (pointer: fine) { .mode:hover { color: var(--ink); background: var(--selected); } }
+    /* A button that reads as a link, for actions inside a sentence. */
+    button.link { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; transition: text-decoration-color var(--state) ease; }
+    @media (hover: hover) and (pointer: fine) { button.link:hover { text-decoration-color: currentColor; } }
     /* Who's signed in: a pill around your initial and address, linking to your profile. */
     .who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border-radius: var(--radius-pill); color: var(--muted); text-decoration: none; transition: background-color var(--state) ease, color var(--state) ease; }
     @media (hover: hover) and (pointer: fine) { .who:hover { background: var(--hover); color: var(--ink); } }

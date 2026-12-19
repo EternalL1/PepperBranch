@@ -19,7 +19,7 @@ export default function HistoryPage({ params }: DocParams) {
         <div className="page-head">
           <div>
             <h1>History</h1>
-            <p className="lede">The dark line is the main document. Coloured lines are drafts, in each author’s colour. Hollow circles are merges.</p>
+            <p className="lede">Every version, newest first. The dark line is the main document. Each draft branches off in its author’s colour and joins back where it was merged.</p>
           </div>
         </div>
         <History entries={surveyHistory} />

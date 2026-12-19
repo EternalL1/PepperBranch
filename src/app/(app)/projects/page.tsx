@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { TopBar } from '@/components/app/TopBar';
-import { DemoNote } from '@/components/app/DemoNote';
 import { colour, listProjects, type Project } from '@/lib/demo';
+import { EmptyPreview } from './EmptyPreview';
 import './projects.css';
 
 export const metadata: Metadata = { title: 'Your projects · PepperBranch' };
@@ -20,14 +20,15 @@ export default function ProjectsPage() {
             <p className="lede">Each project is a group of people and the documents they write together.</p>
           </div>
         </div>
-        <DemoNote />
-        <ul className="grid-projects">
-          {projects.map((p) => (
-            <li key={p.id}>
-              <ProjectCard project={p} />
-            </li>
-          ))}
-        </ul>
+        <EmptyPreview>
+          <ul className="grid-projects">
+            {projects.map((p) => (
+              <li key={p.id}>
+                <ProjectCard project={p} />
+              </li>
+            ))}
+          </ul>
+        </EmptyPreview>
       </main>
     </>
   );

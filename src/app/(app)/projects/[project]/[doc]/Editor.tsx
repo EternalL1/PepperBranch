@@ -3,16 +3,17 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { SavedCloud } from '@/components/SavedCloud';
-import type { DraftVersion, Section } from '@/lib/demo';
+import type { DraftVersion, HistoryEntry, Section } from '@/lib/demo';
 import './document.css';
 
-type Draft = { name: string; title: string; sections: Section[]; versions: DraftVersion[] };
+type Draft = { name: string; title: string; startedFrom: { version: number }; sections: Section[]; versions: DraftVersion[] };
 
 /**
  * Ben's draft: the paper on a sheet, autosave, and "Save version" with a short
  * note. Demo data: edits and versions live on this page until the database.
  */
-export function Editor({ draft, documentTitle, base }: { draft: Draft; documentTitle: string; base: string }) {
+export function Editor({ draft, upstream, documentTitle, base }: { draft: Draft; upstream: HistoryEntry; documentTitle: string; base: string }) {
+  const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [versions, setVersions] = useState(draft.versions);
   const [asking, setAsking] = useState(false);
@@ -55,7 +56,7 @@ export function Editor({ draft, documentTitle, base }: { draft: Draft; documentT
         <div>
           <h1>{draft.name}</h1>
           <p className="lede">
-            Your private draft. Nobody else can change it.{' '}
+            Your private draft, started from version {draft.startedFrom.version}. Nobody else can change it.{' '}
             <span className="saved" role="status">
               <SavedCloud saving={saving} size={18} />
               {saving ? 'Saving…' : 'Saved'}
@@ -123,9 +124,32 @@ export function Editor({ draft, documentTitle, base }: { draft: Draft; documentT
             <span className="av" aria-hidden="true">
               A
             </span>
-            <div>
+            <div className="min-w-0 flex-1">
               <h2>The main document has changed</h2>
-              <p>Ana merged her methodology after you started. You can keep writing and bring it together when you merge.</p>
+              <p>
+                {upstream.by.name} merged her methodology after you started. You can keep writing and bring it together when you merge.
+              </p>
+              <button className="btn small mt-3" type="button" aria-expanded={previewing} aria-controls="upstream" onClick={() => setPreviewing((v) => !v)}>
+                {previewing ? 'Hide changes' : 'Preview changes'}
+              </button>
+              {previewing && (
+                <div id="upstream" className="upstream">
+                  {upstream.changes.map(([before, after]) => (
+                    <div key={after}>
+                      {before && (
+                        <p className="doc">
+                          <del>{before}</del>
+                        </p>
+                      )}
+                      <p className="doc">
+                        <ins className="author-ins">{after}</ins>
+                      </p>
+                    </div>
+                  ))}
+                  {/* The same sentence Ben changed: say so now, not only at merge time. */}
+                  <p className="meta">You changed this sentence too, so you’ll choose between them when you merge.</p>
+                </div>
+              )}
             </div>
           </section>
           <section className="card">

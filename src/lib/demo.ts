@@ -115,6 +115,8 @@ export type DraftVersion = { note: string; when: string };
 export const surveyDraft = {
   name: 'Write the introduction',
   title: 'How students write papers together',
+  /** The main version the draft was started from (see surveyHistory). */
+  startedFrom: { version: 1 },
   sections: [
     { id: 'intro', heading: 'Introduction', text: 'Many students write papers in groups. Most share one online document and edit it at the same time.' },
     { id: 'method', heading: 'Methodology', text: 'We surveyed 50 students in April.' },
@@ -134,19 +136,30 @@ export type HistoryEntry = {
   when: string;
   /** On the main document (a merge or the first version), or saved in a draft. */
   main: boolean;
+  /** The graph (see lib/versioning/graph.ts): one parent, two for a merge (main first), none for the first version. */
+  parents: string[];
+  /** 'main', or whose draft it was saved in. */
+  line: string;
+  /** For ordering; `when` is what's shown. */
+  createdAt: string;
   tag?: string;
   /** Each paragraph it changed: the old text ('' if new) and the new text. */
   changes: [before: string, after: string][];
+  /** Main versions only: the whole document then, one paragraph per section, to compare with the current one. */
+  text?: string[];
 };
 
+/** The survey paper's sections, in order, for reading a version's text. */
+export const surveySections = ['Introduction', 'Methodology', 'Results'];
+
 export const surveyHistory: HistoryEntry[] = [
-  { id: 'v3', by: ben, message: "Merge Ben's introduction", tag: 'Main', when: 'just now', main: true, changes: [['Introduction goes here.', 'Many students write papers in groups. Most share one online document and edit it at the same time.'], ['We surveyed 120 students.', 'We surveyed 120 students in April.']] },
-  { id: 'c1', by: carl, message: 'Add the first results', tag: "Carl's draft", when: '3:40 PM', main: false, changes: [['Results go here.', 'Most groups had lost work before.']] },
-  { id: 'b2', by: ben, message: 'Fix the survey details', when: '3:25 PM', main: false, changes: [['We surveyed 50 students.', 'We surveyed 50 students in April.']] },
-  { id: 'v2', by: ana, message: "Merge Ana's methodology", when: '2:10 PM', main: true, changes: [['We surveyed 50 students.', 'We surveyed 120 students.']] },
-  { id: 'b1', by: ben, message: 'Write the introduction', when: '1:40 PM', main: false, changes: [['Introduction goes here.', 'Many students write papers in groups. Most share one online document and edit it at the same time.']] },
-  { id: 'a1', by: ana, message: 'Update the survey size', when: '1:15 PM', main: false, changes: [['We surveyed 50 students.', 'We surveyed 120 students.']] },
-  { id: 'v1', by: ana, message: 'Create the outline', when: 'Monday', main: true, changes: [['', 'Introduction goes here.'], ['', 'We surveyed 50 students.'], ['', 'Results go here.']] },
+  { id: 'v3', parents: ['v2', 'b2'], line: 'main', createdAt: '2026-12-16T15:50:00Z', by: ben, message: "Merge Ben's introduction", tag: 'Main', when: 'just now', main: true, changes: [['Introduction goes here.', 'Many students write papers in groups. Most share one online document and edit it at the same time.'], ['We surveyed 120 students.', 'We surveyed 120 students in April.']], text: ['Many students write papers in groups. Most share one online document and edit it at the same time.', 'We surveyed 120 students in April.', 'Results go here.'] },
+  { id: 'c1', parents: ['v2'], line: 'carl', createdAt: '2026-12-16T15:40:00Z', by: carl, message: 'Add the first results', tag: "Carl's draft", when: '3:40 PM', main: false, changes: [['Results go here.', 'Most groups had lost work before.']] },
+  { id: 'b2', parents: ['b1'], line: 'ben', createdAt: '2026-12-16T15:25:00Z', by: ben, message: 'Fix the survey details', when: '3:25 PM', main: false, changes: [['We surveyed 50 students.', 'We surveyed 50 students in April.']] },
+  { id: 'v2', parents: ['v1', 'a1'], line: 'main', createdAt: '2026-12-16T14:10:00Z', by: ana, message: "Merge Ana's methodology", when: '2:10 PM', main: true, changes: [['We surveyed 50 students.', 'We surveyed 120 students.']], text: ['Introduction goes here.', 'We surveyed 120 students.', 'Results go here.'] },
+  { id: 'b1', parents: ['v1'], line: 'ben', createdAt: '2026-12-16T13:40:00Z', by: ben, message: 'Write the introduction', when: '1:40 PM', main: false, changes: [['Introduction goes here.', 'Many students write papers in groups. Most share one online document and edit it at the same time.']] },
+  { id: 'a1', parents: ['v1'], line: 'ana', createdAt: '2026-12-16T13:15:00Z', by: ana, message: 'Update the survey size', when: '1:15 PM', main: false, changes: [['We surveyed 50 students.', 'We surveyed 120 students.']] },
+  { id: 'v1', parents: [], line: 'main', createdAt: '2026-12-14T10:00:00Z', by: ana, message: 'Create the outline', when: 'Monday', main: true, changes: [['', 'Introduction goes here.'], ['', 'We surveyed 50 students.'], ['', 'Results go here.']], text: ['Introduction goes here.', 'We surveyed 50 students.', 'Results go here.'] },
 ];
 
 /* ── Reads: these become database queries ── */

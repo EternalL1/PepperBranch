@@ -83,17 +83,43 @@ export interface GraphEdge {
 /**
  * Rows and edges for drawing the graph, newest version first. The main
  * document keeps lane 0, so it always reads as the straight line.
+ *
+ * Each draft gets a lane from where it started until it's merged. A merged
+ * draft's lane is free again, so a later draft reuses it instead of pushing
+ * the graph wider; drafts that are open at the same time never share one.
  */
 export function layout(graph: Graph): { rows: GraphRow[]; edges: GraphEdge[]; lanes: number } {
   const ordered = [...graph.versions].sort((x, y) => y.createdAt.localeCompare(x.createdAt));
-  const laneOf = new Map<string, number>([['main', 0]]);
-  for (const v of [...ordered].reverse()) {
-    if (!laneOf.has(v.line)) laneOf.set(v.line, laneOf.size);
+  const oldestFirst = [...ordered].reverse();
+
+  // When each draft line starts (the version it branched from) and ends (its first merge), as ISO times.
+  const spans = new Map<string, { start: string; end: string | null }>();
+  for (const v of oldestFirst) {
+    if (v.line === 'main' || spans.has(v.line)) continue;
+    const fork = v.parents.map((p) => graph.get(p)).find((p) => p.line !== v.line);
+    spans.set(v.line, { start: fork?.createdAt ?? v.createdAt, end: null });
   }
+  for (const v of oldestFirst) {
+    for (const p of v.parents) {
+      const line = graph.get(p).line;
+      const span = spans.get(line);
+      if (span && line !== v.line && span.end === null) span.end = v.createdAt;
+    }
+  }
+
+  const laneOf = new Map<string, number>([['main', 0]]);
+  const laneFreeFrom: (string | null)[] = []; // index 0 is lane 1; null while the draft is still open
+  for (const [line, span] of spans) {
+    let free = laneFreeFrom.findIndex((end) => end !== null && end <= span.start);
+    if (free === -1) free = laneFreeFrom.push(null) - 1;
+    laneFreeFrom[free] = span.end;
+    laneOf.set(line, free + 1);
+  }
+
   const rows = ordered.map((version) => ({ version, lane: laneOf.get(version.line)! }));
   const lane = new Map(rows.map((r) => [r.version.id, r.lane]));
   const edges = ordered.flatMap((v) =>
     v.parents.map((p) => ({ from: p, to: v.id, fromLane: lane.get(p)!, toLane: lane.get(v.id)! })),
   );
-  return { rows, edges, lanes: laneOf.size };
+  return { rows, edges, lanes: laneFreeFrom.length + 1 };
 }

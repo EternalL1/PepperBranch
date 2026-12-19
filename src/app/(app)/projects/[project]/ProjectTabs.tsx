@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { EmptyState } from '@/components/app/EmptyState';
 import { colour, hasContent, inviteFor, type Project } from '@/lib/demo';
 import './project.css';
 
@@ -64,24 +65,38 @@ export function ProjectTabs({ project }: { project: Project }) {
           <div className="card-h">
             <h2>Documents</h2>
           </div>
-          <ul className="rows">
-            {project.documents.map((d) => (
-              <li key={d.id} className={d.lastBy ? colour(d.lastBy) : undefined}>
-                <div className="grow">
-                  {hasContent(project.id, d.id) ? (
-                    <Link className="title" href={`/projects/${project.id}/${d.id}`}>
-                      {d.title}
-                    </Link>
-                  ) : (
-                    <span className="title">{d.title}</span>
-                  )}
-                  <span className="meta">{d.lastChange}</span>
-                </div>
-                <span className="drafts">{d.drafts === 0 ? 'No drafts' : `${d.drafts} open ${d.drafts === 1 ? 'draft' : 'drafts'}`}</span>
-                <span className="when">{d.when}</span>
-              </li>
-            ))}
-          </ul>
+          {project.documents.length === 0 ? (
+            <EmptyState
+              icon="documents"
+              title="No documents yet"
+              actions={
+                <Link className="btn primary" href={`/projects/${project.id}/new`}>
+                  New document
+                </Link>
+              }
+            >
+              Start one blank or upload something you’ve written. Everyone in {project.name} can then start their own draft of it.
+            </EmptyState>
+          ) : (
+            <ul className="rows">
+              {project.documents.map((d) => (
+                <li key={d.id} className={d.lastBy ? colour(d.lastBy) : undefined}>
+                  <div className="grow">
+                    {hasContent(project.id, d.id) ? (
+                      <Link className="title" href={`/projects/${project.id}/${d.id}`}>
+                        {d.title}
+                      </Link>
+                    ) : (
+                      <span className="title">{d.title}</span>
+                    )}
+                    <span className="meta">{d.lastChange}</span>
+                  </div>
+                  <span className="drafts">{d.drafts === 0 ? 'No drafts' : `${d.drafts} open ${d.drafts === 1 ? 'draft' : 'drafts'}`}</span>
+                  <span className="when">{d.when}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
@@ -108,11 +123,30 @@ export function ProjectTabs({ project }: { project: Project }) {
               ))}
             </ul>
           ) : (
-            <p className="card-b meta m-0 border-t border-line">
+            <EmptyState
+              icon="reviews"
+              title="Nothing to review"
+              actions={
+                owner && policy === 'anyone' ? (
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => {
+                      setTab('settings');
+                      requestAnimationFrame(() => document.getElementById('tab-settings')?.focus());
+                    }}
+                  >
+                    Turn on reviews
+                  </button>
+                ) : undefined
+              }
+            >
               {owner
-                ? 'Reviews are off, so anyone in the project can merge. You can turn them on in Settings.'
+                ? policy === 'anyone'
+                  ? 'Reviews are off, so anyone in the project can merge their own drafts.'
+                  : 'When a member submits a draft, it waits here for you to merge or send back.'
                 : 'Anyone in this project can merge their own drafts, so there’s nothing to review.'}
-            </p>
+            </EmptyState>
           )}
         </section>
       )}
