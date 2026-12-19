@@ -1,0 +1,27 @@
+/* Your projects (design/projects.html): a grid of project cards. Scoped like app.css. */
+@layer components {
+  .app {
+    .grid-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+    .proj { position: relative; display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 22px; }
+    .proj h2 { margin: 0; font-size: 1.2em; font-weight: 600; letter-spacing: -0.015em; }
+    .proj h2 a { color: var(--ink); text-decoration: none; }
+    /* The whole card is the link, through the title's stretched hit area. */
+    .proj h2 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+    .proj p { margin: 2px 0 0; color: var(--muted); }
+    .proj .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+    .proj .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip.due { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+    /* A cropped picture of the project's first page. On hover the page zooms gently
+       forward inside its still, rounded frame: depth without moving the card. */
+    .thumb { position: relative; height: 112px; border-radius: var(--radius-sm); background: var(--hover); overflow: hidden; }
+    .thumb .page { position: absolute; top: 18px; left: 19%; right: 19%; height: 150px; display: flex; flex-direction: column; gap: 7px; padding: 15px 16px; border-radius: 8px; background: var(--surface-strong); box-shadow: 0 8px 20px -10px rgb(0 0 0 / .3); transform-origin: 50% 38px; transition: transform 300ms var(--ease-out); }
+    .thumb i { display: block; height: 5px; border-radius: 3px; background: var(--line-strong); }
+    .thumb i.h { width: 58%; height: 8px; margin-bottom: 3px; background: var(--ink); opacity: .7; }
+    .thumb i.s { width: 72%; }
+    .thumb i.mark { background: color-mix(in oklab, var(--pc) 55%, transparent); }
+    @media (hover: hover) and (pointer: fine) { .proj:hover .page { transform: scale(1.04); transition-duration: 550ms; } }
+    .proj:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .proj a:focus-visible { outline: none; }
+    @media (prefers-reduced-motion: reduce) { .proj:hover .page { transform: none; } }
+  }
+}

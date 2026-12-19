@@ -1,0 +1,46 @@
+import Link from 'next/link';
+import { Suspense } from 'react';
+import { TabsSkeleton } from './Skeleton';
+import { Crumbs, TopBar } from './TopBar';
+
+type Found = { project: { id: string; name: string }; document: { title: string }; base: string };
+
+/**
+ * A document's bar and its two tabs, as on every document screen in the
+ * mockups. Both come from the address, so they're read inside <Suspense>.
+ */
+export function DocHeader({ load, current }: { load: Promise<Found>; current: 'draft' | 'history' }) {
+  return (
+    <>
+      <TopBar
+        crumbs={
+          <Suspense>
+            <DocCrumbs load={load} />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<TabsSkeleton />}>
+        <DocTabs load={load} current={current} />
+      </Suspense>
+    </>
+  );
+}
+
+async function DocCrumbs({ load }: { load: Promise<Found> }) {
+  const { project, document } = await load;
+  return <Crumbs crumbs={[{ label: project.name, href: `/projects/${project.id}` }, { label: document.title }]} />;
+}
+
+async function DocTabs({ load, current }: { load: Promise<Found>; current: 'draft' | 'history' }) {
+  const { base } = await load;
+  return (
+    <nav className="tabs" aria-label="Document">
+      <Link href={base} aria-current={current === 'draft' ? 'page' : undefined}>
+        My draft
+      </Link>
+      <Link href={`${base}/history`} aria-current={current === 'history' ? 'page' : undefined}>
+        History
+      </Link>
+    </nav>
+  );
+}

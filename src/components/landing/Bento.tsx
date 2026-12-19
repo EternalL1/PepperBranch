@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Reveal } from './Reveal';
+import { SavedCloud } from '@/components/SavedCloud';
 
 const who = (n: number) => ({ '--pc': `var(--author-${n})` }) as CSSProperties;
 
@@ -54,25 +55,8 @@ function DraftPicture() {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
           Only you can edit this
         </span>
-        {/* Saved to the cloud: a soft blue cloud, light to deep like the sky, with a white tick. */}
         <span className="inline-flex items-center gap-1.5">
-          <svg width="20" height="20" viewBox="0 0 24 24">
-            <defs>
-              <linearGradient id="saved-cloud" gradientUnits="userSpaceOnUse" x1="3" y1="12" x2="21" y2="12">
-                <stop offset="0" stopColor="#8ad3fb" />
-                <stop offset="0.55" stopColor="#2a9bf5" />
-                <stop offset="1" stopColor="#4c6cf0" />
-              </linearGradient>
-            </defs>
-            {/* Three lobes, small, big, medium, on a flat base. */}
-            <g fill="url(#saved-cloud)">
-              <circle cx="7.4" cy="14.6" r="3.9" />
-              <circle cx="12.4" cy="11.2" r="6" />
-              <circle cx="17" cy="14.3" r="4.2" />
-              <rect x="7.4" y="12" width="9.6" height="6.5" />
-            </g>
-            <path d="m9.7 14.2 1.8 1.8 3.4-3.4" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <SavedCloud />
           Saved
         </span>
       </div>
