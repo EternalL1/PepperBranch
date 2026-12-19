@@ -10,9 +10,20 @@ export const metadata: Metadata = {
   description: 'Write documents together without overwriting each other.',
 };
 
+/*
+ * Light unless you've chosen dark (the switch in the app's bar saves it here).
+ * Runs before the first paint, so a dark page never flashes white, and every
+ * page can still be prerendered: the choice never reaches the server.
+ */
+const THEME_SCRIPT = `try{if(localStorage.getItem('pb-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${sourceSerif.variable}`}>
+    // The theme script sets data-theme before React loads, so the attribute is expected to differ.
+    <html lang="en" className={`${inter.variable} ${sourceSerif.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
