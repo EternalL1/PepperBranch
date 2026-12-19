@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Your profile · PepperBranch' };
 export default function ProfilePage() {
   return (
     <>
-      <TopBar crumbs={[{ label: 'Projects', href: '/projects' }, { label: 'Your profile' }]} />
+      <TopBar crumbs={[{ label: 'Projects', href: '/projects' }, { label: 'Profile' }]} />
       <main>
         <div>
           <h1>Your profile</h1>
