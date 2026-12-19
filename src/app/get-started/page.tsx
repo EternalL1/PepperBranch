@@ -5,8 +5,7 @@ import { SignInScreen } from '../sign-in/SignInScreen';
 
 export const metadata: Metadata = { title: 'Start writing · PepperBranch' };
 
-// "Start writing" on the landing page: the sign-in flow under a welcoming
-// heading, since the first sign-in creates the account.
+// "Start writing" on the landing page: make an account (or continue with Google).
 export default function GetStartedPage() {
   return (
     <>
@@ -14,7 +13,10 @@ export default function GetStartedPage() {
       <Suspense fallback={null}>
         <RedirectIfSignedIn />
       </Suspense>
-      <SignInScreen heading="Start writing" />
+      {/* Suspense: the screen reads ?next= (where to go after). */}
+      <Suspense fallback={null}>
+        <SignInScreen heading="Start writing" mode="sign-up" />
+      </Suspense>
     </>
   );
 }

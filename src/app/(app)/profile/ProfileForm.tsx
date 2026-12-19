@@ -2,24 +2,35 @@
 
 import { useState } from 'react';
 import { toast } from '@/components/app/Toaster';
+import { saveName } from './actions';
 
 /**
  * Your name and picture. Save turns on once something changed; Discard puts
- * it back. Demo data: saved on this page only, until the database.
+ * it back. With `live`, the name is saved to your profile in the database;
+ * pictures come with file storage, so for now they're only tried on the
+ * sample profile (and kept on this page).
  */
-export function ProfileForm() {
-  const [stored, setStored] = useState({ name: 'Ben Okafor', pic: null as string | null });
+export function ProfileForm({ initialName, live }: { initialName: string; live: boolean }) {
+  const [stored, setStored] = useState({ name: initialName, pic: null as string | null });
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState(stored.name);
   const [pic, setPic] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const dirty = name.trim() !== stored.name || pic !== stored.pic;
   const initial = (name.trim() || stored.name)[0].toUpperCase();
 
-  function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
       setError(true);
       document.getElementById('name')?.focus();
+      return;
+    }
+    setSaving(true);
+    const ok = await saveName(name);
+    setSaving(false);
+    if (!ok) {
+      toast('Your profile didn’t save. Try again.');
       return;
     }
     setStored({ name: name.trim(), pic });
@@ -34,6 +45,7 @@ export function ProfileForm() {
           {/* eslint-disable-next-line @next/next/no-img-element -- a local preview, not a hosted image */}
           {pic ? <img src={pic} alt="" /> : initial}
         </span>
+        {!live && (
         <div className="btn-row">
           <label className="btn small">
             {pic ? 'Change picture' : 'Choose a picture'}
@@ -56,6 +68,7 @@ export function ProfileForm() {
             </button>
           )}
         </div>
+        )}
       </div>
       <div className="field">
         <label htmlFor="name">Name</label>
@@ -95,8 +108,8 @@ export function ProfileForm() {
             Discard
           </button>
         )}
-        <button className="btn primary" type="submit" disabled={!dirty}>
-          Save changes
+        <button className="btn primary" type="submit" disabled={!dirty || saving}>
+          {saving ? 'Saving…' : 'Save changes'}
         </button>
       </div>
     </form>

@@ -1,10 +1,34 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
+import { hasSupabase } from '@/lib/supabase/config';
 import { joinWithEmail, type JoinState } from './actions';
 
-/** One email field (design/join.html). The error clears as you type and comes back if the next try is wrong too. */
+/**
+ * Not signed in yet. With Supabase: make an account or sign in, which brings
+ * you back here, where Join is one button. Without it (the stand-in), one email
+ * field signs you straight in (design/join.html).
+ */
 export function JoinForm({ code }: { code: string }) {
+  if (hasSupabase) {
+    const next = `?next=${encodeURIComponent(`/join/${code}`)}`;
+    return (
+      <>
+        <Link className="btn primary" href={`/get-started${next}`}>
+          Create an account to join
+        </Link>
+        <p className="fine">
+          Already have one? <Link href={`/sign-in${next}`}>Sign in</Link>
+        </p>
+      </>
+    );
+  }
+  return <StandInForm code={code} />;
+}
+
+/** The error clears as you type and comes back if the next try is wrong too. */
+function StandInForm({ code }: { code: string }) {
   const [state, send, sending] = useActionState(joinWithEmail.bind(null, code), { status: 'idle' } as JoinState);
   const [editedAfter, setEditedAfter] = useState<JoinState | null>(null);
   const ref = useRef<HTMLInputElement>(null);
@@ -41,7 +65,7 @@ export function JoinForm({ code }: { code: string }) {
           {sending ? 'Joining…' : 'Join with email'}
         </button>
       </form>
-      <p className="fine">Sign-in emails aren’t connected yet, so for now this signs you straight in. Your account is created the first time you sign in.</p>
+      <p className="fine">Sign-in isn’t connected yet, so for now this signs you straight in.</p>
     </>
   );
 }

@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 /*
  * When a page can't be shown (design/error.html): an icon, what happened in
- * plain words, and the way forward. Used by the expired invite, the 404 and
- * the error boundary.
+ * plain words, and the way forward. Used by the expired invite and sign-in
+ * link, the 404 and the error boundary.
  */
 const icons = {
   link: (
@@ -11,6 +11,12 @@ const icons = {
       <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
       <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
       <path d="m3 3 18 18" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
     </>
   ),
   missing: (

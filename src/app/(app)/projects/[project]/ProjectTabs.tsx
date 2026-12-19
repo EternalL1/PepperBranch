@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/app/EmptyState';
-import { colour, hasContent, inviteFor, type Project } from '@/lib/demo';
+import { toast } from '@/components/app/Toaster';
+import { colour, hasContent, type Project } from '@/lib/demo';
+import { setMergePolicy } from '../actions';
 import './project.css';
 
 const TABS = [
@@ -24,11 +26,21 @@ export function ProjectTabs({ project }: { project: Project }) {
   // ?tab=reviews opens a tab directly (the owner's review links back to it).
   const asked = useSearchParams().get('tab');
   const [tab, setTab] = useState<Tab>(TABS.some(([id]) => id === asked) ? (asked as Tab) : 'docs');
-  const [policy, setPolicy] = useState(project.policy);
+  const [policy, setPolicyState] = useState(project.policy);
+  // Your own projects save the choice; the sample ones only change on this page.
+  async function setPolicy(next: Project['policy']) {
+    const before = policy;
+    setPolicyState(next);
+    if (!project.live) return;
+    if (await setMergePolicy(project.id, next)) toast(next === 'owner' ? 'Saved: only you merge, after a review' : 'Saved: anyone can merge');
+    else {
+      setPolicyState(before);
+      toast('That didn’t save. Try again.');
+    }
+  }
   const owner = project.role === 'Owner';
   const reviews = policy === 'owner' && owner ? project.reviews : [];
   const tabs = TABS.filter(([id]) => id !== 'settings' || owner);
-  const invite = owner ? inviteFor(project.id) : undefined;
 
   // Arrow keys move between tabs, as in any tab list.
   function onKeyDown(e: React.KeyboardEvent) {
@@ -65,7 +77,19 @@ export function ProjectTabs({ project }: { project: Project }) {
           <div className="card-h">
             <h2>Documents</h2>
           </div>
-          {project.documents.length === 0 ? (
+          {project.documents.length === 0 && project.live ? (
+            <EmptyState
+              icon="documents"
+              title="No documents yet"
+              actions={
+                <Link className="btn" href="/projects/thesis-group-3">
+                  Open the sample project
+                </Link>
+              }
+            >
+              Writing documents together is the next part to be connected to the database. Until then, you can try it in the sample project.
+            </EmptyState>
+          ) : project.documents.length === 0 ? (
             <EmptyState
               icon="documents"
               title="No documents yet"
@@ -155,7 +179,7 @@ export function ProjectTabs({ project }: { project: Project }) {
         <section className="card" role="tabpanel" id="panel-members" aria-labelledby="tab-members">
           <div className="card-h">
             <h2>Members</h2>
-            {invite && <CopyInvite code={invite.code} />}
+            {project.inviteCode && <CopyInvite code={project.inviteCode} />}
           </div>
           <ul className="rows">
             {project.members.map((m) => (

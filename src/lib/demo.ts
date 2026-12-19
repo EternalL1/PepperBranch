@@ -36,6 +36,10 @@ export type Project = {
   updated: string;
   /** The card's little page picture: which line is highlighted, in whose colour. */
   thumb: { slot: Slot; mark: number };
+  /** The working invite link's code, for owners. */
+  inviteCode?: string;
+  /** From the database (true), or one of the sample projects below. */
+  live?: boolean;
 };
 
 export const ben: Person = { name: 'Ben', slot: 1 };
@@ -190,11 +194,16 @@ export function inviteFor(projectId: string) {
 }
 
 export function listProjects(): Project[] {
-  return projects;
+  return projects.map(withInvite);
 }
 
 export function getProject(id: string): Project | undefined {
-  return projects.find((p) => p.id === id);
+  const project = projects.find((p) => p.id === id);
+  return project && withInvite(project);
+}
+
+function withInvite(p: Project): Project {
+  return p.role === 'Owner' ? { ...p, inviteCode: inviteFor(p.id)?.code } : p;
 }
 
 /** Only the survey paper has a draft to open; the other documents are listed but not written yet. */

@@ -1,20 +1,36 @@
 import { cookies } from 'next/headers';
+import { hasSupabase } from './supabase/config';
+import { createClient } from './supabase/server';
 
 /*
- * STAND-IN SESSION, until Supabase Auth (Step 3).
+ * Who's signed in.
  *
- * The cookie holds the email you typed, unchecked: anyone can claim any
- * address. That's fine while there's no data to protect, and it lets the
- * pages after sign-in be built now. Supabase replaces this file: its client
- * keeps the real session, and getSignedInEmail becomes `supabase.auth.getUser()`.
+ * With Supabase set up (see .env.example), the session is Supabase's: its
+ * cookie is checked with Supabase on every call, and renewed by proxy.ts.
+ *
+ * Without it, a STAND-IN keeps the app usable: a cookie holding the email you
+ * typed, unchecked. Anyone can claim any address, so it only ever shows the
+ * sample projects.
  */
 const COOKIE = 'pb-session';
 
-export async function getSignedInEmail(): Promise<string | null> {
-  return (await cookies()).get(COOKIE)?.value ?? null;
+export type SignedIn = { id: string | null; email: string };
+
+export async function getSignedIn(): Promise<SignedIn | null> {
+  if (hasSupabase) {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    return data.user?.email ? { id: data.user.id, email: data.user.email } : null;
+  }
+  const email = (await cookies()).get(COOKIE)?.value;
+  return email ? { id: null, email } : null;
 }
 
-/** Only from a server action: cookies can't be set while a page renders. */
+export async function getSignedInEmail(): Promise<string | null> {
+  return (await getSignedIn())?.email ?? null;
+}
+
+/** Stand-in only, from a server action: cookies can't be set while a page renders. */
 export async function startSession(email: string) {
   (await cookies()).set(COOKIE, email, {
     httpOnly: true,
@@ -25,5 +41,6 @@ export async function startSession(email: string) {
 }
 
 export async function endSession() {
+  if (hasSupabase) await (await createClient()).auth.signOut({ scope: 'local' }); // This device only: Supabase's default signs you out everywhere.
   (await cookies()).delete(COOKIE);
 }

@@ -4,13 +4,14 @@ import { Suspense } from 'react';
 import { TopBar } from '@/components/app/TopBar';
 import { signOut } from '@/app/sign-in/actions';
 import { getSignedInEmail } from '@/lib/session';
-import { listProjects } from '@/lib/demo';
+import { getProfile, listProjects } from '@/lib/data';
+import { hasSupabase } from '@/lib/supabase/config';
 import { ProfileForm } from './ProfileForm';
 import './profile.css';
 
 export const metadata: Metadata = { title: 'Your profile · PepperBranch' };
 
-/** How other members see you (design/profile.html). Your name is demo data; the email is the one you signed in with. */
+/** How other members see you (design/profile.html): your name from your profile, and the email you signed in with. */
 export default function ProfilePage() {
   return (
     <>
@@ -20,7 +21,9 @@ export default function ProfilePage() {
           <h1>Your profile</h1>
           <p className="lede">This is how other members see you in every project.</p>
         </div>
-        <ProfileForm />
+        <Suspense fallback={<div className="card card-b" style={{ minHeight: 240 }} aria-busy="true" />}>
+          <Profile />
+        </Suspense>
         <section className="card card-b">
           <dl className="facts">
             <dt>Email</dt>
@@ -33,7 +36,10 @@ export default function ProfilePage() {
             <dd>Email</dd>
             <dt>Projects</dt>
             <dd>
-              {listProjects().length} · <Link href="/projects">See all</Link>
+              <Suspense fallback={<span className="skel w-16" />}>
+                <ProjectCount />
+              </Suspense>{' '}
+              · <Link href="/projects">See all</Link>
             </dd>
           </dl>
         </section>
@@ -55,4 +61,14 @@ export default function ProfilePage() {
 
 async function Email() {
   return <>{await getSignedInEmail()}</>;
+}
+
+async function Profile() {
+  const profile = await getProfile();
+  // Without Supabase there's no profile yet: the sample one is Ben's.
+  return <ProfileForm initialName={profile?.name ?? 'Ben Okafor'} live={hasSupabase} />;
+}
+
+async function ProjectCount() {
+  return <>{(await listProjects()).length}</>;
 }

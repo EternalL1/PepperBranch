@@ -5,8 +5,7 @@ import { SignInScreen } from './SignInScreen';
 
 export const metadata: Metadata = { title: 'Sign in · PepperBranch' };
 
-// "Sign in" on the landing page. Same flow as /get-started: the account is
-// created the first time someone signs in.
+// "Sign in" on the landing page. /get-started is the same card for making an account.
 export default function SignInPage() {
   return (
     <>
@@ -14,7 +13,10 @@ export default function SignInPage() {
       <Suspense fallback={null}>
         <RedirectIfSignedIn />
       </Suspense>
-      <SignInScreen heading="Sign in" />
+      {/* Suspense: the screen reads ?next= (where to go after). */}
+      <Suspense fallback={null}>
+        <SignInScreen heading="Sign in" mode="sign-in" />
+      </Suspense>
     </>
   );
 }
