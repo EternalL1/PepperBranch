@@ -21,11 +21,11 @@
 
 ### Accounts
 
-- [~] Sign in with an email link (no password)
-- [~] Sign in with Google (needs Google Cloud setup, so add it after email links)
-- [ ] Create a profile at first sign-in, with name and picture
-- [ ] People can edit only their own name and picture
-- [~] Sign out (on the profile screen)
+- [x] Sign in with an email and password (email links need our own email provider first)
+- [~] Sign in with Google (built; needs the Google Cloud setup in the README)
+- [~] Create a profile at first sign-in, with name and picture (name done; pictures need file storage)
+- [x] People can edit only their own name and picture
+- [x] Sign out (on the profile screen)
 - [ ] Delete my account: my versions stay but show as "Former member"; my name, email, picture and unmerged drafts are deleted. Owners hand over ownership first
 
 ### Projects and members
@@ -139,10 +139,10 @@
 
 ### Security
 
-- [ ] Only members can read a project
-- [ ] All changes go through checked database functions, not direct table edits
+- [x] Only members can read a project
+- [x] All changes go through checked database functions, not direct table edits
 - [ ] Document size limit (5 MB of text data)
-- [ ] Keep Supabase secret keys out of the browser and out of GitHub
+- [x] Keep Supabase secret keys out of the browser and out of GitHub
 - [ ] Set up an email provider for sign-in links, since Supabase's built-in one is meant for testing
 - [ ] Set up database backups before real users join
 

@@ -1,15 +1,23 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { EmptyState } from '@/components/app/EmptyState';
+import { ProjectsSkeleton } from '@/components/app/Skeleton';
 import { TopBar } from '@/components/app/TopBar';
-import { colour, listProjects, type Project } from '@/lib/demo';
+import { listProjects } from '@/lib/data';
+import { colour, type Project } from '@/lib/demo';
+import { hasSupabase } from '@/lib/supabase/config';
 import { EmptyPreview } from './EmptyPreview';
+import { NewProject } from './NewProject';
 import './projects.css';
 
 export const metadata: Metadata = { title: 'Your projects · PepperBranch' };
 
-/** Where you land after signing in (design/projects.html). Sample projects until the database arrives. */
+/**
+ * Where you land after signing in (design/projects.html): your projects from
+ * the database, or the sample projects when Supabase isn't set up.
+ */
 export default function ProjectsPage() {
-  const projects = listProjects();
   return (
     <>
       <TopBar crumbs={[{ label: 'Projects' }]} />
@@ -19,18 +27,50 @@ export default function ProjectsPage() {
             <h1>Your projects</h1>
             <p className="lede">Each project is a group of people and the documents they write together.</p>
           </div>
+          {hasSupabase && (
+            <div className="actions">
+              <NewProject />
+            </div>
+          )}
         </div>
-        <EmptyPreview>
-          <ul className="grid-projects">
-            {projects.map((p) => (
-              <li key={p.id}>
-                <ProjectCard project={p} />
-              </li>
-            ))}
-          </ul>
-        </EmptyPreview>
+        <Suspense fallback={<ProjectsSkeleton />}>
+          <Projects />
+        </Suspense>
       </main>
     </>
+  );
+}
+
+async function Projects() {
+  const projects = await listProjects();
+  const grid = (
+    <ul className="grid-projects">
+      {projects.map((p) => (
+        <li key={p.id}>
+          <ProjectCard project={p} />
+        </li>
+      ))}
+    </ul>
+  );
+  if (!hasSupabase) return <EmptyPreview>{grid}</EmptyPreview>;
+  if (projects.length > 0) return grid;
+  return (
+    <section className="card">
+      <EmptyState
+        icon="projects"
+        title="No projects yet"
+        actions={
+          <>
+            <NewProject />
+            <Link className="btn" href="/projects/thesis-group-3">
+              Look around the sample project
+            </Link>
+          </>
+        }
+      >
+        Start one and invite your group, or open an invite link someone sent you and their project shows up here.
+      </EmptyState>
+    </section>
   );
 }
 

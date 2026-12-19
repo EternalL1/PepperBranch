@@ -4,8 +4,10 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Oops } from '@/components/app/Oops';
 import { PlainBar } from '@/components/app/PlainBar';
-import { getInvite, listInvites, colour } from '@/lib/demo';
+import { getInvite } from '@/lib/data';
+import { colour, listInvites } from '@/lib/demo';
 import { getSignedInEmail } from '@/lib/session';
+import { joinProject } from './actions';
 import { JoinForm } from './JoinForm';
 
 type Props = { params: Promise<{ code: string }> };
@@ -30,7 +32,7 @@ export default function JoinPage({ params }: Props) {
 
 async function Invite({ params }: Props) {
   const { code } = await params;
-  const invite = getInvite(code);
+  const invite = await getInvite(code);
   if (!invite) notFound();
   const { project, from } = invite;
 
@@ -66,24 +68,26 @@ async function Invite({ params }: Props) {
         <h1>
           {from.name} invited you to {project.name}
         </h1>
-        <p className="lede">Sign in to join the project. Other members will see your name and picture.</p>
+        <p className="lede">Join to write in this project with them. Other members will see your name and picture.</p>
       </div>
       <Suspense fallback={<div className="skel h-24" />}>
-        <JoinAs code={code} projectId={project.id} projectName={project.name} />
+        <JoinAs code={code} projectName={project.name} />
       </Suspense>
     </main>
   );
 }
 
 /** Already signed in: one button. Otherwise, the email form. */
-async function JoinAs({ code, projectId, projectName }: { code: string; projectId: string; projectName: string }) {
+async function JoinAs({ code, projectName }: { code: string; projectName: string }) {
   const email = await getSignedInEmail();
   if (!email) return <JoinForm code={code} />;
   return (
     <>
-      <Link className="btn primary" href={`/projects/${projectId}`}>
-        Join {projectName}
-      </Link>
+      <form action={joinProject.bind(null, code)}>
+        <button className="btn primary w-full" type="submit">
+          Join {projectName}
+        </button>
+      </form>
       <p className="fine">
         You’re signed in as <strong className="text-ink [overflow-wrap:anywhere]">{email}</strong>.
       </p>
