@@ -22,22 +22,35 @@ export default function ProjectsPage() {
     <>
       <TopBar crumbs={[{ label: 'Projects' }]} />
       <main className="wide">
-        <div className="page-head">
-          <div>
-            <h1>Your projects</h1>
-            <p className="lede">Each project is a group of people and the documents they write together.</p>
-          </div>
-          {hasSupabase && (
-            <div className="actions">
-              <NewProject />
-            </div>
-          )}
-        </div>
-        <Suspense fallback={<ProjectsSkeleton />}>
+        <Suspense
+          fallback={
+            <>
+              <Head />
+              <ProjectsSkeleton />
+            </>
+          }
+        >
           <Projects />
         </Suspense>
       </main>
     </>
+  );
+}
+
+/** The heading, with New project beside it once you have projects (when you have none, it's in the empty card). */
+function Head({ newProject = false }: { newProject?: boolean }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>Your projects</h1>
+        <p className="lede">Each project is a group of people and the documents they write together.</p>
+      </div>
+      {newProject && (
+        <div className="actions">
+          <NewProject />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -52,11 +65,25 @@ async function Projects() {
       ))}
     </ul>
   );
-  if (!hasSupabase) return <EmptyPreview>{grid}</EmptyPreview>;
-  if (projects.length > 0) return grid;
+  if (!hasSupabase)
+    return (
+      <>
+        <Head />
+        <EmptyPreview>{grid}</EmptyPreview>
+      </>
+    );
+  if (projects.length > 0)
+    return (
+      <>
+        <Head newProject />
+        {grid}
+      </>
+    );
   return (
-    <section className="card">
-      <EmptyState
+    <>
+      <Head />
+      <section className="card">
+        <EmptyState
         icon="projects"
         title="No projects yet"
         actions={
@@ -70,7 +97,8 @@ async function Projects() {
       >
         Start one and invite your group, or open an invite link someone sent you and their project shows up here.
       </EmptyState>
-    </section>
+      </section>
+    </>
   );
 }
 
