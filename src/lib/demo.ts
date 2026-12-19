@@ -151,6 +151,30 @@ export const surveyHistory: HistoryEntry[] = [
 
 /* ── Reads: these become database queries ── */
 
+/**
+ * Invite links: /join/<code>. One that works and one that has expired, so
+ * both screens can be seen. Codes become rows in the database later.
+ */
+export type Invite = { code: string; project: string; from: Person; expired: boolean };
+const invites: Invite[] = [
+  { code: 'tg3-7k2p', project: 'thesis-group-3', from: ben, expired: false },
+  { code: 'tg3-old', project: 'thesis-group-3', from: ben, expired: true },
+];
+
+export function listInvites(): Invite[] {
+  return invites;
+}
+
+export function getInvite(code: string) {
+  const invite = invites.find((i) => i.code === code);
+  const project = invite && getProject(invite.project);
+  return invite && project ? { ...invite, project } : undefined;
+}
+
+export function inviteFor(projectId: string) {
+  return invites.find((i) => i.project === projectId && !i.expired);
+}
+
 export function listProjects(): Project[] {
   return projects;
 }

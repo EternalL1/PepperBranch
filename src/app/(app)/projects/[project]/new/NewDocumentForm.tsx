@@ -1,0 +1,212 @@
+'use client';
+
+import Link from 'next/link';
+import { useRef, useState } from 'react';
+import { Check } from '@/components/app/Check';
+import './new-document.css';
+
+const OK_TYPES = /\.(docx|md|txt)$/i;
+const MAX = 10 * 1024 * 1024;
+
+/**
+ * Blank or upload, then a title. A picked file fills in the title. Demo data:
+ * nothing is created yet, and the page says so instead of pretending.
+ */
+export function NewDocumentForm({ project }: { project: { id: string; name: string } }) {
+  const [how, setHow] = useState<'blank' | 'upload'>('blank');
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState('');
+  const [over, setOver] = useState(false);
+  const [title, setTitle] = useState('');
+  const [titleError, setTitleError] = useState(false);
+  const [created, setCreated] = useState('');
+  const pickRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  function take(f: File) {
+    if (!OK_TYPES.test(f.name)) {
+      setFile(null);
+      setFileError(`${f.name} can’t be opened here. Save it as Word (.docx), Markdown (.md) or plain text (.txt) and try again.`);
+      return;
+    }
+    if (f.size > MAX) {
+      setFile(null);
+      setFileError(`${f.name} is larger than 10 MB.`);
+      return;
+    }
+    setFile(f);
+    setFileError('');
+    if (!title.trim()) {
+      setTitle(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+      setTitleError(false);
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (how === 'upload' && !file) {
+      setFileError((err) => err || 'Choose a file to upload.');
+      pickRef.current?.focus();
+      return;
+    }
+    if (!title.trim()) {
+      setTitleError(true);
+      titleRef.current?.focus();
+      return;
+    }
+    setCreated(title.trim());
+  }
+
+  if (created) {
+    return (
+      <div className="done" role="status">
+        <Check />
+        <p>
+          <strong>“{created}” is ready to create.</strong> Creating documents arrives with the database, so it isn’t saved yet.
+        </p>
+        <Link href={`/projects/${project.id}`}>Back to {project.name}</Link>
+      </div>
+    );
+  }
+
+  return (
+    <form className="card card-b flex flex-col gap-6" noValidate onSubmit={submit}>
+      <fieldset className="how">
+        <legend>How do you want to start?</legend>
+        <label>
+          <input type="radio" name="how" value="blank" checked={how === 'blank'} onChange={() => setHow('blank')} />
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+            <path d="M14 3v5h5M12 12v6M9 15h6" />
+          </svg>
+          <strong>Start blank</strong>
+          <span>An empty page. You write the first version.</span>
+        </label>
+        <label>
+          <input type="radio" name="how" value="upload" checked={how === 'upload'} onChange={() => setHow('upload')} />
+          <UploadIcon size={24} />
+          <strong>Upload a file</strong>
+          <span>Bring in something you’ve already written.</span>
+        </label>
+      </fieldset>
+
+      {how === 'upload' && (
+        <div className="field">
+          <span className="font-semibold" id="file-label">
+            File
+          </span>
+          {file ? (
+            <div className="file">
+              <span className="ic" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 3v5h5M9 13h6M9 17h4" />
+                </svg>
+              </span>
+              <div className="grow">
+                <span className="name">{file.name}</span>
+                <span className="meta">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+              </div>
+              <button
+                className="btn quiet small"
+                type="button"
+                onClick={() => {
+                  setFile(null);
+                  requestAnimationFrame(() => pickRef.current?.focus());
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <div
+              className="drop"
+              data-over={over || undefined}
+              aria-invalid={!!fileError || undefined}
+              onDragEnter={(e) => (e.preventDefault(), setOver(true))}
+              onDragOver={(e) => (e.preventDefault(), setOver(true))}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setOver(false);
+                const f = e.dataTransfer.files[0];
+                if (f) take(f);
+              }}
+            >
+              <UploadIcon size={28} />
+              <span>
+                <strong>Drop a file here</strong> or{' '}
+                <label className="btn quiet small">
+                  choose one
+                  <input
+                    ref={pickRef}
+                    type="file"
+                    accept=".docx,.md,.txt"
+                    className="sr-only"
+                    aria-describedby={fileError ? 'file-error' : undefined}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) take(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </span>
+              <span className="meta">Word (.docx), Markdown (.md) or plain text (.txt), up to 10 MB</span>
+            </div>
+          )}
+          {fileError && (
+            <p className="alert" id="file-error" role="alert">
+              {fileError}
+            </p>
+          )}
+          <p className="fine">Headings, paragraphs, bold and italic come across. Comments, tracked changes and images don’t.</p>
+        </div>
+      )}
+
+      <div className="field">
+        <label htmlFor="title">Title</label>
+        <input
+          ref={titleRef}
+          id="title"
+          type="text"
+          placeholder="Survey paper"
+          autoComplete="off"
+          value={title}
+          aria-invalid={titleError || undefined}
+          aria-describedby={titleError ? 'title-error' : undefined}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setTitleError(false);
+          }}
+        />
+        {titleError && (
+          <p className="alert" id="title-error" role="alert">
+            Give the document a title.
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <p className="fine flex-[1_1_260px]">This becomes the first version of the main document, saved under your name.</p>
+        <div className="btn-row">
+          <Link className="btn quiet" href={`/projects/${project.id}`}>
+            Cancel
+          </Link>
+          <button className="btn primary" type="submit">
+            Create document
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function UploadIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/app/Skeleton';
@@ -61,6 +62,11 @@ async function ProjectBody({ params }: Props) {
         <div>
           <h1>{project.name}</h1>
           <p className="lede">{project.about}</p>
+        </div>
+        <div className="actions">
+          <Link className="btn primary" href={`/projects/${project.id}/new`}>
+            New document
+          </Link>
         </div>
       </div>
       <ProjectTabs project={project} />

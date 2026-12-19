@@ -31,7 +31,8 @@ export async function requestSignInLink(_previous: SignInState, formData: FormDa
   redirect('/projects');
 }
 
+/** From Your profile: ends the session and shows the "You're signed out" screen. */
 export async function signOut() {
   await endSession();
-  redirect('/');
+  redirect('/signed-out');
 }

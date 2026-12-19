@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { colour, hasContent, type Project } from '@/lib/demo';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { colour, hasContent, inviteFor, type Project } from '@/lib/demo';
 import './project.css';
 
 const TABS = [
@@ -19,11 +20,14 @@ type Tab = (typeof TABS)[number][0];
  * queue, as in the mockup.
  */
 export function ProjectTabs({ project }: { project: Project }) {
-  const [tab, setTab] = useState<Tab>('docs');
+  // ?tab=reviews opens a tab directly (the owner's review links back to it).
+  const asked = useSearchParams().get('tab');
+  const [tab, setTab] = useState<Tab>(TABS.some(([id]) => id === asked) ? (asked as Tab) : 'docs');
   const [policy, setPolicy] = useState(project.policy);
   const owner = project.role === 'Owner';
   const reviews = policy === 'owner' && owner ? project.reviews : [];
   const tabs = TABS.filter(([id]) => id !== 'settings' || owner);
+  const invite = owner ? inviteFor(project.id) : undefined;
 
   // Arrow keys move between tabs, as in any tab list.
   function onKeyDown(e: React.KeyboardEvent) {
@@ -99,6 +103,7 @@ export function ProjectTabs({ project }: { project: Project }) {
                       {r.by.name}, in {r.document}. {r.note}
                     </span>
                   </div>
+                  <ReviewLink project={project} documentTitle={r.document} />
                 </li>
               ))}
             </ul>
@@ -116,6 +121,7 @@ export function ProjectTabs({ project }: { project: Project }) {
         <section className="card" role="tabpanel" id="panel-members" aria-labelledby="tab-members">
           <div className="card-h">
             <h2>Members</h2>
+            {invite && <CopyInvite code={invite.code} />}
           </div>
           <ul className="rows">
             {project.members.map((m) => (
@@ -153,5 +159,45 @@ export function ProjectTabs({ project }: { project: Project }) {
         </section>
       )}
     </>
+  );
+}
+
+/** The owner's review of a submitted draft. Demo data: only the survey paper has one, by Carl. */
+function ReviewLink({ project, documentTitle }: { project: Project; documentTitle: string }) {
+  const doc = project.documents.find((d) => d.title === documentTitle);
+  if (!doc || !hasContent(project.id, doc.id)) return null;
+  return (
+    <Link className="btn" href={`/projects/${project.id}/${doc.id}/drafts/carl`}>
+      Review draft
+    </Link>
+  );
+}
+
+/** Copies the project's invite link; the label says "Copied" for a moment, and screen readers hear it. */
+function CopyInvite({ code }: { code: string }) {
+  const router = useRouter();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <button
+      className="btn small"
+      type="button"
+      aria-live="polite"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(`${location.origin}/join/${code}`);
+          setCopied(true);
+        } catch {
+          // No clipboard (an old browser, or permission refused): open the link so it can be copied from the address bar.
+          router.push(`/join/${code}`);
+        }
+      }}
+    >
+      {copied ? 'Copied' : 'Copy invite link'}
+    </button>
   );
 }
