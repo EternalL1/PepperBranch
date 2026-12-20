@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
 import { Check } from '@/components/app/Check';
+import { DOCX_TYPE, MAX_DOCX, uploadDocx } from '@/lib/docx/upload';
 import { createDocument } from './actions';
 import './new-document.css';
 
-const OK_TYPES = /\.(md|txt)$/i;
-/** Read as text and sent to the server, which takes at most 1 MB. */
-const MAX = 900 * 1024;
+const OK_TYPES = /\.(docx|md|txt)$/i;
+const isDocx = (f: File) => /\.docx$/i.test(f.name);
+/** Markdown and text are read here and sent to the server, which takes at most 1 MB. Word files go straight to storage. */
+const MAX_TEXT = 900 * 1024;
 
 /**
  * Blank or upload, then a title. A picked file fills in the title. In a real
@@ -31,12 +33,12 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
   function take(f: File) {
     if (!OK_TYPES.test(f.name)) {
       setFile(null);
-      setFileError(`${f.name} can’t be opened here. Save it as Markdown (.md) or plain text (.txt) and try again.`);
+      setFileError(`${f.name} can’t be opened here. Upload a Word file (.docx), Markdown (.md) or plain text (.txt). From Google Docs, use File → Download → Microsoft Word.`);
       return;
     }
-    if (f.size > MAX) {
+    if (f.size > (isDocx(f) ? MAX_DOCX : MAX_TEXT)) {
       setFile(null);
-      setFileError(`${f.name} is larger than 900 KB.`);
+      setFileError(`${f.name} is larger than ${isDocx(f) ? '10 MB' : '900 KB'}.`);
       return;
     }
     setFile(f);
@@ -65,7 +67,17 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
     }
     setFailed('');
     startCreating(async () => {
-      const upload = how === 'upload' && file ? { name: file.name, text: await file.text() } : null;
+      let upload: Parameters<typeof createDocument>[2] = null;
+      if (how === 'upload' && file && isDocx(file)) {
+        const path = await uploadDocx(project.id, file);
+        if (!path) {
+          setFailed(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
+          return;
+        }
+        upload = { name: file.name, path };
+      } else if (how === 'upload' && file) {
+        upload = { name: file.name, text: await file.text() };
+      }
       // On success the action opens the new document, so this only returns a problem.
       const result = await createDocument(project.id, title, upload);
       if (result.error === 'title') {
@@ -163,7 +175,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
                   <input
                     ref={pickRef}
                     type="file"
-                    accept=".md,.txt"
+                    accept={`.docx,${DOCX_TYPE},.md,.txt`}
                     className="sr-only"
                     aria-describedby={fileError ? 'file-error' : undefined}
                     onChange={(e) => {
@@ -174,7 +186,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
                   />
                 </label>
               </span>
-              <span className="meta">Markdown (.md) or plain text (.txt), up to 900 KB. For a Word file, save it as plain text first.</span>
+              <span className="meta">Word (.docx) up to 10 MB, or Markdown (.md) and plain text (.txt). From Google Docs, use File → Download → Microsoft Word.</span>
             </div>
           )}
           {fileError && (
@@ -182,7 +194,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
               {fileError}
             </p>
           )}
-          <p className="fine">Paragraphs come across from both. From Markdown, headings, bold and italic do too; lists, links and images come in as plain text.</p>
+          <p className="fine">A Word file is kept exactly as it is, so everyone can download it. Its headings, paragraphs, bold and italic are what PepperBranch compares; tables and pictures show as one line each.</p>
         </div>
       )}
 

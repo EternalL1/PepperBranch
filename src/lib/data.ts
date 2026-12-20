@@ -70,7 +70,16 @@ export async function getProject(id: string, { invite = true }: { invite?: boole
   return project;
 }
 
-export type MainVersion = { id: string; number: number; note: string; by: Person | undefined; when: string; content: Doc };
+export type MainVersion = {
+  id: string;
+  number: number;
+  note: string;
+  by: Person | undefined;
+  when: string;
+  content: Doc;
+  /** The Word file this version was saved from, if any: its path in storage. */
+  file?: string | null;
+};
 
 /**
  * A document and its newest main version, or undefined if it doesn't exist
@@ -85,7 +94,7 @@ export async function getLiveDocument(projectId: string, documentId: string): Pr
     getProject(projectId, { invite: false }),
     supabase
       .from('versions')
-      .select('id, number, note, author_id, created_at, content')
+      .select('id, number, note, author_id, created_at, content, file')
       .eq('document_id', documentId)
       .is('draft_id', null)
       .order('number', { ascending: false })
@@ -100,7 +109,7 @@ export async function getLiveDocument(projectId: string, documentId: string): Pr
   return {
     project,
     document: { id: document.id, title: document.title },
-    main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: when(data.created_at as string), content: data.content as Doc },
+    main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: when(data.created_at as string), content: data.content as Doc, file: data.file as string | null },
   };
 }
 

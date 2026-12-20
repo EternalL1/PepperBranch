@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { isSample } from '@/lib/sample';
+import { DocxError, readDocx } from '@/lib/docx/read';
 import { createClient } from '@/lib/supabase/server';
 import { importText } from '@/lib/versioning/importText';
 
@@ -15,25 +16,56 @@ const MAX_TEXT = 900 * 1024;
  * text is converted here, on the server, so what's saved is always a
  * well-formed document whatever the browser sent.
  */
-export async function createDocument(projectId: string, title: string, file: { name: string; text: string } | null): Promise<NewDocumentResult> {
+export async function createDocument(
+  projectId: string,
+  title: string,
+  file: { name: string; text: string } | { name: string; path: string } | null,
+): Promise<NewDocumentResult> {
   const name = title.trim();
   if (!name) return { error: 'title', message: 'Give the document a title.' };
   if (name.length > 200) return { error: 'title', message: 'Keep the title under 200 characters.' };
   if (isSample(projectId)) return { error: 'failed', message: 'Sample projects can’t be changed.' };
 
+  const supabase = await createClient();
   let content: ReturnType<typeof importText> = [];
-  if (file) {
+  let path: string | null = null;
+  if (file && 'path' in file) {
+    // A Word file the browser put in storage: read it back as this person, so it must be one they may see.
+    if (!file.path.startsWith(`${projectId}/`)) return { error: 'file', message: 'That file isn’t in this project.' };
+    const { data, error } = await supabase.storage.from('files').download(file.path);
+    if (error || !data) {
+      console.error('Reading the upload failed:', error?.message);
+      return { error: 'file', message: `${file.name} couldn’t be read. Try uploading it again.` };
+    }
+    try {
+      content = readDocx(new Uint8Array(await data.arrayBuffer()));
+    } catch (e) {
+      if (!(e instanceof DocxError)) throw e;
+      return { error: 'file', message: docxMessage(file.name, e) };
+    }
+    path = file.path;
+  } else if (file) {
     const kind = /\.md$/i.test(file.name) ? 'md' : /\.txt$/i.test(file.name) ? 'txt' : null;
     if (!kind) return { error: 'file', message: `${file.name} can’t be opened here. Save it as Markdown (.md) or plain text (.txt) and try again.` };
     if (file.text.length > MAX_TEXT) return { error: 'file', message: `${file.name} is too long to bring in.` };
     content = importText(file.text, kind);
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc('create_document', { p_project: projectId, p_title: name, p_content: content });
+  const { data, error } = await supabase.rpc('create_document', { p_project: projectId, p_title: name, p_content: content, p_file: path });
   if (error) {
     console.error('Create document failed:', error.message);
     return { error: 'failed', message: 'The document couldn’t be created. Try again in a moment.' };
   }
   redirect(`/projects/${projectId}/${data as string}`);
+}
+
+function docxMessage(name: string, e: DocxError): string {
+  switch (e.problem) {
+    case 'tracked':
+      return `${name} has tracked changes. In Word, accept or reject them (Review → Accept), save, and upload it again.`;
+    case 'too-long':
+      return `${name} is too long to bring in.`;
+    default:
+      return `${name} doesn’t look like a Word document. Save it as .docx and try again.`;
+  }
 }
