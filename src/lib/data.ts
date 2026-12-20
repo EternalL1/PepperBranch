@@ -96,6 +96,71 @@ export async function getLiveDocument(projectId: string, documentId: string): Pr
   };
 }
 
+export type DraftStatus = 'open' | 'submitted' | 'sent_back' | 'merged';
+export type MyDraft = { id: string; name: string; status: DraftStatus; when: string };
+
+/** Your own drafts of a document, newest first. */
+export async function listMyDrafts(documentId: string): Promise<MyDraft[]> {
+  if (!hasSupabase || isSample(documentId)) return [];
+  const supabase = await createClient();
+  const user = await getClaimedUser(supabase);
+  if (!user) return [];
+  const { data, error } = await supabase.from('drafts').select('id, name, status, updated_at').eq('document_id', documentId).eq('author_id', user.id).order('updated_at', { ascending: false });
+  if (error) throw new Error(`Couldn’t load your drafts: ${error.message}`);
+  return data.map((d) => ({ id: d.id as string, name: d.name as string, status: d.status as DraftStatus, when: when(d.updated_at as string) }));
+}
+
+export type DraftVersionRow = { id: string; note: string; when: string };
+export type LiveDraft = {
+  project: Project;
+  document: { id: string; title: string };
+  draft: { id: string; name: string; status: DraftStatus; startedFrom: number; content: Doc; versions: DraftVersionRow[] };
+};
+
+/**
+ * One of your drafts, with what you last wrote (the autosave, else its newest
+ * version, else the main version it started from) and its saved versions.
+ * Undefined if it isn't yours or doesn't exist.
+ */
+export async function getMyDraft(projectId: string, documentId: string, draftId: string): Promise<LiveDraft | undefined> {
+  if (isSample(draftId)) return undefined;
+  const found = await getLiveDocument(projectId, documentId);
+  if (!found) return undefined;
+  const supabase = await createClient();
+  const user = await getClaimedUser(supabase);
+  if (!user) return undefined;
+  const { data: d, error } = await supabase
+    .from('drafts')
+    .select('id, name, status, author_id, working, base_version_id, head_version_id')
+    .eq('id', draftId)
+    .eq('document_id', documentId)
+    .maybeSingle();
+  if (error) throw new Error(`Couldn’t load the draft: ${error.message}`);
+  if (!d || d.author_id !== user.id) return undefined;
+
+  // The text to open: the autosave if there is one, else the newest version, else where it started.
+  const from = d.working ? null : ((d.head_version_id as string | null) ?? (d.base_version_id as string));
+  const [{ data: base }, { data: versions }, { data: latest }] = await Promise.all([
+    supabase.from('versions').select('number').eq('id', d.base_version_id).single(),
+    supabase.from('versions').select('id, note, created_at').eq('draft_id', draftId).order('created_at', { ascending: false }),
+    from ? supabase.from('versions').select('content').eq('id', from).single() : Promise.resolve({ data: null }),
+  ]);
+  if (!base) throw new Error('Couldn’t load the version this draft started from');
+  const content = (d.working as Doc | null) ?? ((latest?.content as Doc | undefined) ?? []);
+  return {
+    project: found.project,
+    document: found.document,
+    draft: {
+      id: d.id as string,
+      name: d.name as string,
+      status: d.status as DraftStatus,
+      startedFrom: base.number as number,
+      content,
+      versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: when(v.created_at as string) })),
+    },
+  };
+}
+
 export type InvitePreview = { code: string; project: { id: string; name: string }; from: Person; expired: boolean };
 
 /** What an invite link shows before you join. Sample codes (tg3-…) show the sample project. */
