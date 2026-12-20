@@ -9,7 +9,8 @@ export type Crumb = { label: string; href?: string };
 
 /**
  * The app's floating pill bar (design/app.js, buildHeader): the logo, where
- * you are, the light/dark switch, and who's signed in. Only the account reads the session, inside
+ * you are, the light/dark switch, and who's signed in. The logo has no name
+ * beside it: the trail already says where you are. Only the account reads the session, inside
  * <Suspense>, so the rest of every page is still prerendered. On pages whose
  * trail comes from the URL, pass the trail already wrapped in <Suspense>.
  */
@@ -18,7 +19,6 @@ export function TopBar({ crumbs }: { crumbs: Crumb[] | ReactNode }) {
     <header className="top">
       <Link className="brand" href="/projects" aria-label="PepperBranch, your projects">
         <Orchid size={22} />
-        <span className="max-sm:hidden">PepperBranch</span>
       </Link>
       <nav className="crumbs" aria-label="Breadcrumb">
         {Array.isArray(crumbs) ? <Crumbs crumbs={crumbs} /> : crumbs}
