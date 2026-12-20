@@ -220,3 +220,15 @@ function tableText(tbl: Element): string {
   }
   return `[Table] ${rows.join(' / ')}`;
 }
+
+/** What to tell the person when their file is refused. */
+export function docxMessage(name: string, e: DocxError): string {
+  switch (e.problem) {
+    case 'tracked':
+      return `${name} has tracked changes. In Word, accept or reject them (Review → Accept), save, and upload it again.`;
+    case 'too-long':
+      return `${name} is too long to bring in.`;
+    default:
+      return `${name} doesn’t look like a Word document. Save it as .docx and try again.`;
+  }
+}

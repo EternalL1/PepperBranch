@@ -2,10 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { getDraftView } from '@/lib/data';
+import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
+import { getDraftView, getMyDraft } from '@/lib/data';
 import { isSample } from '@/lib/sample';
 import { createClient } from '@/lib/supabase/server';
+import { matchIds } from '@/lib/versioning/match';
 import { parseChoices, previewMerge, settle } from '@/lib/versioning/review';
+import { sameBlock } from '@/lib/versioning/types';
 import { parseDoc } from '@/lib/versioning/validate';
 
 export type StartDraftResult = { error: 'name' | 'failed'; message: string };
@@ -147,5 +150,43 @@ export async function settleConflicts(projectId: string, documentId: string, dra
     if (error.code === '40001') return { error: 'Someone merged into the main document just now. Reload the page to see their changes, then settle again.' };
     return { error: error.code === '22023' ? error.message : 'Your draft couldn’t be updated. Try again in a moment.' };
   }
+  redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
+}
+
+/**
+ * Your edited Word file, as a new version of your draft. The browser put the
+ * file in storage; here it's read back, its paragraphs are matched to your
+ * draft's so the changes line up, and it's saved. Then your changes open.
+ */
+export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string }): Promise<ReviewResult> {
+  const found = await getMyDraft(projectId, documentId, draftId);
+  if (!found) return { error: 'This draft couldn’t be found.' };
+  if (found.draft.status !== 'open' && found.draft.status !== 'sent_back') return { error: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' };
+  if (!file.path.startsWith(`${projectId}/`)) return { error: 'That file isn’t in this project.' };
+
+  const supabase = await createClient();
+  const { data, error: downloadError } = await supabase.storage.from('files').download(file.path);
+  if (downloadError || !data) {
+    console.error('Reading the upload failed:', downloadError?.message);
+    return { error: `${file.name} couldn’t be read. Try uploading it again.` };
+  }
+  let doc;
+  try {
+    doc = matchIds(found.draft.content, readDocx(new Uint8Array(await data.arrayBuffer())));
+  } catch (e) {
+    if (!(e instanceof DocxError)) throw e;
+    return { error: docxMessage(file.name, e) };
+  }
+  const before = found.draft.content;
+  if (doc.length === before.length && doc.every((b, i) => b.id === before[i].id && sameBlock(b, before[i]))) {
+    return { error: `${file.name} has the same text as your draft, so there’s nothing new to save. Did you save it after editing?` };
+  }
+
+  const { error } = await supabase.rpc('upload_draft_version', { p_draft: draftId, p_content: doc, p_file: file.path, p_note: `Uploaded ${file.name}`.slice(0, 200) });
+  if (error) {
+    console.error('Saving the upload failed:', error.message);
+    return { error: error.code === '22023' ? error.message : 'Your file couldn’t be saved. Try again in a moment.' };
+  }
+  revalidatePath(`/projects/${projectId}/${documentId}`);
   redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
 }

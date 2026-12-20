@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { isSample } from '@/lib/sample';
-import { DocxError, readDocx } from '@/lib/docx/read';
+import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
 import { createClient } from '@/lib/supabase/server';
 import { importText } from '@/lib/versioning/importText';
 
@@ -57,15 +57,4 @@ export async function createDocument(
     return { error: 'failed', message: 'The document couldn’t be created. Try again in a moment.' };
   }
   redirect(`/projects/${projectId}/${data as string}`);
-}
-
-function docxMessage(name: string, e: DocxError): string {
-  switch (e.problem) {
-    case 'tracked':
-      return `${name} has tracked changes. In Word, accept or reject them (Review → Accept), save, and upload it again.`;
-    case 'too-long':
-      return `${name} is too long to bring in.`;
-    default:
-      return `${name} doesn’t look like a Word document. Save it as .docx and try again.`;
-  }
 }

@@ -4,7 +4,9 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getMyDraft } from '@/lib/data';
+import { BlockView } from '../../MainDocument';
 import { DraftEditor } from './DraftEditor';
+import { DraftUpload } from './DraftUpload';
 
 type Props = { params: Promise<{ project: string; doc: string; draft: string }> };
 
@@ -50,6 +52,19 @@ async function DraftCrumbs({ load }: { load: ReturnType<typeof loadDraft> }) {
 }
 
 async function Body({ load }: { load: ReturnType<typeof loadDraft> }) {
-  const { draft, documentHref } = await load;
+  const { project, document, draft, documentHref } = await load;
+  // A Word document is edited in Word or Google Docs and uploaded back, not written here.
+  if (draft.file) {
+    return (
+      <DraftUpload ids={{ project: project.id, document: document.id }} draft={draft} documentHref={documentHref}>
+        <article className="sheet" aria-label={`${draft.name}, your draft`}>
+          <p className="doc-title">{document.title}</p>
+          {draft.content.map((b) => (
+            <BlockView key={b.id} block={b} />
+          ))}
+        </article>
+      </DraftUpload>
+    );
+  }
   return <DraftEditor draft={draft} documentHref={documentHref} />;
 }
