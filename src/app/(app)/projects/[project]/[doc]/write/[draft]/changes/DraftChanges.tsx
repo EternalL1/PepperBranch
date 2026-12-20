@@ -62,14 +62,15 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
               <Link className="btn" href={editHref}>
                 Keep writing
               </Link>
-              <button
-                className="btn primary"
-                type="button"
-                disabled={busy || changes === 0 || conflicts > 0}
-                onClick={() => run(action === 'merge' ? mergeDraft : submitDraft)}
-              >
-                {busy ? (action === 'merge' ? 'Merging…' : 'Submitting…') : action === 'merge' ? 'Merge into main' : draft.status === 'sent_back' ? 'Resubmit for review' : 'Submit for review'}
-              </button>
+              {conflicts > 0 ? (
+                <Link className="btn primary" href={`${editHref}/conflicts`}>
+                  Settle conflicts
+                </Link>
+              ) : (
+                <button className="btn primary" type="button" disabled={busy || changes === 0} onClick={() => run(action === 'merge' ? mergeDraft : submitDraft)}>
+                  {busy ? (action === 'merge' ? 'Merging…' : 'Submitting…') : action === 'merge' ? 'Merge into main' : draft.status === 'sent_back' ? 'Resubmit for review' : 'Submit for review'}
+                </button>
+              )}
             </>
           )}
           {draft.status === 'submitted' && (
@@ -89,8 +90,8 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
       {writing && conflicts > 0 && (
         <section className="notice">
           <div>
-            <h2>This draft can’t be merged yet</h2>
-            <p>Someone else changed the same paragraphs in the main document. Settling conflicts comes next; for now, start a new draft from the newest version.</p>
+            <h2>Settle the conflicts first</h2>
+            <p>The main document changed the same paragraphs since you started. Choose what each should say; your draft then catches up with the newest version.</p>
           </div>
         </section>
       )}

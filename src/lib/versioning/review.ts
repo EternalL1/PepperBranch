@@ -4,7 +4,7 @@
  */
 
 import { type DocDiff, diffDocs } from './diff';
-import { merge, resolve } from './merge';
+import { type SavedChoice, carryOverChoices, merge, resolve } from './merge';
 import type { Doc } from './types';
 
 export interface MergePreview {
@@ -21,4 +21,37 @@ export function previewMerge(base: Doc, ours: Doc, main: Doc): MergePreview {
   const result = merge(base, ours, main);
   const out = resolve(result, new Map());
   return { diff, conflicts: result.conflicts.length, merged: out.doc };
+}
+
+/** The longest a combined paragraph can be. */
+export const MAX_COMBINED = 10_000;
+
+/**
+ * Choices sent from the browser, checked: each conflict's key (so a choice
+ * only counts while both sides still say what the person saw) and either a
+ * side or combined text. Anything else is dropped.
+ */
+export function parseChoices(input: unknown): Map<string, SavedChoice> {
+  const out = new Map<string, SavedChoice>();
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [id, value] of Object.entries(input as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object') continue;
+    const { key, choice } = value as { key?: unknown; choice?: unknown };
+    if (typeof key !== 'string' || !choice || typeof choice !== 'object') continue;
+    const c = choice as { take?: unknown; combined?: unknown };
+    if (c.take === 'ours' || c.take === 'theirs') out.set(id, { key, choice: { take: c.take } });
+    else if (typeof c.combined === 'string' && c.combined.trim() && c.combined.length <= MAX_COMBINED) out.set(id, { key, choice: { combined: c.combined.trim() } });
+  }
+  return out;
+}
+
+/**
+ * The draft with the main document brought in, using the person's choices
+ * for the paragraphs both changed. Lists the conflicts still unsettled
+ * instead, including any whose sides changed since the choice was made.
+ */
+export function settle(base: Doc, ours: Doc, main: Doc, saved: Map<string, SavedChoice>): { doc: Doc } | { unresolved: string[] } {
+  const result = merge(base, ours, main);
+  const out = resolve(result, carryOverChoices(result, saved));
+  return out.doc ? { doc: out.doc } : { unresolved: out.unresolved };
 }

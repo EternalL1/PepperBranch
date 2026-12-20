@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { previewMerge } from './review';
+import { merge } from './merge';
+import { parseChoices, previewMerge, settle } from './review';
 import { blockText } from './types';
 import { p } from './test-helpers';
 
@@ -27,5 +28,36 @@ describe('previewMerge', () => {
     const out = previewMerge(base, ours, main);
     expect(out.conflicts).toBe(1);
     expect(out.merged).toBeNull();
+  });
+});
+
+describe('settling conflicts', () => {
+  const ours = [base[0], p('method', 'We surveyed 60 students.')];
+  const main = [p('intro', 'Most students write papers in groups.'), p('method', 'We surveyed 120 students.')];
+  const keyOf = () => merge(base, ours, main).conflicts[0].key;
+
+  it('keeps the main document’s other changes and applies the choice', () => {
+    const saved = parseChoices({ method: { key: keyOf(), choice: { combined: '  We surveyed 120 students in April. ' } } });
+    const out = settle(base, ours, main, saved);
+    expect('doc' in out && out.doc.map(blockText)).toEqual(['Most students write papers in groups.', 'We surveyed 120 students in April.']);
+  });
+
+  it('can keep either side', () => {
+    const mine = settle(base, ours, main, parseChoices({ method: { key: keyOf(), choice: { take: 'ours' } } }));
+    expect('doc' in mine && mine.doc.map(blockText)[1]).toBe('We surveyed 60 students.');
+    const theirs = settle(base, ours, main, parseChoices({ method: { key: keyOf(), choice: { take: 'theirs' } } }));
+    expect('doc' in theirs && theirs.doc.map(blockText)[1]).toBe('We surveyed 120 students.');
+  });
+
+  it('ignores a choice made before one side changed again', () => {
+    const out = settle(base, ours, main, parseChoices({ method: { key: 'stale', choice: { take: 'ours' } } }));
+    expect(out).toEqual({ unresolved: ['method'] });
+  });
+
+  it('drops choices that aren’t well formed', () => {
+    const parsed = parseChoices({ a: { key: 'k', choice: { take: 'both' } }, b: { key: 1, choice: { take: 'ours' } }, c: { key: 'k', choice: { combined: '   ' } }, d: 'x' });
+    expect(parsed.size).toBe(0);
+    expect(parseChoices(null).size).toBe(0);
+    expect(parseChoices([1]).size).toBe(0);
   });
 });

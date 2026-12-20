@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { getDraftView } from '@/lib/data';
 import { isSample } from '@/lib/sample';
 import { createClient } from '@/lib/supabase/server';
-import { previewMerge } from '@/lib/versioning/review';
+import { parseChoices, previewMerge, settle } from '@/lib/versioning/review';
 import { parseDoc } from '@/lib/versioning/validate';
 
 export type StartDraftResult = { error: 'name' | 'failed'; message: string };
@@ -107,7 +107,7 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
     const preview = previewMerge(view.base.content, view.ours, view.main.content);
     if (!preview.merged) {
       const n = preview.conflicts;
-      return { error: `${n === 1 ? '1 paragraph conflicts' : `${n} paragraphs conflict`} with the main document. Settling conflicts comes next.` };
+      return { error: `${n === 1 ? '1 paragraph conflicts' : `${n} paragraphs conflict`} with the main document. Settle them first.` };
     }
     const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged });
     if (!error) {
@@ -120,4 +120,27 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
     }
   }
   return { error: 'Others are merging into this document right now. Try again in a moment.' };
+}
+
+/**
+ * Settle the paragraphs you and the main document both changed, and bring
+ * the newest main version into your draft. The settled text is worked out
+ * here from your choices, so the browser only sends what you picked.
+ */
+export async function settleConflicts(projectId: string, documentId: string, draftId: string, choices: unknown): Promise<ReviewResult> {
+  const view = await getDraftView(projectId, documentId, draftId);
+  if (!view || !view.draft.mine) return { error: 'This draft couldn’t be found.' };
+  const out = settle(view.base.content, view.ours, view.main.content, parseChoices(choices));
+  if ('unresolved' in out) {
+    const n = out.unresolved.length;
+    return { error: `Choose what ${n === 1 ? 'the last paragraph' : `the last ${n} paragraphs`} should say first. If you already did, reload the page: something changed since.` };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc });
+  if (error) {
+    console.error('Settling conflicts failed:', error.message);
+    if (error.code === '40001') return { error: 'Someone merged into the main document just now. Reload the page to see their changes, then settle again.' };
+    return { error: error.code === '22023' ? error.message : 'Your draft couldn’t be updated. Try again in a moment.' };
+  }
+  redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
 }
