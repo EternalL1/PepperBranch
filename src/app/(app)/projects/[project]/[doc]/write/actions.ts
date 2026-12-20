@@ -1,8 +1,11 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { getDraftView } from '@/lib/data';
 import { isSample } from '@/lib/sample';
 import { createClient } from '@/lib/supabase/server';
+import { previewMerge } from '@/lib/versioning/review';
 import { parseDoc } from '@/lib/versioning/validate';
 
 export type StartDraftResult = { error: 'name' | 'failed'; message: string };
@@ -48,4 +51,73 @@ export async function saveVersion(draftId: string, content: unknown, note: strin
     return { error: 'The version couldn’t be saved. Try again in a moment.' };
   }
   return { id: data as string, note: n };
+}
+
+export type ReviewResult = { error: string };
+
+const draftHref = (projectId: string, documentId: string, draftId: string) => `/projects/${projectId}/${documentId}/write/${draftId}`;
+
+/** Submit your draft for the owner's review. It's locked until they decide. */
+export async function submitDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('submit_draft', { p_draft: draftId });
+  if (error) {
+    console.error('Submit failed:', error.message);
+    return { error: error.code === '22023' ? error.message : 'The draft couldn’t be submitted. Try again in a moment.' };
+  }
+  revalidatePath(`/projects/${projectId}/${documentId}`);
+  redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
+}
+
+/** Take your draft back from review to keep writing. */
+export async function withdrawDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('withdraw_draft', { p_draft: draftId });
+  if (error) {
+    console.error('Withdraw failed:', error.message);
+    return { error: 'The draft couldn’t be withdrawn. Reload the page and try again.' };
+  }
+  redirect(draftHref(projectId, documentId, draftId));
+}
+
+/** The owner returns a submitted draft with a note on what to change. */
+export async function sendBackDraft(projectId: string, documentId: string, draftId: string, note: string): Promise<ReviewResult> {
+  const n = note.trim();
+  if (!n) return { error: 'Say what to change first.' };
+  if (n.length > 500) return { error: 'Keep the note under 500 characters.' };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('send_back_draft', { p_draft: draftId, p_note: n });
+  if (error) {
+    console.error('Send back failed:', error.message);
+    return { error: 'The draft couldn’t be sent back. Reload the page and try again.' };
+  }
+  revalidatePath(`/projects/${projectId}/${documentId}`);
+  redirect(`/projects/${projectId}/${documentId}/drafts/${draftId}`);
+}
+
+/**
+ * Merge a draft into the main document: work out the merged text here, then
+ * save it as the next main version. If someone merged in between, merge again.
+ */
+export async function mergeDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
+  const supabase = await createClient();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const view = await getDraftView(projectId, documentId, draftId);
+    if (!view) return { error: 'This draft couldn’t be found.' };
+    const preview = previewMerge(view.base.content, view.ours, view.main.content);
+    if (!preview.merged) {
+      const n = preview.conflicts;
+      return { error: `${n === 1 ? '1 paragraph conflicts' : `${n} paragraphs conflict`} with the main document. Settling conflicts comes next.` };
+    }
+    const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged });
+    if (!error) {
+      revalidatePath(`/projects/${projectId}/${documentId}`);
+      redirect(`/projects/${projectId}/${documentId}?merged=${draftId}`);
+    }
+    if (error.code !== '40001') {
+      console.error('Merge failed:', error.message);
+      return { error: error.code === '42501' || error.code === '22023' ? error.message : 'The draft couldn’t be merged. Try again in a moment.' };
+    }
+  }
+  return { error: 'Others are merging into this document right now. Try again in a moment.' };
 }

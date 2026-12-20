@@ -48,8 +48,12 @@ export async function listProjects(): Promise<Project[]> {
   return (data as unknown as ProjectRow[]).map((row) => toProject(row, user.id));
 }
 
-/** One project, or undefined if it doesn't exist or you're not in it (the page shows the same 404 for both). */
-export async function getProject(id: string): Promise<Project | undefined> {
+/**
+ * One project, or undefined if it doesn't exist or you're not in it (the page
+ * shows the same 404 for both). Owners also get the invite link, unless
+ * `invite` is false: screens that don't show it skip that extra read.
+ */
+export async function getProject(id: string, { invite = true }: { invite?: boolean } = {}): Promise<Project | undefined> {
   if (isSample(id) || !hasSupabase) return demo.getProject(id);
   const supabase = await createClient();
   const user = await getClaimedUser(supabase);
@@ -58,14 +62,14 @@ export async function getProject(id: string): Promise<Project | undefined> {
   if (error) throw new Error(`Couldn’t load the project: ${error.message}`);
   if (!data) return undefined;
   const project = toProject(data as unknown as ProjectRow, user.id);
-  if (project.role === 'Owner') {
+  if (invite && project.role === 'Owner') {
     const { data: code } = await supabase.rpc('current_invite', { p_project: id });
     project.inviteCode = (code as string | null) ?? undefined;
   }
   return project;
 }
 
-export type MainVersion = { number: number; by: Person | undefined; when: string; content: Doc };
+export type MainVersion = { id: string; number: number; note: string; by: Person | undefined; when: string; content: Doc };
 
 /**
  * A document and its newest main version, or undefined if it doesn't exist
@@ -74,25 +78,28 @@ export type MainVersion = { number: number; by: Person | undefined; when: string
  */
 export async function getLiveDocument(projectId: string, documentId: string): Promise<{ project: Project; document: { id: string; title: string }; main: MainVersion } | undefined> {
   if (!hasSupabase || isSample(projectId) || isSample(documentId)) return undefined;
-  const project = await getProject(projectId);
+  const supabase = await createClient();
+  // The project and the newest version load together; the database only shows the version to members.
+  const [project, { data, error }] = await Promise.all([
+    getProject(projectId, { invite: false }),
+    supabase
+      .from('versions')
+      .select('id, number, note, author_id, created_at, content')
+      .eq('document_id', documentId)
+      .is('draft_id', null)
+      .order('number', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
   const document = project?.documents.find((d) => d.id === documentId);
   if (!project || !document) return undefined;
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('versions')
-    .select('number, author_id, created_at, content')
-    .eq('document_id', documentId)
-    .is('draft_id', null)
-    .order('number', { ascending: false })
-    .limit(1)
-    .maybeSingle();
   if (error) throw new Error(`Couldn’t load the document: ${error.message}`);
   if (!data) return undefined;
   const author = project.members.find((m) => m.id === data.author_id);
   return {
     project,
     document: { id: document.id, title: document.title },
-    main: { number: data.number as number, by: author && { name: author.name, slot: author.slot }, when: when(data.created_at as string), content: data.content as Doc },
+    main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: when(data.created_at as string), content: data.content as Doc },
   };
 }
 
@@ -114,7 +121,7 @@ export type DraftVersionRow = { id: string; note: string; when: string };
 export type LiveDraft = {
   project: Project;
   document: { id: string; title: string };
-  draft: { id: string; name: string; status: DraftStatus; startedFrom: number; content: Doc; versions: DraftVersionRow[] };
+  draft: { id: string; name: string; status: DraftStatus; reviewNote: string; startedFrom: number; content: Doc; versions: DraftVersionRow[] };
 };
 
 /**
@@ -131,7 +138,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
   if (!user) return undefined;
   const { data: d, error } = await supabase
     .from('drafts')
-    .select('id, name, status, author_id, working, base_version_id, head_version_id')
+    .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id')
     .eq('id', draftId)
     .eq('document_id', documentId)
     .maybeSingle();
@@ -154,11 +161,84 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
       id: d.id as string,
       name: d.name as string,
       status: d.status as DraftStatus,
+      reviewNote: d.review_note as string,
       startedFrom: base.number as number,
       content,
       versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: when(v.created_at as string) })),
     },
   };
+}
+
+export type DraftView = {
+  project: Project;
+  document: { id: string; title: string };
+  draft: { id: string; name: string; status: DraftStatus; reviewNote: string; when: string; author: Project['members'][number] | undefined; mine: boolean };
+  /** The main version the draft started from. */
+  base: { number: number; content: Doc };
+  /** What the draft says now: the autosave, else its newest version, else where it started. */
+  ours: Doc;
+  /** The main document now. */
+  main: MainVersion;
+};
+
+/**
+ * A draft as anyone allowed to see it: its author always, other members once
+ * it's submitted, sent back or merged. Undefined otherwise.
+ */
+export async function getDraftView(projectId: string, documentId: string, draftId: string): Promise<DraftView | undefined> {
+  if (isSample(draftId)) return undefined;
+  const supabase = await createClient();
+  // Each read is a trip to the database, so the independent ones go together.
+  const [found, user, { data: d, error }] = await Promise.all([
+    getLiveDocument(projectId, documentId),
+    getClaimedUser(supabase),
+    supabase
+      .from('drafts')
+      .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, updated_at')
+      .eq('id', draftId)
+      .eq('document_id', documentId)
+      .maybeSingle(),
+  ]);
+  if (error) throw new Error(`Couldn’t load the draft: ${error.message}`);
+  if (!found || !user || !d) return undefined;
+  const ids = [d.base_version_id as string, ...(d.head_version_id ? [d.head_version_id as string] : [])];
+  const { data: rows, error: vError } = await supabase.from('versions').select('id, number, content').in('id', ids);
+  if (vError) throw new Error(`Couldn’t load the draft: ${vError.message}`);
+  const base = rows?.find((v) => v.id === d.base_version_id);
+  if (!base) throw new Error('Couldn’t load the version this draft started from');
+  const head = rows?.find((v) => v.id === d.head_version_id);
+  return {
+    project: found.project,
+    document: found.document,
+    draft: {
+      id: d.id as string,
+      name: d.name as string,
+      status: d.status as DraftStatus,
+      reviewNote: d.review_note as string,
+      when: when(d.updated_at as string),
+      author: found.project.members.find((m) => m.id === d.author_id),
+      mine: d.author_id === user.id,
+    },
+    base: { number: base.number as number, content: base.content as Doc },
+    ours: (d.working as Doc | null) ?? (head?.content as Doc | undefined) ?? (base.content as Doc),
+    main: found.main,
+  };
+}
+
+export type WaitingDraft = { id: string; name: string; when: string; by: Project['members'][number] | undefined };
+
+/** Drafts of a document waiting for the owner's review, oldest first. */
+export async function listWaiting(project: Project, documentId: string): Promise<WaitingDraft[]> {
+  if (!hasSupabase || isSample(documentId)) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('drafts')
+    .select('id, name, author_id, updated_at')
+    .eq('document_id', documentId)
+    .eq('status', 'submitted')
+    .order('updated_at', { ascending: true });
+  if (error) throw new Error(`Couldn’t load the drafts waiting for review: ${error.message}`);
+  return data.map((d) => ({ id: d.id as string, name: d.name as string, when: when(d.updated_at as string), by: project.members.find((m) => m.id === d.author_id) }));
 }
 
 export type InvitePreview = { code: string; project: { id: string; name: string }; from: Person; expired: boolean };

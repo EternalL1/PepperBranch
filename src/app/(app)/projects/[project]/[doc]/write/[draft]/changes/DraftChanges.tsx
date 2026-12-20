@@ -1,0 +1,147 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, useTransition } from 'react';
+import { Check } from '@/components/app/Check';
+import type { DraftStatus } from '@/lib/data';
+import { mergeDraft, submitDraft, withdrawDraft } from '../../actions';
+import '../../../document.css';
+
+export type ChangesProps = {
+  ids: { project: string; document: string; draft: string };
+  draft: { name: string; status: DraftStatus; reviewNote: string };
+  /** Merge it yourself, or submit it for the owner's review. */
+  action: 'merge' | 'submit';
+  reviewer: { name: string; initial: string; colour: string } | undefined;
+  changes: number;
+  conflicts: number;
+  /** Someone merged into the main document since this draft started. */
+  mainMoved: boolean;
+  children: React.ReactNode;
+};
+
+/** Your draft's changes before it goes into the main document, and where it stands in review. */
+export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts, mainMoved, children }: ChangesProps) {
+  const [error, setError] = useState('');
+  const [busy, start] = useTransition();
+  const editHref = `/projects/${ids.project}/${ids.document}/write/${ids.draft}`;
+  const documentHref = `/projects/${ids.project}/${ids.document}`;
+  const writing = draft.status === 'open' || draft.status === 'sent_back';
+  const who = reviewer?.name ?? 'The owner';
+
+  function run(act: typeof submitDraft) {
+    setError('');
+    start(async () => {
+      // On success the action moves to the next page, so this only returns a problem.
+      const result = await act(ids.project, ids.document, ids.draft);
+      setError(result.error);
+    });
+  }
+
+  const summary =
+    changes === 0
+      ? 'You haven’t changed anything yet.'
+      : `You changed ${changes === 1 ? '1 paragraph' : `${changes} paragraphs`}. ${
+          conflicts
+            ? `${conflicts === 1 ? '1 of them conflicts' : `${conflicts} of them conflict`} with changes merged since you started.`
+            : mainMoved
+              ? 'Others merged changes since you started; yours merge with them without conflicts.'
+              : 'It doesn’t conflict with the main document.'
+        }`;
+
+  return (
+    <main className="wide">
+      <div className="page-head">
+        <div>
+          <h1>{draft.status === 'merged' ? draft.name : 'Review your changes'}</h1>
+          <p className="lede">{draft.status === 'merged' ? 'This draft is part of the main document now.' : summary}</p>
+        </div>
+        <div className="actions">
+          {writing && (
+            <>
+              <Link className="btn" href={editHref}>
+                Keep writing
+              </Link>
+              <button
+                className="btn primary"
+                type="button"
+                disabled={busy || changes === 0 || conflicts > 0}
+                onClick={() => run(action === 'merge' ? mergeDraft : submitDraft)}
+              >
+                {busy ? (action === 'merge' ? 'Merging…' : 'Submitting…') : action === 'merge' ? 'Merge into main' : draft.status === 'sent_back' ? 'Resubmit for review' : 'Submit for review'}
+              </button>
+            </>
+          )}
+          {draft.status === 'submitted' && (
+            <button className="btn" type="button" disabled={busy} onClick={() => run(withdrawDraft)}>
+              {busy ? 'Withdrawing…' : 'Withdraw'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <p className="alert review-note" role="alert">
+          {error}
+        </p>
+      )}
+
+      {writing && conflicts > 0 && (
+        <section className="notice">
+          <div>
+            <h2>This draft can’t be merged yet</h2>
+            <p>Someone else changed the same paragraphs in the main document. Settling conflicts comes next; for now, start a new draft from the newest version.</p>
+          </div>
+        </section>
+      )}
+      {draft.status === 'sent_back' && (
+        <section className={`notice ${reviewer?.colour ?? ''}`}>
+          <span className="av" aria-hidden="true">
+            {reviewer?.initial ?? '?'}
+          </span>
+          <div>
+            <h2>{who} sent this back</h2>
+            <p className="doc text-[17px] text-ink">“{draft.reviewNote}”</p>
+          </div>
+        </section>
+      )}
+      {writing && action === 'submit' && conflicts === 0 && draft.status === 'open' && (
+        <section className={`notice ${reviewer?.colour ?? ''}`}>
+          <span className="av" aria-hidden="true">
+            {reviewer?.initial ?? '?'}
+          </span>
+          <div>
+            <h2>{who} reviews changes in this project</h2>
+            <p>When you submit, {who} can merge your draft or send it back with a note.</p>
+          </div>
+        </section>
+      )}
+      {draft.status === 'submitted' && (
+        <section className="notice" role="status">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="mt-0.5 flex-none">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </svg>
+          <div>
+            <h2>Waiting for {reviewer?.name ?? 'the owner'}’s review</h2>
+            <p>Your draft is locked so {who} reads exactly what will be merged. Withdraw it if you want to keep writing.</p>
+          </div>
+        </section>
+      )}
+      {draft.status === 'merged' && (
+        <div className="done" role="status">
+          <Check />
+          <p>
+            <strong>Merged into the main document.</strong> To change it again, start a new draft from the newest version.
+          </p>
+          <Link href={documentHref}>Open the main document</Link>
+        </div>
+      )}
+
+      {children}
+      <p>
+        <Link href={documentHref}>Back to the main document</Link>
+      </p>
+    </main>
+  );
+}

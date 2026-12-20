@@ -72,7 +72,7 @@ function compareBlocks(before: Block, after: Block, moved: boolean): DiffRow {
   if (textA === textB) {
     return formatChanged ? { kind: 'formatting', id, before, after, moved } : { kind: 'same', id, before, after, moved };
   }
-  return { kind: 'changed', id, before, after, moved, parts: diffText(textA, textB), formatChanged };
+  return { kind: 'changed', id, before, after, moved, parts: wordDiff(textA, textB), formatChanged };
 }
 
 /** Word-level diff of two strings. */

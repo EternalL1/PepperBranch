@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SavedCloud } from '@/components/SavedCloud';
 import { toast } from '@/components/app/Toaster';
@@ -50,6 +51,8 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
   const [noteError, setNoteError] = useState('');
   const [savingVersion, setSavingVersion] = useState(false);
   const noteRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
 
   // Saves run one after another, so an older save never lands after a newer one.
   const flush = useCallback(() => {
@@ -246,6 +249,18 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     changed();
   }
 
+  /** Save what's on the page, then look over the changes before submitting or merging. */
+  async function reviewChanges() {
+    setLeaving(true);
+    await flush();
+    if (dirty.current) {
+      setLeaving(false);
+      toast('Your latest changes aren’t saved yet. Check your connection and try again.');
+      return;
+    }
+    router.push(`${documentHref}/write/${draft.id}/changes`);
+  }
+
   async function keepVersion() {
     if (!note.trim()) {
       setNoteError('Add a short note first.');
@@ -291,9 +306,21 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
             <button className="btn" type="button" onClick={() => setAsking(true)} aria-expanded={asking}>
               Save version
             </button>
+            <button className="btn primary" type="button" disabled={leaving} onClick={() => void reviewChanges()}>
+              {leaving ? 'Saving…' : 'Review changes'}
+            </button>
           </div>
         )}
       </div>
+
+      {draft.status === 'sent_back' && draft.reviewNote && (
+        <section className="notice review-note">
+          <div>
+            <h2>Sent back to you</h2>
+            <p className="doc text-[17px] text-ink">“{draft.reviewNote}”</p>
+          </div>
+        </section>
+      )}
 
       {asking && (
         <section className="card card-b field enter version-note">
@@ -396,7 +423,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
             )}
           </section>
           <p className="meta m-0 px-1">
-            Submitting a draft for the main document comes next. <Link href={documentHref}>Back to the main document</Link>
+            When you’re ready, review your changes to send them to the main document. <Link href={documentHref}>Back to the main document</Link>
           </p>
         </aside>
       </div>
