@@ -12,15 +12,24 @@ export function EmptyPreview({ children }: { children: ReactNode }) {
   const [showEmpty, setShowEmpty] = useState(false);
   return (
     <>
-      <p className="notice" role="note">
-        <span>
-          <strong>Sample projects.</strong> So you can try every screen, these come from the designs and you see them as Ben. Changes aren’t saved yet: your own
-          projects arrive with the database.{' '}
-          <button className="link" type="button" onClick={() => setShowEmpty((v) => !v)}>
-            {showEmpty ? 'Show the sample projects' : 'See what a new account sees'}
-          </button>
+      <section className="card sample-note" role="note" aria-label="Sample projects">
+        <span className="icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <circle cx="11" cy="6.75" r="1.35" fill="currentColor" />
+            <path d="M11 10v6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
         </span>
-      </p>
+        <p>
+          <strong>Sample projects.</strong> So you can try every screen, these come from the designs and you see them as Ben. Changes aren’t saved yet: your own
+          projects arrive with the database.
+        </p>
+        <button className="btn small" type="button" aria-pressed={showEmpty} onClick={() => setShowEmpty((v) => !v)}>
+          {showEmpty ? 'Show the sample projects' : 'See what a new account sees'}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </button>
+      </section>
       {showEmpty ? (
         <section className="card">
           <EmptyState

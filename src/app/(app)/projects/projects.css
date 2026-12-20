@@ -1,6 +1,18 @@
 /* Your projects (design/projects.html): a grid of project cards. Scoped like app.css. */
 @layer components {
   .app {
+    /* Demo only: says these are sample projects, with a switch to see a new account. */
+    .sample-note { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 16px 16px 18px; }
+    /* Centred on the text beside it, like the button. */
+    .sample-note .icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+    .sample-note p { flex: 1 1 0; min-width: 0; margin: 0; color: var(--muted); }
+    .sample-note strong { color: var(--ink); font-weight: 600; }
+    .sample-note .btn { flex: none; margin-left: 12px; padding-inline: 16px 12px; background: var(--surface-strong); box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
+    /* When the notice itself is narrow, the button drops below the text. */
+    @container (max-width: 600px) {
+      .sample-note p { flex-basis: calc(100% - 22px - 12px); }
+      .sample-note .btn { width: 100%; margin-left: 0; }
+    }
     .grid-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
     .proj { position: relative; display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 22px; }
     .proj h2 { margin: 0; font-size: 1.2em; font-weight: 600; letter-spacing: -0.015em; }
