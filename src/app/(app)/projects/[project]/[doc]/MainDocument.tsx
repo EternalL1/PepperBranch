@@ -1,15 +1,31 @@
 import Link from 'next/link';
 import { EmptyState } from '@/components/app/EmptyState';
 import { colour } from '@/lib/demo';
-import type { MainVersion } from '@/lib/data';
+import type { MainVersion, MyDraft } from '@/lib/data';
 import type { Block, Run } from '@/lib/versioning/types';
+import { StartDraft } from './StartDraft';
 import './document.css';
 
 /**
- * A real document's main version, read-only: the paper on its sheet, and who
- * saved this version and when. Writing your own draft of it comes next.
+ * A real document's main version, read-only: the paper on its sheet, who
+ * saved this version and when, and your own drafts of it (or a way to start one).
  */
-export function MainDocument({ title, main, projectHref }: { title: string; main: MainVersion; projectHref: string }) {
+export function MainDocument({
+  title,
+  main,
+  drafts,
+  ids,
+  base,
+  projectHref,
+}: {
+  title: string;
+  main: MainVersion;
+  drafts: MyDraft[];
+  ids: { project: string; document: string };
+  base: string;
+  projectHref: string;
+}) {
+  const writing = drafts.filter((d) => d.status === 'open' || d.status === 'sent_back');
   return (
     <main className="wide">
       <div className="page-head">
@@ -19,6 +35,9 @@ export function MainDocument({ title, main, projectHref }: { title: string; main
             The main document, version {main.number}
             {main.by ? `, saved by ${main.by.name}` : ''}. {main.when}.
           </p>
+        </div>
+        <div className="actions">
+          <StartDraft projectId={ids.project} documentId={ids.document} primary={writing.length === 0} />
         </div>
       </div>
 
@@ -33,12 +52,29 @@ export function MainDocument({ title, main, projectHref }: { title: string; main
         ) : (
           <section className="card">
             <EmptyState icon="documents" title="A blank page">
-              Nothing has been written yet. Once drafts arrive, you’ll write the first version in your own draft and merge it here.
+              Nothing has been written yet. Start a draft to write the first version.
             </EmptyState>
           </section>
         )}
 
         <aside>
+          {drafts.length > 0 && (
+            <section className="card">
+              <div className="card-h">
+                <h2>Your drafts</h2>
+              </div>
+              <ul className="versions">
+                {drafts.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`${base}/write/${d.id}`}>{d.name}</Link>
+                    <div className="meta">
+                      {DRAFT_STATUS[d.status]}, {d.when.replace(/^Today/, 'today')}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {main.by && (
             <section className={`notice ${colour(main.by)}`}>
               <span className="av" aria-hidden="true">
@@ -53,7 +89,7 @@ export function MainDocument({ title, main, projectHref }: { title: string; main
             </section>
           )}
           <p className="meta m-0 px-1">
-            Everyone in this project can read the main document. Starting your own draft, saving versions and merging come next.{' '}
+            Everyone in this project can read the main document. Write in your own draft; submitting it for the main document comes next.{' '}
             <Link href={projectHref}>Back to the project</Link>
           </p>
         </aside>
@@ -61,6 +97,8 @@ export function MainDocument({ title, main, projectHref }: { title: string; main
     </main>
   );
 }
+
+const DRAFT_STATUS = { open: 'Being written', submitted: 'Waiting for review', sent_back: 'Sent back to you', merged: 'Merged' } as const;
 
 function BlockView({ block }: { block: Block }) {
   const text = <Runs runs={block.runs} />;

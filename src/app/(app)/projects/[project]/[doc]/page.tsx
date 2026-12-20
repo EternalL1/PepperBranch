@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
 import { PageSkeleton } from '@/components/app/Skeleton';
+import { listMyDrafts } from '@/lib/data';
 import { surveyDraft, surveyHistory } from '@/lib/demo';
 import { documentParams, loadAnyDocument, type DocParams } from './load';
 import { MainDocument } from './MainDocument';
@@ -35,7 +36,10 @@ export default function DraftPage({ params }: DocParams) {
 
 async function DraftBody({ load }: { load: ReturnType<typeof loadAnyDocument> }) {
   const { project, document, base, live } = await load;
-  if (live) return <MainDocument title={document.title} main={live} projectHref={`/projects/${project.id}`} />;
+  if (live) {
+    const drafts = await listMyDrafts(document.id);
+    return <MainDocument title={document.title} main={live} drafts={drafts} ids={{ project: project.id, document: document.id }} base={base} projectHref={`/projects/${project.id}`} />;
+  }
   // What changed on main since the draft started: Ana's merge (v2).
   const upstream = surveyHistory.find((e) => e.id === 'v2')!;
   const start = surveyHistory.find((e) => e.main && e.id === `v${surveyDraft.startedFrom.version}`)!;

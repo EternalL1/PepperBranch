@@ -1,0 +1,464 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SavedCloud } from '@/components/SavedCloud';
+import { toast } from '@/components/app/Toaster';
+import type { DraftVersionRow, LiveDraft } from '@/lib/data';
+import { newId } from '@/lib/versioning/ids';
+import { type Block, type Doc, normalizeRuns } from '@/lib/versioning/types';
+import { saveDraft, saveVersion } from '../actions';
+import { caretOffset, nodeToRuns, onEdgeLine, placeCaret, runsToHtml } from './blocks';
+import '../../document.css';
+
+type Style = 'paragraph' | 'h1' | 'h2' | 'h3';
+type Status = 'saved' | 'saving' | 'error';
+/**
+ * What React renders: one row per block, with its runs as they were when its
+ * element was built. `rev` changes when the element must be rebuilt.
+ */
+type Row = { id: string; type: Block['type']; level?: 1 | 2 | 3; runs: Block['runs']; rev: number };
+
+const blank = (): Block => ({ id: newId(), type: 'paragraph', runs: [] });
+const rowOf = (b: Block, rev = 0): Row => ({ id: b.id, type: b.type, level: b.level, runs: b.runs, rev });
+const styleOf = (b: Pick<Block, 'type' | 'level'>): Style => (b.type === 'heading' ? (`h${b.level ?? 1}` as Style) : 'paragraph');
+const textLength = (b: Block) => b.runs.reduce((n, r) => n + r.text.length, 0);
+
+/**
+ * Your own draft: the paper on its sheet, written block by block. Each
+ * paragraph and heading keeps its permanent id, so later diffs and merges
+ * line up. What you type is autosaved; "Save version" keeps a named copy.
+ */
+export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']; documentHref: string }) {
+  const writable = draft.status === 'open' || draft.status === 'sent_back';
+  // The document itself lives in a ref: typing updates it without re-rendering the block being typed in.
+  const [initial] = useState<Doc>(() => (draft.content.length ? structuredClone(draft.content) : [blank()]));
+  const doc = useRef<Doc>(initial);
+  const [rows, setRows] = useState<Row[]>(() => initial.map((b) => rowOf(b)));
+  const els = useRef(new Map<string, HTMLElement>());
+  const focusNext = useRef<{ id: string; at: number } | null>(null);
+  const [current, setCurrent] = useState<{ id: string; style: Style; bold: boolean; italic: boolean } | null>(null);
+
+  const [status, setStatus] = useState<Status>('saved');
+  const dirty = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const [versions, setVersions] = useState<DraftVersionRow[]>(draft.versions);
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState('');
+  const [noteError, setNoteError] = useState('');
+  const [savingVersion, setSavingVersion] = useState(false);
+  const noteRef = useRef<HTMLInputElement>(null);
+
+  // Saves run one after another, so an older save never lands after a newer one.
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    if (!dirty.current) return queue.current;
+    dirty.current = false;
+    const snapshot = structuredClone(doc.current);
+    queue.current = queue.current.then(async () => {
+      const ok = await saveDraft(draft.id, snapshot);
+      if (!dirty.current) setStatus(ok ? 'saved' : 'error');
+      if (!ok) dirty.current = true;
+    });
+    return queue.current;
+  }, [draft.id]);
+
+  const changed = useCallback(() => {
+    dirty.current = true;
+    setStatus('saving');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 900);
+  }, [flush]);
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      void flush();
+    };
+  }, [flush]);
+
+  // After a split, join or style change, put the caret where it belongs.
+  useLayoutEffect(() => {
+    const f = focusNext.current;
+    if (!f) return;
+    const el = els.current.get(f.id);
+    if (el) placeCaret(el, f.at);
+    focusNext.current = null;
+  }, [rows]);
+
+  useEffect(() => {
+    if (asking) noteRef.current?.focus();
+  }, [asking]);
+
+  // Bold and italic buttons show what's under the caret.
+  useEffect(() => {
+    const update = () => {
+      const sel = window.getSelection();
+      const node = sel?.anchorNode;
+      const el = node && (node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement)?.closest<HTMLElement>('[data-block]');
+      if (!el) return;
+      const b = doc.current.find((x) => x.id === el.dataset.block);
+      if (b) setCurrent({ id: b.id, style: styleOf(b), bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic') });
+    };
+    document.addEventListener('selectionchange', update);
+    return () => document.removeEventListener('selectionchange', update);
+  }, []);
+
+  const index = (id: string) => doc.current.findIndex((b) => b.id === id);
+
+  function read(id: string) {
+    const el = els.current.get(id);
+    const b = doc.current[index(id)];
+    if (el && b) b.runs = nodeToRuns(el);
+  }
+
+  function onInput(id: string) {
+    read(id);
+    changed();
+  }
+
+  /** Enter: everything after the caret moves to a new paragraph below. */
+  function split(id: string) {
+    const el = els.current.get(id);
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (!range.collapsed) range.deleteContents();
+    const after = document.createRange();
+    after.setStart(range.startContainer, range.startOffset);
+    after.setEnd(el, el.childNodes.length);
+    const tail = nodeToRuns(after.extractContents());
+    const i = index(id);
+    doc.current[i].runs = nodeToRuns(el);
+    const next: Block = { id: newId(), type: 'paragraph', runs: tail };
+    doc.current.splice(i + 1, 0, next);
+    focusNext.current = { id: next.id, at: 0 };
+    setRows((r) => [...r.slice(0, i), rowOf(doc.current[i], r[i].rev + 1), rowOf(next), ...r.slice(i + 1)]);
+    changed();
+  }
+
+  /** Backspace at the start of a block: join it onto the end of the one above. */
+  function joinUp(id: string) {
+    const i = index(id);
+    if (i <= 0) return false;
+    read(id);
+    const prev = doc.current[i - 1];
+    const at = textLength(prev);
+    prev.runs = normalizeRuns([...prev.runs, ...doc.current[i].runs]);
+    doc.current.splice(i, 1);
+    focusNext.current = { id: prev.id, at };
+    setRows((r) => [...r.slice(0, i - 1), rowOf(prev, r[i - 1].rev + 1), ...r.slice(i + 1)]);
+    changed();
+    return true;
+  }
+
+  function setStyle(id: string, style: Style) {
+    const i = index(id);
+    const el = els.current.get(id);
+    if (i < 0) return;
+    read(id);
+    const b = doc.current[i];
+    if (style === 'paragraph') {
+      b.type = 'paragraph';
+      delete b.level;
+    } else {
+      b.type = 'heading';
+      b.level = Number(style[1]) as 1 | 2 | 3;
+    }
+    focusNext.current = { id, at: (el && caretOffset(el)) ?? textLength(b) };
+    setRows((r) => r.map((x, k) => (k === i ? rowOf(b, x.rev + 1) : x)));
+    setCurrent((c) => (c && c.id === id ? { ...c, style } : c));
+    changed();
+  }
+
+  function format(command: 'bold' | 'italic') {
+    if (!current) return;
+    document.execCommand('styleWithCSS', false, 'false');
+    document.execCommand(command);
+    onInput(current.id);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLElement>, id: string) {
+    const el = e.currentTarget;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && (e.key === 'b' || e.key === 'i')) {
+      e.preventDefault();
+      format(e.key === 'b' ? 'bold' : 'italic');
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      split(id);
+      return;
+    }
+    const sel = window.getSelection();
+    const atStart = sel?.isCollapsed && caretOffset(el) === 0;
+    if (e.key === 'Backspace' && atStart) {
+      // A heading turns back into a paragraph first, as in most editors.
+      const b = doc.current[index(id)];
+      if (b?.type === 'heading') {
+        e.preventDefault();
+        setStyle(id, 'paragraph');
+      } else if (joinUp(id)) e.preventDefault();
+      return;
+    }
+    const i = index(id);
+    if (e.key === 'ArrowUp' && i > 0 && onEdgeLine(el, 'first')) {
+      e.preventDefault();
+      const prev = doc.current[i - 1];
+      placeCaret(els.current.get(prev.id)!, textLength(prev));
+    } else if (e.key === 'ArrowDown' && i < doc.current.length - 1 && onEdgeLine(el, 'last')) {
+      e.preventDefault();
+      placeCaret(els.current.get(doc.current[i + 1].id)!, 0);
+    }
+  }
+
+  /** Pasting keeps the words, not the formatting; each line becomes its own paragraph. */
+  function onPaste(e: React.ClipboardEvent<HTMLElement>, id: string) {
+    e.preventDefault();
+    const lines = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').split(/\n+/);
+    if (lines.length === 1) {
+      document.execCommand('insertText', false, lines[0]);
+      return;
+    }
+    document.execCommand('insertText', false, lines[0]);
+    const el = els.current.get(id);
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0) return;
+    const after = document.createRange();
+    after.setStart(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    after.setEnd(el, el.childNodes.length);
+    const tail = nodeToRuns(after.extractContents());
+    const i = index(id);
+    doc.current[i].runs = nodeToRuns(el);
+    const middle = lines.slice(1, -1).map((t): Block => ({ id: newId(), type: 'paragraph', runs: t.trim() ? [{ text: t }] : [] }));
+    const last = lines[lines.length - 1];
+    const end: Block = { id: newId(), type: 'paragraph', runs: normalizeRuns([{ text: last }, ...tail]) };
+    doc.current.splice(i + 1, 0, ...middle, end);
+    focusNext.current = { id: end.id, at: last.length };
+    setRows((r) => [...r.slice(0, i), rowOf(doc.current[i], r[i].rev + 1), ...middle.map((b) => rowOf(b)), rowOf(end), ...r.slice(i + 1)]);
+    changed();
+  }
+
+  async function keepVersion() {
+    if (!note.trim()) {
+      setNoteError('Add a short note first.');
+      noteRef.current?.focus();
+      return;
+    }
+    setSavingVersion(true);
+    clearTimeout(timer.current);
+    await queue.current;
+    const result = await saveVersion(draft.id, structuredClone(doc.current), note);
+    setSavingVersion(false);
+    if ('error' in result) {
+      setNoteError(result.error);
+      return;
+    }
+    dirty.current = false;
+    setStatus('saved');
+    setVersions((v) => [{ id: result.id, note: result.note, when: 'Just now' }, ...v]);
+    toast(`Saved “${result.note}” as a version`);
+    setNote('');
+    setAsking(false);
+  }
+
+  const statusText = { saved: 'Saved', saving: 'Saving…', error: 'Not saved. Check your connection; it will try again as you type.' }[status];
+
+  return (
+    <main className="wide">
+      <div className="page-head">
+        <div>
+          <h1>{draft.name}</h1>
+          <p className="lede">
+            Your private draft, started from version {draft.startedFrom}. Nobody else can see or change it.{' '}
+            {writable && (
+              <span className={`saved${status === 'error' ? ' text-danger' : ''}`} role="status">
+                <SavedCloud saving={status === 'saving'} size={18} />
+                {statusText}
+              </span>
+            )}
+          </p>
+        </div>
+        {writable && (
+          <div className="actions">
+            <button className="btn" type="button" onClick={() => setAsking(true)} aria-expanded={asking}>
+              Save version
+            </button>
+          </div>
+        )}
+      </div>
+
+      {asking && (
+        <section className="card card-b field enter version-note">
+          <label htmlFor="note">What did you change?</label>
+          <input
+            ref={noteRef}
+            id="note"
+            type="text"
+            maxLength={200}
+            placeholder="Fix the survey details"
+            value={note}
+            aria-invalid={!!noteError || undefined}
+            aria-describedby={noteError ? 'note-error' : undefined}
+            onChange={(e) => {
+              setNote(e.target.value);
+              setNoteError('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void keepVersion();
+              if (e.key === 'Escape') setAsking(false);
+            }}
+          />
+          {noteError && (
+            <p className="alert" role="alert" id="note-error">
+              {noteError}
+            </p>
+          )}
+          <div className="btn-row">
+            <button className="btn primary" type="button" disabled={savingVersion} onClick={() => void keepVersion()}>
+              {savingVersion ? 'Saving…' : 'Save'}
+            </button>
+            <button className="btn quiet" type="button" onClick={() => setAsking(false)}>
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
+
+      <div className="layout">
+        <div className="min-w-0">
+          {writable && (
+            <div className="format-bar" role="toolbar" aria-label="Formatting">
+              <select
+                aria-label="Text style"
+                value={current?.style ?? 'paragraph'}
+                disabled={!current}
+                onChange={(e) => current && setStyle(current.id, e.target.value as Style)}
+              >
+                <option value="paragraph">Paragraph</option>
+                <option value="h1">Heading 1</option>
+                <option value="h2">Heading 2</option>
+                <option value="h3">Heading 3</option>
+              </select>
+              <button type="button" aria-label="Bold" title="Bold (⌘B)" aria-pressed={!!current?.bold} disabled={!current} onMouseDown={(e) => e.preventDefault()} onClick={() => format('bold')}>
+                <strong>B</strong>
+              </button>
+              <button type="button" aria-label="Italic" title="Italic (⌘I)" aria-pressed={!!current?.italic} disabled={!current} onMouseDown={(e) => e.preventDefault()} onClick={() => format('italic')}>
+                <em>I</em>
+              </button>
+            </div>
+          )}
+          <article className="sheet writing" aria-label={`${draft.name}, your draft`}>
+            {rows.map((row) => (
+              <EditableBlock
+                key={`${row.id}:${row.rev}`}
+                row={row}
+                editable={writable}
+                placeholder={rows.length === 1 ? 'Start writing…' : undefined}
+                bind={(el) => {
+                  els.current.set(row.id, el);
+                  // A rebuilt block's old element may be cleaned up after the new one is in place.
+                  return () => {
+                    if (els.current.get(row.id) === el) els.current.delete(row.id);
+                  };
+                }}
+                onInput={() => onInput(row.id)}
+                onKeyDown={(e) => onKeyDown(e, row.id)}
+                onPaste={(e) => onPaste(e, row.id)}
+              />
+            ))}
+          </article>
+        </div>
+
+        <aside>
+          <section className="card">
+            <div className="card-h">
+              <h2>Versions in this draft</h2>
+            </div>
+            {versions.length ? (
+              <ol className="versions">
+                {versions.map((v) => (
+                  <li key={v.id}>
+                    <div>{v.note}</div>
+                    <div className="meta">{v.when}</div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="meta m-0 px-5 pb-4">None yet. Save one when you reach a good point, with a note on what you changed.</p>
+            )}
+          </section>
+          <p className="meta m-0 px-1">
+            Submitting a draft for the main document comes next. <Link href={documentHref}>Back to the main document</Link>
+          </p>
+        </aside>
+      </div>
+    </main>
+  );
+}
+
+/** Block elements whose text has been filled in. */
+const built = new WeakSet<HTMLElement>();
+
+/**
+ * One paragraph or heading. Its text is set once when it's built and then
+ * left to the browser, so the caret never jumps while you type.
+ */
+function EditableBlock({
+  row,
+  editable,
+  placeholder,
+  bind,
+  onInput,
+  onKeyDown,
+  onPaste,
+}: {
+  row: Row;
+  editable: boolean;
+  placeholder?: string;
+  bind: (el: HTMLElement) => () => void;
+  onInput: () => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
+  onPaste: (e: React.ClipboardEvent<HTMLElement>) => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    // Once per element: React runs this twice in development, and a second fill would lose the caret.
+    const el = ref.current;
+    if (!el || built.has(el)) return;
+    built.add(el);
+    el.innerHTML = runsToHtml(row.runs);
+    // Built once per key: later edits belong to the browser.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const Tag = row.type === 'heading' ? (`h${(row.level ?? 1) + 1}` as 'h2' | 'h3' | 'h4') : 'p';
+  return (
+    <Tag
+      ref={(el: HTMLElement | null) => {
+        if (!el) return;
+        ref.current = el;
+        const unbind = bind(el);
+        return () => {
+          ref.current = null;
+          unbind();
+        };
+      }}
+      className={row.type === 'heading' ? undefined : 'read'}
+      data-block={row.id}
+      data-placeholder={placeholder}
+      contentEditable={editable}
+      suppressContentEditableWarning
+      spellCheck
+      onInput={onInput}
+      onKeyDown={onKeyDown}
+      onPaste={onPaste}
+    />
+  );
+}
