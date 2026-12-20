@@ -3,6 +3,7 @@ import * as demo from './demo';
 import type { DocumentSummary, Person, Project, Slot } from './demo';
 import { hasSupabase } from './supabase/config';
 import { createClient } from './supabase/server';
+import { getClaimedUser } from './supabase/user';
 
 /*
  * What the pages read. With Supabase set up, your own projects come from the
@@ -40,23 +41,23 @@ export async function listProjects(): Promise<Project[]> {
   if (!hasSupabase) return demo.listProjects();
   const supabase = await createClient();
   // Signed out, there's nothing to read (the page sends you to sign in).
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) return [];
+  const user = await getClaimedUser(supabase);
+  if (!user) return [];
   const { data, error } = await supabase.from('projects').select(PROJECT).order('updated_at', { ascending: false });
   if (error) throw new Error(`Couldn’t load your projects: ${error.message}`);
-  return (data as unknown as ProjectRow[]).map((row) => toProject(row, user.user?.id));
+  return (data as unknown as ProjectRow[]).map((row) => toProject(row, user.id));
 }
 
 /** One project, or undefined if it doesn't exist or you're not in it (the page shows the same 404 for both). */
 export async function getProject(id: string): Promise<Project | undefined> {
   if (isSample(id) || !hasSupabase) return demo.getProject(id);
   const supabase = await createClient();
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) return undefined;
+  const user = await getClaimedUser(supabase);
+  if (!user) return undefined;
   const { data, error } = await supabase.from('projects').select(PROJECT).eq('id', id).maybeSingle();
   if (error) throw new Error(`Couldn’t load the project: ${error.message}`);
   if (!data) return undefined;
-  const project = toProject(data as unknown as ProjectRow, user.user?.id);
+  const project = toProject(data as unknown as ProjectRow, user.id);
   if (project.role === 'Owner') {
     const { data: code } = await supabase.rpc('current_invite', { p_project: id });
     project.inviteCode = (code as string | null) ?? undefined;
@@ -81,9 +82,9 @@ export async function getInvite(code: string): Promise<InvitePreview | undefined
 export async function getProfile(): Promise<{ name: string; avatarUrl: string | null } | null> {
   if (!hasSupabase) return null;
   const supabase = await createClient();
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) return null;
-  const { data } = await supabase.from('profiles').select('name, avatar_url').eq('id', user.user.id).maybeSingle();
+  const user = await getClaimedUser(supabase);
+  if (!user) return null;
+  const { data } = await supabase.from('profiles').select('name, avatar_url').eq('id', user.id).maybeSingle();
   return data ? { name: data.name as string, avatarUrl: (data.avatar_url as string | null) ?? null } : null;
 }
 

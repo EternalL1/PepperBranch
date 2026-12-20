@@ -1,12 +1,13 @@
 import { cookies } from 'next/headers';
 import { hasSupabase } from './supabase/config';
 import { createClient } from './supabase/server';
+import { getClaimedUser } from './supabase/user';
 
 /*
  * Who's signed in.
  *
  * With Supabase set up (see .env.example), the session is Supabase's: its
- * cookie is checked with Supabase on every call, and renewed by proxy.ts.
+ * cookie is checked on every call (supabase/user.ts), and renewed by proxy.ts.
  *
  * Without it, a STAND-IN keeps the app usable: a cookie holding the email you
  * typed, unchecked. Anyone can claim any address, so it only ever shows the
@@ -19,8 +20,8 @@ export type SignedIn = { id: string | null; email: string };
 export async function getSignedIn(): Promise<SignedIn | null> {
   if (hasSupabase) {
     const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    return data.user?.email ? { id: data.user.id, email: data.user.email } : null;
+    const user = await getClaimedUser(supabase);
+    return user?.email ? { id: user.id, email: user.email } : null;
   }
   const email = (await cookies()).get(COOKIE)?.value;
   return email ? { id: null, email } : null;
