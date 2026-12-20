@@ -130,10 +130,15 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
 export async function settleConflicts(projectId: string, documentId: string, draftId: string, choices: unknown): Promise<ReviewResult> {
   const view = await getDraftView(projectId, documentId, draftId);
   if (!view || !view.draft.mine) return { error: 'This draft couldn’t be found.' };
-  const out = settle(view.base.content, view.ours, view.main.content, parseChoices(choices));
+  const saved = parseChoices(choices);
+  const out = settle(view.base.content, view.ours, view.main.content, saved);
   if ('unresolved' in out) {
+    // A paragraph you did choose for is unsettled only when one side changed after the page loaded.
+    if (out.unresolved.some((id) => saved.has(id))) {
+      return { error: 'Someone merged into the main document while you were choosing, and it changed a paragraph you settled. Reload the page to see their version, then choose again.' };
+    }
     const n = out.unresolved.length;
-    return { error: `Choose what ${n === 1 ? 'the last paragraph' : `the last ${n} paragraphs`} should say first. If you already did, reload the page: something changed since.` };
+    return { error: `Choose what ${n === 1 ? 'the last paragraph' : `the last ${n} paragraphs`} should say first.` };
   }
   const supabase = await createClient();
   const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc });
