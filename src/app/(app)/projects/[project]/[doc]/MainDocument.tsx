@@ -41,6 +41,12 @@ export function MainDocument({
           </p>
         </div>
         <div className="actions">
+          {main.file && (
+            // A plain link: the route answers with the file, so there's nothing to prefetch.
+            <a className="btn" href={`${base}/download`}>
+              Download .docx
+            </a>
+          )}
           <Link className="btn" href={`${base}/history`}>
             History
           </Link>

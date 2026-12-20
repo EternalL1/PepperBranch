@@ -1,0 +1,29 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { isSample } from '@/lib/sample';
+import { createClient } from '@/lib/supabase/server';
+
+/**
+ * Downloads the Word file of the newest main version, or of ?version=<id>.
+ * The database and storage only show it to the project's members; the link
+ * it sends you to works for one minute.
+ */
+export async function GET(request: NextRequest, ctx: RouteContext<'/projects/[project]/[doc]/download'>) {
+  const { project, doc } = await ctx.params;
+  if (isSample(project) || isSample(doc)) return new NextResponse('Sample documents have no file to download.', { status: 404 });
+  const supabase = await createClient();
+  const version = request.nextUrl.searchParams.get('version');
+  let query = supabase.from('versions').select('number, file, documents!inner(title, project_id)').eq('document_id', doc).eq('documents.project_id', project);
+  query = version ? query.eq('id', version) : query.is('draft_id', null).order('number', { ascending: false }).limit(1);
+  const { data } = await query.maybeSingle();
+  const file = data?.file as string | null | undefined;
+  if (!data || !file) return new NextResponse('There’s no Word file for this version.', { status: 404 });
+
+  const title = (data.documents as unknown as { title: string }).title;
+  const name = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}${data.number ? ` v${data.number}` : ''}.docx`;
+  const { data: signed, error } = await supabase.storage.from('files').createSignedUrl(file, 60, { download: name });
+  if (error || !signed) {
+    console.error('Download link failed:', error?.message);
+    return new NextResponse('The file couldn’t be fetched. Try again in a moment.', { status: 502 });
+  }
+  return NextResponse.redirect(signed.signedUrl, 303);
+}
