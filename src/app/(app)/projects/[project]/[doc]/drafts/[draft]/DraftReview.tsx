@@ -131,7 +131,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
         <section className="notice">
           <div>
             <h2>This draft can’t be merged yet</h2>
-            <p>The main document changed the same paragraphs since {name} started. Settling conflicts comes next; for now, send it back.</p>
+            <p>The main document changed the same paragraphs since {name} started. Send it back so {name} can settle them.</p>
           </div>
         </section>
       )}
