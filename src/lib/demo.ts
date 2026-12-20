@@ -153,6 +153,10 @@ export type HistoryEntry = {
   changes: [before: string, after: string][];
   /** Main versions only: the whole document then, one paragraph per section, to compare with the current one. */
   text?: string[];
+  /** Real documents: what the card's chip says ("v3"), as `id` is the database id. */
+  label?: string;
+  /** Real main versions: each paragraph that differs from the current main version, then and now ('' if missing). */
+  compare?: { then: string; now: string }[];
 };
 
 /** The survey paper's sections, in order, for reading a version's text. */

@@ -41,6 +41,9 @@ export function MainDocument({
           </p>
         </div>
         <div className="actions">
+          <Link className="btn" href={`${base}/history`}>
+            History
+          </Link>
           <StartDraft projectId={ids.project} documentId={ids.document} primary={writing.length === 0} />
         </div>
       </div>

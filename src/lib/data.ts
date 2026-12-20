@@ -1,6 +1,7 @@
 import 'server-only';
 import * as demo from './demo';
-import type { DocumentSummary, Person, Project, Slot } from './demo';
+import type { DocumentSummary, HistoryEntry, Person, Project, Slot } from './demo';
+import { buildHistory } from './history';
 import type { Doc } from './versioning/types';
 import { hasSupabase } from './supabase/config';
 import { isSample } from './sample';
@@ -239,6 +240,52 @@ export async function listWaiting(project: Project, documentId: string): Promise
     .order('updated_at', { ascending: true });
   if (error) throw new Error(`Couldn’t load the drafts waiting for review: ${error.message}`);
   return data.map((d) => ({ id: d.id as string, name: d.name as string, when: when(d.updated_at as string), by: project.members.find((m) => m.id === d.author_id) }));
+}
+
+export type LiveHistory = {
+  project: Project;
+  document: { id: string; title: string };
+  entries: HistoryEntry[];
+  /** You may restore older versions: anyone may merge, or you're the owner. */
+  canRestore: boolean;
+};
+
+/**
+ * A real document's history: its main versions and the versions in drafts you
+ * can see (yours, and others' once submitted). The newest 300, which is years
+ * of writing for one paper.
+ */
+export async function getHistory(projectId: string, documentId: string): Promise<LiveHistory | undefined> {
+  if (!hasSupabase || isSample(projectId) || isSample(documentId)) return undefined;
+  const supabase = await createClient();
+  const [project, { data, error }] = await Promise.all([
+    getProject(projectId, { invite: false }),
+    supabase
+      .from('versions')
+      .select('id, parents, draft_id, number, author_id, note, created_at, content')
+      .eq('document_id', documentId)
+      .order('created_at', { ascending: false })
+      .limit(300),
+  ]);
+  const document = project?.documents.find((d) => d.id === documentId);
+  if (!project || !document) return undefined;
+  if (error) throw new Error(`Couldn’t load the history: ${error.message}`);
+  const people = new Map(project.members.map((m) => [m.id, { name: m.name, slot: m.slot }]));
+  const entries = buildHistory(
+    data.map((r) => ({
+      id: r.id as string,
+      parents: (r.parents as string[] | null) ?? [],
+      draftId: r.draft_id as string | null,
+      number: r.number as number | null,
+      authorId: r.author_id as string | null,
+      note: r.note as string,
+      createdAt: r.created_at as string,
+      content: r.content as Doc,
+    })),
+    (id) => (id && people.get(id)) || { name: 'A former member', slot: 6 },
+    when,
+  );
+  return { project, document: { id: document.id, title: document.title }, entries, canRestore: project.policy === 'anyone' || project.role === 'Owner' };
 }
 
 export type InvitePreview = { code: string; project: { id: string; name: string }; from: Person; expired: boolean };

@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState, useTransition } from 'react';
 import { toast } from '@/components/app/Toaster';
 import { colour, surveySections, type HistoryEntry } from '@/lib/demo';
 import { lcs } from '@/lib/versioning/diff';
 import { Graph, layout } from '@/lib/versioning/graph';
 import { rails, type Rail } from '@/lib/versioning/rails';
+import { restoreVersion } from './actions';
 import '../document.css';
 
 /*
@@ -13,7 +15,8 @@ import '../document.css';
  * line, and each draft leaves it in its author's colour and comes back where
  * it was merged. The graph is worked out from each version's parents
  * (lib/versioning), not drawn by hand. Picking a card opens its changes and,
- * for an older main version, Compare and Restore. Demo data: nothing is saved.
+ * for an older main version, Compare and Restore. With `live` the versions
+ * come from the database and Restore saves; without it they're the sample's.
  */
 const LANE = 30; // between lanes
 const PAD = 22; // from the edge to lane 0
@@ -22,7 +25,7 @@ const DAY_H = 34; // a day label above a card pushes its node down by this much
 const CURVE = 40; // how tall a branch's turn is: tall enough to read as one smooth bend
 const x = (lane: number) => PAD + lane * LANE;
 
-export function History({ entries }: { entries: HistoryEntry[] }) {
+export function History({ entries, live }: { entries: HistoryEntry[]; live?: { canRestore: boolean } }) {
   const graph = useMemo(() => {
     const g = new Graph(entries.map((e) => ({ id: e.id, parents: e.parents, line: e.line, authorId: e.by.name, note: e.message, createdAt: e.createdAt })));
     const { rows, edges, lanes } = layout(g);
@@ -32,7 +35,8 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
   // Each line's colour is its author's; a draft is open until a main version takes it as a parent.
   const owner = new Map(entries.filter((e) => !e.main).map((e) => [e.line, e.by]));
   const merged = new Set(entries.filter((e) => e.main).flatMap((e) => e.parents.map((p) => byId.get(p)!.line)));
-  const current = graph.rows[0].version.id;
+  // The newest main version; a draft may have saved something since.
+  const current = graph.rows.find((r) => r.version.line === 'main')!.version.id;
   const width = PAD * 2 + (graph.lanes - 1) * LANE;
   const counts = new Map(entries.map((e) => [e.id, wordCounts(e.changes)]));
   const biggest = Math.max(...[...counts.values()].map((c) => c.added + c.removed), 1);
@@ -42,6 +46,26 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [restoring, startRestore] = useTransition();
+  const router = useRouter();
+
+  function restore(e: HistoryEntry) {
+    if (!live) {
+      setAsking(false);
+      toast(`Restored ${e.id} as the newest version`);
+      return;
+    }
+    startRestore(async () => {
+      const result = await restoreVersion(e.id);
+      setAsking(false);
+      if ('error' in result) {
+        toast(result.error);
+        return;
+      }
+      toast(`Restored ${e.label ?? 'that version'} as version ${result.number}`);
+      router.refresh();
+    });
+  }
 
   // The branch a version belongs to, or for a merge the draft it brought in. Pointing at a card
   // lights that branch up and dims the others; with no pointer, the selected card's branch stays lit.
@@ -98,7 +122,7 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
             <article className={`card vcard ${colour(e.by)}`} data-selected={selected || undefined}>
               <button className="vhead" type="button" aria-expanded={selected} aria-controls={`v-${e.id}`} onClick={() => pick(e.id)}>
                 <span className="vtop">
-                  <span className="chip">{e.main ? e.id : 'Draft'}</span>
+                  <span className="chip">{e.main ? (e.label ?? e.id) : 'Draft'}</span>
                   {tag && <span className={`chip${e.id === current ? ' now' : ' by'}`}>{tag}</span>}
                   <span className="when">{e.when}</span>
                 </span>
@@ -119,19 +143,23 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
               <div className="vbody-wrap" data-open={selected || undefined} inert={!selected}>
                 <div className="vbody-clip">
                   <div className="vbody" id={`v-${e.id}`}>
-                    {e.changes.map(([before, after]) => (
-                      <div className="change" key={after}>
+                    {e.changes.map(([before, after], k) => (
+                      <div className="change" key={k}>
                         {before && (
                           <p className="doc">
                             <del>{before}</del>
                           </p>
                         )}
-                        <p className="doc">
-                          <ins className="author-ins">{after}</ins>
-                        </p>
+                        {after && (
+                          <p className="doc">
+                            <ins className="author-ins">{after}</ins>
+                          </p>
+                        )}
                       </div>
                     ))}
-                    {selected && comparing && e.text && byId.get(current)!.text && <Compare id={`compare-${e.id}`} then={e.text} now={byId.get(current)!.text!} />}
+                    {e.changes.length === 0 && <p className="change meta m-0">No changes to the text.</p>}
+                    {selected && comparing && e.compare && <CompareLive id={`compare-${e.id}`} rows={e.compare} />}
+                    {selected && comparing && !e.compare && e.text && byId.get(current)!.text && <Compare id={`compare-${e.id}`} then={e.text} now={byId.get(current)!.text!} />}
                     <div className="vfoot">
                       {e.id === current ? (
                         <p className="meta m-0">This is the current main document.</p>
@@ -144,25 +172,24 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
                             <button className="btn quiet small" type="button" onClick={() => setAsking(false)}>
                               Cancel
                             </button>
-                            <button className="btn primary small" type="button" onClick={() => {
-                                setAsking(false);
-                                toast(`Restored ${e.id} as the newest version`);
-                              }}
-                            >
-                              Restore
+                            <button className="btn primary small" type="button" disabled={restoring} onClick={() => restore(e)}>
+                              {restoring ? 'Restoring…' : 'Restore'}
                             </button>
                           </div>
                         </>
                       ) : (
                         <div className="btn-row ml-auto">
-                          {e.text && (
+                          {live && !live.canRestore && <p className="meta m-0">Only the project owner can restore versions.</p>}
+                          {(e.text || e.compare) && (
                             <button className="btn small" type="button" aria-expanded={selected && comparing} aria-controls={`compare-${e.id}`} onClick={() => setComparing((v) => !v)}>
                               {selected && comparing ? 'Hide the comparison' : 'Compare with current'}
                             </button>
                           )}
-                          <button className="btn small" type="button" onClick={() => setAsking(true)}>
-                            Restore version
-                          </button>
+                          {(!live || live.canRestore) && (
+                            <button className="btn small" type="button" onClick={() => setAsking(true)}>
+                              Restore version
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -262,6 +289,34 @@ function Compare({ id, then, now }: { id: string; then: string[]; now: string[] 
               </dd>
             </>
           )}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A real version against the current one: only the paragraphs that differ. */
+function CompareLive({ id, rows }: { id: string; rows: NonNullable<HistoryEntry['compare']> }) {
+  if (!rows.length) {
+    return (
+      <div className="compare" id={id}>
+        <p className="meta m-0">The text is the same as the current version.</p>
+      </div>
+    );
+  }
+  return (
+    <dl className="compare" id={id}>
+      {rows.map((r, i) => (
+        <div key={i}>
+          <dt>{r.then && r.now ? 'Changed since' : r.then ? 'Removed since' : 'Added since'}</dt>
+          <dd>
+            <span className="when">Then</span>
+            <p className="doc">{r.then || <span className="meta">Not there yet</span>}</p>
+          </dd>
+          <dd>
+            <span className="when">Now</span>
+            <p className="doc">{r.now || <span className="meta">Removed</span>}</p>
+          </dd>
         </div>
       ))}
     </dl>
