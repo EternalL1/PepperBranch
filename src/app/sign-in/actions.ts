@@ -3,7 +3,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { endSession, startSession } from '@/lib/session';
-import { MIN_PASSWORD, hasSupabase, supabaseKey, supabaseUrl } from '@/lib/supabase/config';
+import { MIN_PASSWORD, hasSupabase } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 
 export type AuthState =
@@ -72,37 +72,11 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
   redirect(next);
 }
 
-/** Off to Google, then back through /auth/confirm to `next`. */
-export async function signInWithGoogle(next: string): Promise<AuthState> {
-  // Supabase would show a bare error page if Google isn't turned on in the dashboard yet.
-  if (!(await googleEnabled())) return err(null, 'Google sign-in isn’t turned on yet. Use your email for now.', '');
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(safeNext(next))}` },
-  });
-  if (error || !data.url) {
-    console.error('Google sign-in not started:', error?.message);
-    return err(null, 'Google sign-in didn’t start. Try again.', '');
-  }
-  redirect(data.url);
-}
-
-/** Reads the project's public auth settings (the same ones the dashboard sets). */
-async function googleEnabled() {
-  try {
-    const res = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseKey }, cache: 'no-store' });
-    return Boolean(((await res.json()) as { external?: { google?: boolean } }).external?.google);
-  } catch {
-    return true; // Can't tell: let Supabase decide.
-  }
-}
-
 function failed(error: { message: string; status?: number; code?: string }, email: string): AuthState {
   console.error('Sign-in failed:', error.message);
   // Switched off in the Supabase dashboard (Authentication → Sign In / Providers).
   if (error.code === 'email_provider_disabled' || error.code === 'signup_disabled' || /signups? (are|is) disabled/i.test(error.message))
-    return err(null, 'Creating accounts with an email is turned off right now. Try Continue with Google, or ask the project owner.', email);
+    return err(null, 'Creating accounts is turned off right now. Ask the project owner.', email);
   // Supabase's built-in sender: only a couple of emails an hour (here, the "confirm your email" one).
   if (error.code === 'over_email_send_rate_limit' || /email rate limit/i.test(error.message))
     return err(null, 'We couldn’t send the confirmation email: too many were sent in the last hour. Try again later.', email);

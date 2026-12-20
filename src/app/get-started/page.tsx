@@ -5,7 +5,7 @@ import { SignInScreen } from '../sign-in/SignInScreen';
 
 export const metadata: Metadata = { title: 'Start writing · PepperBranch' };
 
-// "Start writing" on the landing page: make an account (or continue with Google).
+// "Start writing" on the landing page: make an account.
 export default function GetStartedPage() {
   return (
     <>

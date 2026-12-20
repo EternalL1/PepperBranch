@@ -20,9 +20,3 @@ Without Supabase the app runs on a stand-in: any email signs you straight in, an
 5. Authentication → Sign In / Providers → **Email**: turn **Confirm email** off for now. Supabase's built-in email sender only sends a couple of emails an hour, and only to your Supabase team. Turn it back on once you've set up your own email provider.
 6. Restart `npm run dev`. People sign in with an email and password, and your projects come from the database.
 
-#### Sign in with Google (optional, free)
-
-1. In [Google Cloud Console](https://console.cloud.google.com), create a project, then APIs & Services → **OAuth consent screen**: choose External, and fill in the app name and your email.
-2. APIs & Services → **Credentials** → Create credentials → **OAuth client ID** → Web application. Under **Authorized redirect URIs**, add `https://<your-project-ref>.supabase.co/auth/v1/callback` (Supabase shows this exact address on its Google provider page).
-3. In Supabase, Authentication → Sign In / Providers → **Google**: turn it on and paste the client ID and client secret there (never in this repo).
-4. While the Google app is in Testing, only the test users you list can sign in. Publish it to let anyone in.
