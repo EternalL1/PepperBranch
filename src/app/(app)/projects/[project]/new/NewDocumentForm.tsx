@@ -1,18 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { Check } from '@/components/app/Check';
+import { createDocument } from './actions';
 import './new-document.css';
 
-const OK_TYPES = /\.(docx|md|txt)$/i;
-const MAX = 10 * 1024 * 1024;
+const OK_TYPES = /\.(md|txt)$/i;
+/** Read as text and sent to the server, which takes at most 1 MB. */
+const MAX = 900 * 1024;
 
 /**
- * Blank or upload, then a title. A picked file fills in the title. Demo data:
- * nothing is created yet, and the page says so instead of pretending.
+ * Blank or upload, then a title. A picked file fills in the title. In a real
+ * project the document is created and opened; in a sample project nothing is
+ * saved, and the page says so instead of pretending.
  */
-export function NewDocumentForm({ project }: { project: { id: string; name: string } }) {
+export function NewDocumentForm({ project }: { project: { id: string; name: string; live: boolean } }) {
   const [how, setHow] = useState<'blank' | 'upload'>('blank');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
@@ -20,18 +23,20 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
   const [title, setTitle] = useState('');
   const [titleError, setTitleError] = useState(false);
   const [created, setCreated] = useState('');
+  const [failed, setFailed] = useState('');
+  const [creating, startCreating] = useTransition();
   const pickRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
   function take(f: File) {
     if (!OK_TYPES.test(f.name)) {
       setFile(null);
-      setFileError(`${f.name} can’t be opened here. Save it as Word (.docx), Markdown (.md) or plain text (.txt) and try again.`);
+      setFileError(`${f.name} can’t be opened here. Save it as Markdown (.md) or plain text (.txt) and try again.`);
       return;
     }
     if (f.size > MAX) {
       setFile(null);
-      setFileError(`${f.name} is larger than 10 MB.`);
+      setFileError(`${f.name} is larger than 900 KB.`);
       return;
     }
     setFile(f);
@@ -54,7 +59,24 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       titleRef.current?.focus();
       return;
     }
-    setCreated(title.trim());
+    if (!project.live) {
+      setCreated(title.trim());
+      return;
+    }
+    setFailed('');
+    startCreating(async () => {
+      const upload = how === 'upload' && file ? { name: file.name, text: await file.text() } : null;
+      // On success the action opens the new document, so this only returns a problem.
+      const result = await createDocument(project.id, title, upload);
+      if (result.error === 'title') {
+        setTitleError(true);
+        titleRef.current?.focus();
+      } else if (result.error === 'file') {
+        setFileError(result.message);
+      } else {
+        setFailed(result.message);
+      }
+    });
   }
 
   if (created) {
@@ -62,7 +84,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       <div className="done" role="status">
         <Check />
         <p>
-          <strong>“{created}” is ready to create.</strong> Creating documents arrives with the database, so it isn’t saved yet.
+          <strong>“{created}” is ready to create.</strong> This is a sample project, so it isn’t saved.
         </p>
         <Link href={`/projects/${project.id}`}>Back to {project.name}</Link>
       </div>
@@ -141,7 +163,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
                   <input
                     ref={pickRef}
                     type="file"
-                    accept=".docx,.md,.txt"
+                    accept=".md,.txt"
                     className="sr-only"
                     aria-describedby={fileError ? 'file-error' : undefined}
                     onChange={(e) => {
@@ -152,7 +174,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
                   />
                 </label>
               </span>
-              <span className="meta">Word (.docx), Markdown (.md) or plain text (.txt), up to 10 MB</span>
+              <span className="meta">Markdown (.md) or plain text (.txt), up to 900 KB. For a Word file, save it as plain text first.</span>
             </div>
           )}
           {fileError && (
@@ -160,7 +182,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
               {fileError}
             </p>
           )}
-          <p className="fine">Headings, paragraphs, bold and italic come across. Comments, tracked changes and images don’t.</p>
+          <p className="fine">Paragraphs come across from both. From Markdown, headings, bold and italic do too; lists, links and images come in as plain text.</p>
         </div>
       )}
 
@@ -187,14 +209,20 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
         )}
       </div>
 
+      {failed && (
+        <p className="alert" role="alert">
+          {failed}
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <p className="fine flex-[1_1_260px]">This becomes the first version of the main document, saved under your name.</p>
         <div className="btn-row">
           <Link className="btn quiet" href={`/projects/${project.id}`}>
             Cancel
           </Link>
-          <button className="btn primary" type="submit">
-            Create document
+          <button className="btn primary" type="submit" disabled={creating}>
+            {creating ? 'Creating…' : 'Create document'}
           </button>
         </div>
       </div>

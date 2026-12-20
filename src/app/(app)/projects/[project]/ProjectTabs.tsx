@@ -106,7 +106,7 @@ export function ProjectTabs({ project }: { project: Project }) {
               {project.documents.map((d) => (
                 <li key={d.id} className={d.lastBy ? colour(d.lastBy) : undefined}>
                   <div className="grow">
-                    {hasContent(project.id, d.id) ? (
+                    {project.live || hasContent(project.id, d.id) ? (
                       <Link className="title" href={`/projects/${project.id}/${d.id}`}>
                         {d.title}
                       </Link>

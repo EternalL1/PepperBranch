@@ -27,7 +27,8 @@ export type Project = {
   role: 'Owner' | 'Member';
   /** Chips on the project card, after the role. */
   status?: { label: string; due?: boolean };
-  members: (Person & { role: 'Owner' | 'Member' })[];
+  /** `id` is set on real projects: the member's account id. */
+  members: (Person & { role: 'Owner' | 'Member'; id?: string })[];
   documents: DocumentSummary[];
   /** Drafts waiting for the owner's review. */
   reviews: { title: string; by: Person; document: string; note: string }[];

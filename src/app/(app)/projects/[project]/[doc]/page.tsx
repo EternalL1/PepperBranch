@@ -3,19 +3,20 @@ import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
 import { PageSkeleton } from '@/components/app/Skeleton';
 import { surveyDraft, surveyHistory } from '@/lib/demo';
-import { documentParams, loadDocument, type DocParams } from './load';
+import { documentParams, loadAnyDocument, type DocParams } from './load';
+import { MainDocument } from './MainDocument';
 import { Editor } from './Editor';
 
 export const generateStaticParams = documentParams;
 
 export async function generateMetadata({ params }: DocParams): Promise<Metadata> {
-  const { document } = await loadDocument(params);
+  const { document } = await loadAnyDocument(params);
   return { title: `${document.title} · PepperBranch` };
 }
 
-/** Your private draft of a document (design/editor.html). */
+/** Your private draft of a document (design/editor.html), or a real document's main version. */
 export default function DraftPage({ params }: DocParams) {
-  const load = loadDocument(params);
+  const load = loadAnyDocument(params);
   return (
     <>
       <DocHeader load={load} current="draft" />
@@ -32,8 +33,9 @@ export default function DraftPage({ params }: DocParams) {
   );
 }
 
-async function DraftBody({ load }: { load: ReturnType<typeof loadDocument> }) {
-  const { document, base } = await load;
+async function DraftBody({ load }: { load: ReturnType<typeof loadAnyDocument> }) {
+  const { project, document, base, live } = await load;
+  if (live) return <MainDocument title={document.title} main={live} projectHref={`/projects/${project.id}`} />;
   // What changed on main since the draft started: Ana's merge (v2).
   const upstream = surveyHistory.find((e) => e.id === 'v2')!;
   const start = surveyHistory.find((e) => e.main && e.id === `v${surveyDraft.startedFrom.version}`)!;
