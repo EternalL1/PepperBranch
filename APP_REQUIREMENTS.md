@@ -22,7 +22,6 @@
 ### Accounts
 
 - [x] Sign in with an email and password (email links need our own email provider first)
-- [~] Sign in with Google (built; needs the Google Cloud setup in the README)
 - [~] Create a profile at first sign-in, with name and picture (name done; pictures need file storage)
 - [x] People can edit only their own name and picture
 - [x] Sign out (on the profile screen)

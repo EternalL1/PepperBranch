@@ -10,8 +10,8 @@ const safeNext = (next: string | null) => (next && next.startsWith('/') && !next
 
 /**
  * Turns the link into a session cookie, then goes on to `next`. Handles each
- * kind of link Supabase can send: a `code` (Google, and links opened in the
- * browser that asked), the session in the #hash, or a `token_hash` (custom
+ * kind of link Supabase can send: a `code` (links opened in the browser that
+ * asked), the session in the #hash, or a `token_hash` (custom
  * email templates). A used or expired link goes to "This sign-in link has expired".
  */
 export function Confirm() {
