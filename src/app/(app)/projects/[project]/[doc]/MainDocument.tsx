@@ -132,7 +132,8 @@ export function MainDocument({
 
 const DRAFT_STATUS = { open: 'Being written', submitted: 'Waiting for review', sent_back: 'Sent back to you', merged: 'Merged' } as const;
 
-function BlockView({ block }: { block: Block }) {
+/** One paragraph or heading, read-only. */
+export function BlockView({ block }: { block: Block }) {
   const text = <Runs runs={block.runs} />;
   if (block.type === 'heading') {
     if (block.level === 3) return <h4>{text}</h4>;

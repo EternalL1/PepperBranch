@@ -116,6 +116,17 @@
       .vrow .vcard, .vrow .day, .rail .node, .rail svg { animation-name: v-fade; }
     }
 
+    /* ── Your draft of a Word document ── */
+    .steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding-left: 1.3em; }
+    .steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-left: 2px; }
+    .steps li::marker { color: var(--muted); font-weight: 600; }
+    .drop-page { position: fixed; inset: 12px; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 24px; background: color-mix(in oklab, var(--surface-strong) 82%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); pointer-events: none; animation: drop-in 160ms var(--ease-out); }
+    .drop-page > div { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+    .drop-page strong { font-size: 1.25em; font-weight: 600; }
+    .drop-page span { color: var(--muted); }
+    @keyframes drop-in { from { opacity: 0; transform: scale(0.98); } }
+    @media (prefers-reduced-motion: reduce) { .drop-page { animation-name: v-fade; } }
+
     /* ── Resolve a conflict ── */
     h1 .p { color: var(--pc); }
     .was { margin: 0; font-family: var(--font-doc); font-size: 17px; color: var(--muted); padding-left: 16px; border-left: 2px solid var(--line-strong); }

@@ -131,7 +131,21 @@ export type DraftVersionRow = { id: string; note: string; when: string };
 export type LiveDraft = {
   project: Project;
   document: { id: string; title: string };
-  draft: { id: string; name: string; status: DraftStatus; reviewNote: string; startedFrom: number; content: Doc; versions: DraftVersionRow[] };
+  draft: {
+    id: string;
+    name: string;
+    status: DraftStatus;
+    reviewNote: string;
+    startedFrom: number;
+    content: Doc;
+    versions: DraftVersionRow[];
+    /**
+     * Set when the draft started from a Word file: you edit the file and upload
+     * it, instead of writing here. `download` is the version to edit from: your
+     * newest upload, else the main version you started from.
+     */
+    file: { download: string } | null;
+  };
 };
 
 /**
@@ -158,8 +172,8 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
   // The text to open: the autosave if there is one, else the newest version, else where it started.
   const from = d.working ? null : ((d.head_version_id as string | null) ?? (d.base_version_id as string));
   const [{ data: base }, { data: versions }, { data: latest }] = await Promise.all([
-    supabase.from('versions').select('number').eq('id', d.base_version_id).single(),
-    supabase.from('versions').select('id, note, created_at').eq('draft_id', draftId).order('created_at', { ascending: false }),
+    supabase.from('versions').select('number, file').eq('id', d.base_version_id).single(),
+    supabase.from('versions').select('id, note, created_at, file').eq('draft_id', draftId).order('created_at', { ascending: false }),
     from ? supabase.from('versions').select('content').eq('id', from).single() : Promise.resolve({ data: null }),
   ]);
   if (!base) throw new Error('Couldn’t load the version this draft started from');
@@ -175,6 +189,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
       startedFrom: base.number as number,
       content,
       versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: when(v.created_at as string) })),
+      file: base.file ? { download: (versions ?? []).find((v) => v.id === d.head_version_id && v.file)?.id ?? (d.base_version_id as string) } : null,
     },
   };
 }
