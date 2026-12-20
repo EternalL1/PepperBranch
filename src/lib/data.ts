@@ -1,7 +1,9 @@
 import 'server-only';
 import * as demo from './demo';
 import type { DocumentSummary, Person, Project, Slot } from './demo';
+import type { Doc } from './versioning/types';
 import { hasSupabase } from './supabase/config';
+import { isSample } from './sample';
 import { createClient } from './supabase/server';
 import { getClaimedUser } from './supabase/user';
 
@@ -15,9 +17,7 @@ import { getClaimedUser } from './supabase/user';
  * the parts that use them inside <Suspense>.
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** The sample projects have readable ids (thesis-group-3); real ones are UUIDs. */
-export const isSample = (id: string) => !UUID.test(id);
+export { isSample } from './sample';
 
 type MemberRow = { user_id: string; role: 'owner' | 'member'; slot: number; profiles: { name: string } | null };
 type DocumentRow = { id: string; title: string; updated_at: string; created_by: string | null };
@@ -65,6 +65,37 @@ export async function getProject(id: string): Promise<Project | undefined> {
   return project;
 }
 
+export type MainVersion = { number: number; by: Person | undefined; when: string; content: Doc };
+
+/**
+ * A document and its newest main version, or undefined if it doesn't exist
+ * or you're not in its project. Real projects only (sample documents come
+ * from lib/demo).
+ */
+export async function getLiveDocument(projectId: string, documentId: string): Promise<{ project: Project; document: { id: string; title: string }; main: MainVersion } | undefined> {
+  if (!hasSupabase || isSample(projectId) || isSample(documentId)) return undefined;
+  const project = await getProject(projectId);
+  const document = project?.documents.find((d) => d.id === documentId);
+  if (!project || !document) return undefined;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('versions')
+    .select('number, author_id, created_at, content')
+    .eq('document_id', documentId)
+    .is('draft_id', null)
+    .order('number', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Couldn’t load the document: ${error.message}`);
+  if (!data) return undefined;
+  const author = project.members.find((m) => m.id === data.author_id);
+  return {
+    project,
+    document: { id: document.id, title: document.title },
+    main: { number: data.number as number, by: author && { name: author.name, slot: author.slot }, when: when(data.created_at as string), content: data.content as Doc },
+  };
+}
+
 export type InvitePreview = { code: string; project: { id: string; name: string }; from: Person; expired: boolean };
 
 /** What an invite link shows before you join. Sample codes (tg3-…) show the sample project. */
@@ -105,7 +136,7 @@ function toProject(row: ProjectRow, me: string | undefined): Project {
     name: row.name,
     about: row.about,
     role: mine?.role === 'owner' ? 'Owner' : 'Member',
-    members: members.map((m) => ({ ...people.get(m.user_id)!, role: m.role === 'owner' ? 'Owner' : 'Member' })),
+    members: members.map((m) => ({ ...people.get(m.user_id)!, role: m.role === 'owner' ? 'Owner' : 'Member', id: m.user_id })),
     documents,
     reviews: [],
     policy: row.merge_policy,

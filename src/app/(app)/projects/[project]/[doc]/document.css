@@ -8,6 +8,11 @@
     .sheet .doc-title { margin: 0 0 28px; font-family: var(--font-doc); font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
     .sheet h2 { margin: 28px 0 6px; font-family: var(--font-doc); font-size: 21px; font-weight: 600; }
     .sheet > div:first-of-type h2 { margin-top: 0; }
+    /* A read-only main version (MainDocument.tsx): headings 1–3 and paragraphs. */
+    .sheet h3 { margin: 24px 0 6px; font-family: var(--font-doc); font-size: 18px; font-weight: 600; }
+    .sheet h4 { margin: 20px 0 4px; font-family: var(--font-doc); font-size: 1em; font-weight: 600; }
+    .sheet .doc-title + :is(h2, h3, h4) { margin-top: 0; }
+    .sheet .read { margin: 0 0 14px; font: var(--text-doc) / 1.6 var(--font-doc); text-wrap: pretty; }
     .para { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: var(--text-doc) / 1.6 var(--font-doc); resize: none; field-sizing: content; min-height: 2lh; transition: background-color var(--state) ease; }
     .para:focus { outline: none; background: var(--hover); }
     aside { display: flex; flex-direction: column; gap: 16px; position: sticky; top: var(--sticky-top); }

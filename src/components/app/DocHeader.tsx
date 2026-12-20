@@ -3,7 +3,8 @@ import { Suspense } from 'react';
 import { TabsSkeleton } from './Skeleton';
 import { Crumbs, TopBar } from './TopBar';
 
-type Found = { project: { id: string; name: string }; document: { title: string }; base: string };
+/** `live` is set for a real document, which has no draft or history screens yet. */
+type Found = { project: { id: string; name: string }; document: { title: string }; base: string; live?: unknown };
 
 /**
  * A document's bar and its two tabs, as on every document screen in the
@@ -32,7 +33,8 @@ async function DocCrumbs({ load }: { load: Promise<Found> }) {
 }
 
 async function DocTabs({ load, current }: { load: Promise<Found>; current: 'draft' | 'history' }) {
-  const { base } = await load;
+  const { base, live } = await load;
+  if (live) return null;
   return (
     <nav className="tabs" aria-label="Document">
       <Link href={base} aria-current={current === 'draft' ? 'page' : undefined}>

@@ -3,11 +3,13 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
-import { getProject, listProjects } from '@/lib/demo';
+import { getProject } from '@/lib/data';
+import { listProjects } from '@/lib/demo';
 import { NewDocumentForm } from './NewDocumentForm';
 
 type Props = { params: Promise<{ project: string }> };
 
+/** The sample projects are prerendered; real ones render when asked for. */
 export function generateStaticParams() {
   return listProjects().map((p) => ({ project: p.id }));
 }
@@ -15,7 +17,7 @@ export function generateStaticParams() {
 export const metadata: Metadata = { title: 'New document · PepperBranch' };
 
 async function load(params: Props['params']) {
-  const project = getProject((await params).project);
+  const project = await getProject((await params).project);
   if (!project) notFound();
   return project;
 }
@@ -53,7 +55,7 @@ async function NewBody({ params }: Props) {
         <h1>New document</h1>
         <p className="lede">Everyone in {project.name} can read it and start their own draft.</p>
       </div>
-      <NewDocumentForm project={{ id: project.id, name: project.name }} />
+      <NewDocumentForm project={{ id: project.id, name: project.name, live: !!project.live }} />
     </>
   );
 }
