@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
@@ -14,6 +14,8 @@ async function loadDraft(params: Props['params']) {
   const { project, doc, draft } = await params;
   const found = await getMyDraft(project, doc, draft);
   if (!found) notFound();
+  // Waiting for review or merged: it can't be written in, so show where it stands.
+  if (found.draft.status === 'submitted' || found.draft.status === 'merged') redirect(`/projects/${project}/${doc}/write/${draft}/changes`);
   return { ...found, documentHref: `/projects/${project}/${doc}` };
 }
 

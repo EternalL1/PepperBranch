@@ -18,6 +18,12 @@
     .writing [contenteditable] { min-height: 1lh; margin-inline: -8px; padding-inline: 8px; border-radius: 8px; outline: none; transition: background-color var(--state) ease; }
     .writing [contenteditable]:focus { background: var(--hover); }
     .writing [data-placeholder]:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+    /* A draft's changes (DocDiff.tsx). */
+    .diff-fold { margin: 0; padding: 10px 22px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; }
+    .diff-cols + .diff-fold { border-top: 0; }
+    .diff-fold + .diff-row > div { padding-top: 14px; }
+    .diff .diff-h { font-weight: 600; font-size: 20px; }
+    .review-note { max-width: 640px; margin-bottom: 20px; }
     .version-note { max-width: 560px; margin-bottom: 20px; }
     .format-bar { position: sticky; top: var(--sticky-top); z-index: 2; display: flex; align-items: center; gap: 4px; width: fit-content; margin-bottom: 12px; padding: 4px; border-radius: var(--radius-pill); background: var(--surface-strong); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); }
     .format-bar select { height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: .93em; cursor: pointer; }

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
 import { PageSkeleton } from '@/components/app/Skeleton';
-import { listMyDrafts } from '@/lib/data';
+import { listMyDrafts, listWaiting } from '@/lib/data';
 import { surveyDraft, surveyHistory } from '@/lib/demo';
 import { documentParams, loadAnyDocument, type DocParams } from './load';
 import { MainDocument } from './MainDocument';
@@ -37,8 +37,19 @@ export default function DraftPage({ params }: DocParams) {
 async function DraftBody({ load }: { load: ReturnType<typeof loadAnyDocument> }) {
   const { project, document, base, live } = await load;
   if (live) {
-    const drafts = await listMyDrafts(document.id);
-    return <MainDocument title={document.title} main={live} drafts={drafts} ids={{ project: project.id, document: document.id }} base={base} projectHref={`/projects/${project.id}`} />;
+    const [drafts, waiting] = await Promise.all([listMyDrafts(document.id), listWaiting(project, document.id)]);
+    return (
+      <MainDocument
+        title={document.title}
+        main={live}
+        drafts={drafts}
+        waiting={waiting}
+        owner={project.role === 'Owner'}
+        ids={{ project: project.id, document: document.id }}
+        base={base}
+        projectHref={`/projects/${project.id}`}
+      />
+    );
   }
   // What changed on main since the draft started: Ana's merge (v2).
   const upstream = surveyHistory.find((e) => e.id === 'v2')!;

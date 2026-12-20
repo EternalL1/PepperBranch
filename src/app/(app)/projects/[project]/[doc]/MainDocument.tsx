@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { EmptyState } from '@/components/app/EmptyState';
 import { colour } from '@/lib/demo';
-import type { MainVersion, MyDraft } from '@/lib/data';
+import type { MainVersion, MyDraft, WaitingDraft } from '@/lib/data';
 import type { Block, Run } from '@/lib/versioning/types';
 import { StartDraft } from './StartDraft';
 import './document.css';
@@ -14,6 +14,8 @@ export function MainDocument({
   title,
   main,
   drafts,
+  waiting,
+  owner,
   ids,
   base,
   projectHref,
@@ -21,6 +23,8 @@ export function MainDocument({
   title: string;
   main: MainVersion;
   drafts: MyDraft[];
+  waiting: WaitingDraft[];
+  owner: boolean;
   ids: { project: string; document: string };
   base: string;
   projectHref: string;
@@ -58,6 +62,24 @@ export function MainDocument({
         )}
 
         <aside>
+          {waiting.length > 0 && (
+            <section className="card">
+              <div className="card-h">
+                <h2>{owner ? 'Waiting for your review' : 'Waiting for review'}</h2>
+              </div>
+              <ul className="versions">
+                {waiting.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`${base}/drafts/${d.id}`}>{d.name}</Link>
+                    <div className="meta">
+                      {d.by ? `${d.by.name}, ` : ''}
+                      {d.when.replace(/^Today/, 'today')}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {drafts.length > 0 && (
             <section className="card">
               <div className="card-h">
@@ -82,6 +104,7 @@ export function MainDocument({
               </span>
               <div className="min-w-0 flex-1">
                 <h2>Version {main.number}</h2>
+                {main.note && main.number > 1 && <p className="text-ink">“{main.note}”</p>}
                 <p>
                   Saved by {main.by.name}. {main.when}.
                 </p>
@@ -89,7 +112,7 @@ export function MainDocument({
             </section>
           )}
           <p className="meta m-0 px-1">
-            Everyone in this project can read the main document. Write in your own draft; submitting it for the main document comes next.{' '}
+            Everyone in this project can read the main document. Changes come in through drafts: write in your own, then submit it or merge it.{' '}
             <Link href={projectHref}>Back to the project</Link>
           </p>
         </aside>
