@@ -11,13 +11,13 @@
  * - Files with tracked changes are refused: which text counts isn't settled yet.
  */
 
-import { DOMParser, type Element } from '@xmldom/xmldom';
+import { DOMParser, type Element, type Document } from '@xmldom/xmldom';
 import { unzipSync } from 'fflate';
 import { newId } from '../versioning/ids';
 import { MAX_BLOCKS, MAX_CHARS } from '../versioning/validate';
 import { type Block, type Doc, type Run, normalizeRuns } from '../versioning/types';
 
-const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+export const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
 /** The most a part of the file may unpack to, so a tiny file can't unpack to gigabytes. */
 const MAX_PART = 50 * 1024 * 1024;
@@ -31,49 +31,82 @@ export class DocxError extends Error {
 }
 
 export function readDocx(bytes: Uint8Array, makeId: () => string = newId): Doc {
-  const parts = unzip(bytes);
+  return readUnits(unzipDocx(bytes)).units.flatMap((u) => (u.block ? [{ id: makeId(), ...u.block }] : []));
+}
+
+/**
+ * One top-level piece of the document body, in order: a paragraph, a table,
+ * a content control, or something with no text for us (an empty paragraph, a
+ * page break, the page settings). Each piece is at most one block, so a
+ * version's blocks line up with its file's pieces when the file is rebuilt.
+ */
+export interface Unit {
+  el: Element;
+  block: Omit<Block, 'id'> | null;
+}
+
+export function readUnits(parts: Record<string, Uint8Array>): { dom: Document; body: Element; units: Unit[] } {
   const main = parts['word/document.xml'];
   if (!main) throw new DocxError('not-docx');
   const levels = headingLevels(parts['word/styles.xml']);
-  const root = parse(main).documentElement;
+  const dom = parse(main);
+  const root = dom.documentElement;
   const body = root && first(root, 'body');
   if (!body) throw new DocxError('not-docx');
   for (const tag of ['ins', 'del', 'moveFrom', 'moveTo']) {
     if (body.getElementsByTagNameNS(W, tag).length) throw new DocxError('tracked');
   }
 
-  const doc: Doc = [];
+  let blocks = 0;
   let chars = 0;
-  const push = (block: Omit<Block, 'id'>) => {
-    block.runs = normalizeRuns(block.runs);
-    if (!block.runs.length) return;
+  const units = children(body).map((el): Unit => {
+    let block = blockOf(el, levels);
+    if (block) block = { ...block, runs: normalizeRuns(block.runs) };
+    if (!block?.runs.some((r) => r.text.trim())) return { el, block: null };
     chars += block.runs.reduce((n, r) => n + r.text.length, 0);
-    if (doc.length >= MAX_BLOCKS || chars > MAX_CHARS) throw new DocxError('too-long');
-    doc.push({ id: makeId(), ...block });
-  };
-
-  const walk = (parent: Element) => {
-    for (const el of children(parent)) {
-      if (el.localName === 'p') push(paragraph(el, levels));
-      else if (el.localName === 'tbl') push({ type: 'paragraph', runs: [{ text: tableText(el) }] });
-      else if (el.localName === 'sdt') {
-        const content = first(el, 'sdtContent');
-        if (content) walk(content);
-      } else if (el.localName === 'customXml') walk(el);
-    }
-  };
-  walk(body);
-  return doc;
+    if (++blocks > MAX_BLOCKS || chars > MAX_CHARS) throw new DocxError('too-long');
+    return { el, block };
+  });
+  return { dom, body, units };
 }
 
-function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
+function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>): Omit<Block, 'id'> | null {
+  if (el.namespaceURI !== W) return null;
+  if (el.localName === 'p') return paragraph(el, levels);
+  if (el.localName === 'tbl') return { type: 'paragraph', runs: [{ text: tableText(el) }] };
+  if (el.localName !== 'sdt' && el.localName !== 'customXml') return null;
+  // A content control around paragraphs: one block for the lot.
+  const inner: Omit<Block, 'id'>[] = [];
+  const walk = (parent: Element) => {
+    for (const c of children(parent)) {
+      if (c.localName === 'sdt') {
+        const content = first(c, 'sdtContent');
+        if (content) walk(content);
+      } else if (c.localName === 'customXml') walk(c);
+      else {
+        const b = blockOf(c, levels);
+        if (b && b.runs.some((r) => r.text.trim())) inner.push(b);
+      }
+    }
+  };
+  walk(el.localName === 'sdt' ? (first(el, 'sdtContent') ?? el) : el);
+  if (inner.length <= 1) return inner[0] ?? null;
+  const gallery = el.getElementsByTagNameNS(W, 'docPartGallery')[0];
+  if (/table of contents/i.test(attr(gallery, 'val') ?? '')) return { type: 'paragraph', runs: [{ text: '[Table of contents]' }] };
+  return { type: 'paragraph', runs: [{ text: inner.map((b) => b.runs.map((r) => r.text).join('')).join(' / ') }] };
+}
+
+/** The file's parts. Only the ones the reader needs, unless `all`. */
+export function unzipDocx(bytes: Uint8Array, all = false): Record<string, Uint8Array> {
   let tooBig = false;
+  let total = 0;
   let parts: Record<string, Uint8Array>;
   try {
     parts = unzipSync(bytes, {
       filter: (f) => {
-        if (f.name !== 'word/document.xml' && f.name !== 'word/styles.xml') return false;
-        if (f.originalSize > MAX_PART) tooBig = true;
+        if (!all && f.name !== 'word/document.xml' && f.name !== 'word/styles.xml') return false;
+        total += f.originalSize;
+        if (f.originalSize > MAX_PART || total > 4 * MAX_PART) tooBig = true;
         return !tooBig;
       },
     });
@@ -84,7 +117,7 @@ function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
   return parts;
 }
 
-function parse(xml: Uint8Array) {
+export function parse(xml: Uint8Array) {
   try {
     return new DOMParser({ onError: (level) => { if (level !== 'warning') throw new Error('bad xml'); } }).parseFromString(
       new TextDecoder().decode(xml),
@@ -96,17 +129,17 @@ function parse(xml: Uint8Array) {
 }
 
 /** Element children only, in order. */
-function children(el: Element): Element[] {
+export function children(el: Element): Element[] {
   const out: Element[] = [];
   for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 1) out.push(n as Element);
   return out;
 }
 
-function first(el: Element, name: string): Element | undefined {
+export function first(el: Element, name: string): Element | undefined {
   return children(el).find((c) => c.namespaceURI === W && c.localName === name);
 }
 
-function attr(el: Element | undefined, name: string): string | null {
+export function attr(el: Element | undefined, name: string): string | null {
   return el ? el.getAttributeNS(W, name) || el.getAttribute(`w:${name}`) || null : null;
 }
 
@@ -119,7 +152,7 @@ function isOn(props: Element | undefined, name: string): boolean {
 }
 
 /** Which paragraph styles are headings, and their level (1–3), following "based on". */
-function headingLevels(stylesXml: Uint8Array | undefined): Map<string, 1 | 2 | 3> {
+export function headingLevels(stylesXml: Uint8Array | undefined): Map<string, 1 | 2 | 3> {
   const out = new Map<string, 1 | 2 | 3>();
   if (!stylesXml) return out;
   const styles = new Map<string, { name: string; basedOn: string | null }>();
