@@ -199,7 +199,7 @@ export type DraftView = {
   document: { id: string; title: string };
   draft: { id: string; name: string; status: DraftStatus; reviewNote: string; when: string; author: Project['members'][number] | undefined; mine: boolean };
   /** The main version the draft started from. */
-  base: { number: number; content: Doc };
+  base: { id: string; number: number; content: Doc };
   /** What the draft says now: the autosave, else its newest version, else where it started. */
   ours: Doc;
   /** The main document now. */
@@ -244,7 +244,7 @@ export async function getDraftView(projectId: string, documentId: string, draftI
       author: found.project.members.find((m) => m.id === d.author_id),
       mine: d.author_id === user.id,
     },
-    base: { number: base.number as number, content: base.content as Doc },
+    base: { id: base.id as string, number: base.number as number, content: base.content as Doc },
     ours: (d.working as Doc | null) ?? (head?.content as Doc | undefined) ?? (base.content as Doc),
     main: found.main,
   };

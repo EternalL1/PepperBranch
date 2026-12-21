@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { storeMergedFile } from '@/lib/docx/merged';
 import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
 import { getDraftView, getMyDraft } from '@/lib/data';
 import { isSample } from '@/lib/sample';
@@ -112,7 +113,9 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
       const n = preview.conflicts;
       return { error: `${n === 1 ? '1 paragraph conflicts' : `${n} paragraphs conflict`} with the main document. Settle them first.` };
     }
-    const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged });
+    // When the main document moved on, the merged text needs a file of its own. Otherwise the draft's file is it.
+    const file = view.main.id === view.base.id ? null : await storeMergedFile(supabase, projectId, view, preview.merged);
+    const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged, p_file: file });
     if (!error) {
       revalidatePath(`/projects/${projectId}/${documentId}`);
       redirect(`/projects/${projectId}/${documentId}?merged=${draftId}`);
@@ -144,7 +147,8 @@ export async function settleConflicts(projectId: string, documentId: string, dra
     return { error: `Choose what ${n === 1 ? 'the last paragraph' : `the last ${n} paragraphs`} should say first.` };
   }
   const supabase = await createClient();
-  const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc });
+  const file = await storeMergedFile(supabase, projectId, view, out.doc);
+  const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc, p_file: file });
   if (error) {
     console.error('Settling conflicts failed:', error.message);
     if (error.code === '40001') return { error: 'Someone merged into the main document just now. Reload the page to see their changes, then settle again.' };

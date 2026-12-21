@@ -87,3 +87,11 @@ describe('readDocx', () => {
     expect(() => read(docx(p(r('x')).repeat(5001)))).toThrow(new DocxError('too-long'));
   });
 });
+
+describe('content controls around several paragraphs', () => {
+  it('become one block, and a table of contents says so', () => {
+    const many = `<w:sdt><w:sdtContent>${p(r('Ana Cruz'))}${p(r('Ben Tester'))}</w:sdtContent></w:sdt>`;
+    const toc = `<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents"/></w:docPartObj></w:sdtPr><w:sdtContent>${p(r('Introduction 1'))}${p(r('Method 2'))}</w:sdtContent></w:sdt>`;
+    expect(read(docx(many + toc)).map(blockText)).toEqual(['Ana Cruz / Ben Tester', '[Table of contents]']);
+  });
+});
