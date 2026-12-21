@@ -12,3 +12,64 @@
     @media (max-width: 720px) { .drafts { flex: 1 0 auto; } .when { flex: none; } }
   }
 }
+
+/* Documents as cards, like a file in Drive: a picture of the first page, then the name and a line
+   of facts. The page is real text set in container units, so it scales with the card. */
+@layer components {
+  .app {
+    /* The documents sit straight on the page, like Docs' home: the files are the content, not a list
+       inside a panel. */
+    .docs-panel { display: flex; flex-direction: column; gap: 14px; }
+    .docs-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px; }
+    .docs-h h2 { margin: 0; font-size: 19px; }
+    .sort-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 9px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: .93em; font-weight: 600; cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease, transform 120ms var(--ease-out); }
+    .sort-btn:active { transform: scale(0.97); }
+    .sort-btn[aria-pressed="true"] { color: var(--ink); background: var(--hover); }
+    @media (hover: hover) and (pointer: fine) { .sort-btn:hover { background: var(--hover); color: var(--ink); } }
+    .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+    .doc-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-strong); transition: border-color var(--state) ease, box-shadow var(--state) ease; }
+    .doc-card:has(.doc-name:focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+    @media (hover: hover) and (pointer: fine) { .doc-card:hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); box-shadow: var(--shadow); } }
+
+    /* A tall picture of the first page, cut off by the card's foot as in Docs. */
+    .doc-thumb { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0; background: var(--hover); border-bottom: 1px solid var(--line-strong); container-type: inline-size; }
+    .doc-page { position: absolute; top: 10cqw; left: 10cqw; right: 10cqw; height: 140cqw; padding: 9cqw 8cqw; border-radius: 1.2cqw; background: #fff; color: #1d1d1f; box-shadow: 0 0 0 1px rgb(0 0 0 / .06), 0 4px 14px -6px rgb(0 0 0 / .25); font-family: var(--font-doc); font-size: 3.4cqw; line-height: 1.45; transform-origin: 50% 0; transition: transform 300ms var(--ease-out); }
+    /* A paper stays paper in dark mode, as in Drive, so the picture matches the file. */
+    .doc-page p { margin: 0 0 .7em; overflow-wrap: anywhere; }
+    .doc-page .h1 { font-size: 1.7em; font-weight: 600; line-height: 1.2; margin-bottom: .5em; }
+    .doc-page .h2 { font-size: 1.3em; font-weight: 600; line-height: 1.25; margin: .9em 0 .4em; }
+    .doc-page .h3 { font-size: 1.1em; font-weight: 600; margin: .8em 0 .35em; }
+    .doc-page .b { font-weight: 600; }
+    .doc-page .i { font-style: italic; }
+    .doc-page .sketch { display: flex; flex-direction: column; gap: 3.4cqw; }
+    .doc-page .sketch i { display: block; height: 2.6cqw; border-radius: 2cqw; background: rgb(40 30 20 / .14); }
+    .doc-page .sketch i.h { width: 58%; height: 4.2cqw; margin-bottom: 1.6cqw; background: rgb(29 29 31 / .7); }
+    .doc-page .sketch i.s { width: 72%; }
+    .doc-page .sketch i.mark { background: color-mix(in oklab, var(--pc, var(--accent)) 55%, transparent); }
+    @media (hover: hover) and (pointer: fine) { .doc-card:hover .doc-page { transform: translateY(-2cqw); } }
+    @media (prefers-reduced-motion: reduce) { .doc-page { transition: none; } .doc-card:hover .doc-page { transform: none; } }
+
+    .doc-foot { display: flex; flex-direction: column; gap: 6px; padding: 12px 6px 8px 16px; min-width: 0; }
+    .doc-name { overflow: hidden; padding-right: 10px; font-size: 16px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap; text-overflow: ellipsis; outline: none; }
+    /* The whole card opens the document; the menu stays on top of it. */
+    a.doc-name::before { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+    .doc-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .doc-kind { flex: none; fill: var(--accent); }
+    .doc-kind.word { fill: #185abd; }
+    .doc-shared { display: inline-flex; color: var(--muted); }
+    .doc-when { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9em; }
+
+    .doc-menu { position: relative; z-index: 1; margin-left: auto; }
+    .doc-more { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease, transform 120ms var(--ease-out); }
+    .doc-more:active { transform: scale(0.94); }
+    .doc-more[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+    @media (hover: hover) and (pointer: fine) { .doc-more:hover { background: var(--hover); color: var(--ink); } }
+    .doc-menu .menu { position: absolute; right: 0; bottom: calc(100% + 4px); min-width: 176px; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--line); box-shadow: var(--shadow); transform-origin: 100% 100%; animation: menu-in 150ms var(--ease-out); }
+    .doc-menu .menu a { padding: 8px 12px; border-radius: 9px; color: var(--ink); text-decoration: none; outline: none; }
+    .doc-menu .menu a:focus-visible { background: var(--hover); box-shadow: inset 0 0 0 2px var(--ring); }
+    @media (hover: hover) and (pointer: fine) { .doc-menu .menu a:hover { background: var(--hover); } }
+    @media (prefers-reduced-motion: reduce) { .doc-menu .menu { animation-name: menu-fade; } }
+  }
+}
+@keyframes menu-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes menu-fade { from { opacity: 0; } }

@@ -4,6 +4,8 @@ import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getMyDraft } from '@/lib/data';
+import { getGoogleAccount, hasGoogle } from '@/lib/google';
+import { createClient } from '@/lib/supabase/server';
 import { BlockView } from '../../MainDocument';
 import { DraftEditor } from './DraftEditor';
 import { DraftUpload } from './DraftUpload';
@@ -55,8 +57,9 @@ async function Body({ load }: { load: ReturnType<typeof loadDraft> }) {
   const { project, document, draft, documentHref } = await load;
   // A Word document is edited in Word or Google Docs and uploaded back, not written here.
   if (draft.file) {
+    const google = hasGoogle ? { account: await getGoogleAccount(await createClient()) } : null;
     return (
-      <DraftUpload ids={{ project: project.id, document: document.id }} draft={draft} documentHref={documentHref}>
+      <DraftUpload ids={{ project: project.id, document: document.id }} draft={draft} documentHref={documentHref} google={google}>
         <article className="sheet" aria-label={`${draft.name}, your draft`}>
           <p className="doc-title">{document.title}</p>
           {draft.content.map((b) => (

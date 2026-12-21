@@ -1,14 +1,56 @@
 import type { DiffRow, DocDiff as Diff } from '@/lib/versioning/diff';
 import type { Block, Run } from '@/lib/versioning/types';
+import { DiffTools } from './DiffTools';
 
 /**
  * A draft's changes side by side with where it started. Changed paragraphs
  * show the words removed and added; long stretches that didn't change fold
  * into one line so the changes stand out.
  */
-export function DocDiff({ diff, before, after, locked = false }: { diff: Diff; before: { title: string; meta: string }; after: { title: string; meta: string }; locked?: boolean }) {
+export function DocDiff({
+  diff,
+  before,
+  after,
+  locked = false,
+}: {
+  diff: Diff;
+  before: { title: string; meta: string };
+  after: { title: string; meta: string };
+  locked?: boolean;
+}) {
+  const count = (kind: DiffRow['kind']) => diff.rows.filter((r) => r.kind === kind).length;
+  const added = count('added');
+  const removed = count('removed');
+  const changed = count('changed') + count('formatting');
+  const moved = diff.rows.filter((r) => r.kind === 'same' && r.moved).length;
+  const words = wordCounts(diff.rows);
+  const said = [
+    changed && `${changed} ${changed === 1 ? 'paragraph' : 'paragraphs'} changed`,
+    added && `${added} added`,
+    removed && `${removed} removed`,
+    moved && `${moved} moved`,
+  ].filter(Boolean);
+  // Five squares, like GitHub's: how much of the change is new words and how much is words taken out.
+  const total = words.ins + words.del;
+  const blue = total ? Math.round((5 * words.ins) / total) : 0;
   return (
-    <section className="card diff" aria-label="Changes side by side" data-locked={locked || undefined}>
+    <section className="card diff" aria-label="Changes" data-locked={locked || undefined} data-view="split">
+      {diff.changes > 0 && (
+        <div className="diff-bar">
+          <p className="diff-sum">{said.join(' · ')}</p>
+          <span className="diff-words" title={`${words.ins} words added, ${words.del} removed`}>
+            <span className="n-add">+{words.ins}</span>
+            <span className="n-del">−{words.del}</span>
+            <span className="sr-only">words</span>
+            <span className="blocks" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <i key={i} className={!total ? '' : i < blue ? 'in' : 'out'} />
+              ))}
+            </span>
+          </span>
+          <DiffTools />
+        </div>
+      )}
       <div className="diff-cols">
         <div>
           <strong>{before.title}</strong>
@@ -33,6 +75,24 @@ export function DocDiff({ diff, before, after, locked = false }: { diff: Diff; b
   );
 }
 
+const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/** Words put in and taken out across the whole diff. */
+function wordCounts(rows: DiffRow[]) {
+  let ins = 0;
+  let del = 0;
+  for (const row of rows) {
+    if (row.kind === 'added') ins += wordsIn(row.after.runs.map((r) => r.text).join(''));
+    else if (row.kind === 'removed') del += wordsIn(row.before.runs.map((r) => r.text).join(''));
+    else if (row.kind === 'changed')
+      for (const part of row.parts) {
+        if (part.op === 'ins') ins += wordsIn(part.text);
+        if (part.op === 'del') del += wordsIn(part.text);
+      }
+  }
+  return { ins, del };
+}
+
 type Group = { kind: 'row'; row: DiffRow } | { kind: 'folded'; count: number };
 
 /** Unchanged paragraphs stay visible next to a change, as context; the rest fold. */
@@ -51,7 +111,7 @@ function groups(rows: DiffRow[]): Group[] {
 function Row({ row }: { row: DiffRow }) {
   const label = { same: '', changed: 'Changed', formatting: 'Formatting changed', added: 'Added', removed: 'Removed' }[row.kind];
   return (
-    <div className={`diff-row${row.kind === 'same' ? ' same' : ''}`} aria-label={label || undefined}>
+    <div className={`diff-row${row.kind === 'same' ? ' same' : ''}`} data-kind={row.kind} aria-label={label || undefined}>
       <div>
         <span className="sign" aria-hidden="true">
           {row.kind === 'same' || row.kind === 'added' ? '' : '−'}

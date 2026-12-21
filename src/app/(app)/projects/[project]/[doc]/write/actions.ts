@@ -5,11 +5,13 @@ import { redirect } from 'next/navigation';
 import { storeMergedFile } from '@/lib/docx/merged';
 import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
 import { getDraftView, getMyDraft } from '@/lib/data';
+import { DOCX_TYPE } from '@/lib/docx/upload';
+import { GoogleError, disconnect, exportGoogleDoc, googleMessage } from '@/lib/google';
 import { isSample } from '@/lib/sample';
 import { createClient } from '@/lib/supabase/server';
 import { matchIds } from '@/lib/versioning/match';
 import { parseChoices, previewMerge, settle } from '@/lib/versioning/review';
-import { sameBlock } from '@/lib/versioning/types';
+import { type Doc, sameBlock } from '@/lib/versioning/types';
 import { parseDoc } from '@/lib/versioning/validate';
 
 export type StartDraftResult = { error: 'name' | 'failed'; message: string };
@@ -165,32 +167,104 @@ export async function settleConflicts(projectId: string, documentId: string, dra
 export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string }): Promise<ReviewResult> {
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
-  if (found.draft.status !== 'open' && found.draft.status !== 'sent_back') return { error: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' };
   if (!file.path.startsWith(`${projectId}/`)) return { error: 'That file isn’t in this project.' };
-
   const supabase = await createClient();
   const { data, error: downloadError } = await supabase.storage.from('files').download(file.path);
   if (downloadError || !data) {
     console.error('Reading the upload failed:', downloadError?.message);
     return { error: `${file.name} couldn’t be read. Try uploading it again.` };
   }
+  const saved = await saveDraftFile(supabase, found, new Uint8Array(await data.arrayBuffer()), file.path, file.name, `Uploaded ${file.name}`);
+  if ('error' in saved) return saved;
+  revalidatePath(`/projects/${projectId}/${documentId}`);
+  redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
+}
+
+/** Brings your Google Docs copy back into your draft as a new version, then opens your changes. */
+export async function updateFromGoogle(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
+  const found = await getMyDraft(projectId, documentId, draftId);
+  if (!found) return { error: 'This draft couldn’t be found.' };
+  const copy = found.draft.google;
+  if (!copy) return { error: 'Open your draft in Google Docs first.' };
+  if (!copy.current) return { error: 'Your draft changed since you opened it in Google Docs. Open it in Google Docs again to get a copy with its newest text.' };
+  const supabase = await createClient();
+  let bytes: Uint8Array;
+  try {
+    bytes = await exportGoogleDoc(supabase, copy.file);
+  } catch (e) {
+    if (!(e instanceof GoogleError)) throw e;
+    if (e.problem === 'failed') console.error(e.message);
+    return { error: googleMessage(e) };
+  }
+  const path = `${projectId}/${crypto.randomUUID()}.docx`;
+  const { error: upError } = await supabase.storage.from('files').upload(path, new Blob([bytes as BlobPart], { type: DOCX_TYPE }), { contentType: DOCX_TYPE, upsert: false });
+  if (upError) {
+    console.error('Saving the Google Doc failed:', upError.message);
+    return { error: 'Your Google Doc couldn’t be saved. Try again in a moment.' };
+  }
+  const saved = await saveDraftFile(supabase, found, bytes, path, 'Your Google Doc', 'Updated from Google Docs');
+  if ('error' in saved) return saved;
+  // The copy now matches the draft again, so the next update can come from it too.
+  await supabase.rpc('set_draft_google', { p_draft: draftId, p_file: copy.file, p_from: saved.version });
+  revalidatePath(`/projects/${projectId}/${documentId}`);
+  redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
+}
+
+/**
+ * Whether your Google Docs copy has text that isn't in your draft yet. The
+ * draft page asks when you come back to it, so it can offer to bring it back.
+ */
+export async function checkGoogleDoc(projectId: string, documentId: string, draftId: string): Promise<{ changed: boolean } | { error: string }> {
+  const found = await getMyDraft(projectId, documentId, draftId);
+  const copy = found?.draft.google;
+  if (!found || !copy?.current) return { changed: false };
   let doc;
   try {
-    doc = matchIds(found.draft.content, readDocx(new Uint8Array(await data.arrayBuffer())));
+    doc = matchIds(found.draft.content, readDocx(await exportGoogleDoc(await createClient(), copy.file)));
+  } catch (e) {
+    if (e instanceof DocxError) return { changed: true };
+    if (!(e instanceof GoogleError)) throw e;
+    if (e.problem === 'failed') console.error(e.message);
+    // Only worth saying when you can do something about it.
+    return e.problem === 'gone' || e.problem === 'not-connected' ? { error: googleMessage(e) } : { changed: false };
+  }
+  return { changed: !sameText(found.draft.content, doc) };
+}
+
+/** Forgets your Google sign-in here, and cancels it at Google. */
+export async function disconnectGoogle(path: string): Promise<void> {
+  await disconnect(await createClient());
+  revalidatePath(path.startsWith('/') && !path.startsWith('//') ? path : '/projects');
+}
+
+/** Reads a Word file into the draft as its next version. */
+async function saveDraftFile(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>,
+  bytes: Uint8Array,
+  path: string,
+  name: string,
+  note: string,
+): Promise<{ error: string } | { version: string }> {
+  if (found.draft.status !== 'open' && found.draft.status !== 'sent_back') return { error: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' };
+  let doc;
+  try {
+    doc = matchIds(found.draft.content, readDocx(bytes));
   } catch (e) {
     if (!(e instanceof DocxError)) throw e;
-    return { error: docxMessage(file.name, e) };
+    return { error: docxMessage(name, e) };
   }
-  const before = found.draft.content;
-  if (doc.length === before.length && doc.every((b, i) => b.id === before[i].id && sameBlock(b, before[i]))) {
-    return { error: `${file.name} has the same text as your draft, so there’s nothing new to save. Did you save it after editing?` };
+  if (sameText(found.draft.content, doc)) {
+    return { error: `${name} has the same text as your draft, so there’s nothing new to save. Did you save it after editing?` };
   }
-
-  const { error } = await supabase.rpc('upload_draft_version', { p_draft: draftId, p_content: doc, p_file: file.path, p_note: `Uploaded ${file.name}`.slice(0, 200) });
+  const { data, error } = await supabase.rpc('upload_draft_version', { p_draft: found.draft.id, p_content: doc, p_file: path, p_note: note.slice(0, 200) });
   if (error) {
     console.error('Saving the upload failed:', error.message);
     return { error: error.code === '22023' ? error.message : 'Your file couldn’t be saved. Try again in a moment.' };
   }
-  revalidatePath(`/projects/${projectId}/${documentId}`);
-  redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
+  return { version: data as string };
+}
+
+function sameText(before: Doc, after: Doc) {
+  return after.length === before.length && after.every((b, i) => b.id === before[i].id && sameBlock(b, before[i]));
 }

@@ -124,7 +124,6 @@
     .drop-page > div { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
     .drop-page strong { font-size: 1.25em; font-weight: 600; }
     .drop-page span { color: var(--muted); }
-    @keyframes drop-in { from { opacity: 0; transform: scale(0.98); } }
     @media (prefers-reduced-motion: reduce) { .drop-page { animation-name: v-fade; } }
 
     /* ── Resolve a conflict ── */
@@ -183,3 +182,65 @@
 @keyframes v-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes v-node { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
 @keyframes v-fade { from { opacity: 0; } }
+@keyframes drop-in { from { opacity: 0; transform: scale(0.98); } }
+
+/* Changes: removed reads in red, added in green, as on GitHub; a tint and a − / + badge say it
+   too, so colour is never the only sign. A paragraph added or removed whole
+   tints its side strongly, a changed one more lightly, so a glance down the page finds each change. */
+@layer components {
+  .app {
+    .diff { --diff-in: var(--add); --diff-out: var(--del); --pc: var(--diff-in); }
+    .diff del { color: var(--diff-out); text-decoration-color: color-mix(in oklab, var(--diff-out) 70%, transparent); background: color-mix(in oklab, var(--diff-out) 16%, transparent); border-radius: 3px; padding: 0 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+    .diff .author-ins { background: color-mix(in oklab, var(--diff-in) 20%, transparent); box-shadow: inset 0 -1.5px 0 var(--diff-in); }
+    .diff-row[data-kind="changed"] > div:first-child, .diff-row[data-kind="formatting"] > div:first-child { background: color-mix(in oklab, var(--diff-out) 7%, transparent); }
+    .diff-row[data-kind="changed"] > div:last-child, .diff-row[data-kind="formatting"] > div:last-child { background: color-mix(in oklab, var(--diff-in) 7%, transparent); }
+    .diff-row[data-kind="removed"] > div:first-child { background: color-mix(in oklab, var(--diff-out) 15%, transparent); }
+    .diff-row[data-kind="added"] > div:last-child { background: color-mix(in oklab, var(--diff-in) 14%, transparent); }
+    /* A whole paragraph in or out: the tint says it, so the words skip their own box. */
+    .diff-row[data-kind="removed"] del { background: none; padding: 0; }
+    .diff-row[data-kind="added"] .author-ins { background: none; box-shadow: none; padding: 0; }
+    /* The − and + as small tinted badges: told apart by shape as well as colour. */
+    .diff-row .sign:not(:empty) { display: grid; place-items: center; width: 16px; height: 16px; top: 10px; left: 18px; border-radius: 5px; font-size: 13px; font-weight: 700; line-height: 1; }
+    .diff-row > div:first-child .sign:not(:empty) { color: var(--diff-out); background: color-mix(in oklab, var(--diff-out) 18%, transparent); }
+    .diff-row > div:last-child .sign:not(:empty) { color: var(--diff-in); background: color-mix(in oklab, var(--diff-in) 18%, transparent); }
+
+    /* The summary and the Split / Unified switch, above the columns. */
+    .diff-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px 12px 22px; border-bottom: 1px solid var(--line); }
+    .diff-sum { flex: 1 1 auto; margin: 0; font-weight: 600; }
+    .diff-words { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: .93em; }
+    .diff-words .n-add { color: var(--diff-in); }
+    .diff-words .n-del { color: var(--diff-out); }
+    .diff-words .blocks { display: inline-flex; gap: 2px; margin-left: 2px; }
+    .diff-words .blocks i { width: 8px; height: 8px; border-radius: 2px; background: var(--line-strong); }
+    .diff-words .blocks i.in { background: var(--diff-in); }
+    .diff-words .blocks i.out { background: var(--diff-out); }
+    .diff-tools { display: inline-flex; align-items: center; gap: 8px; }
+    .diff-nav { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--hover); }
+    .diff-nav button { display: grid; place-items: center; width: 30px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease, transform 120ms var(--ease-out); }
+    .diff-nav button:active { transform: scale(0.92); }
+    @media (hover: hover) and (pointer: fine) { .diff-nav button:hover { background: var(--selected); color: var(--ink); } }
+    /* The change you jumped to: a brief ring, so your eye lands on it. */
+    .diff-row[data-flash] { animation: diff-flash 1100ms var(--ease-out); }
+    .diff-row { scroll-margin: 140px; }
+    .diff-view { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--hover); }
+    .diff-view button { padding: 5px 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: .93em; font-weight: 600; cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease; }
+    .diff-view button[aria-pressed="true"] { background: var(--selected); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
+    .diff-bar + .diff-cols { border-radius: 0; }
+
+    /* Unified: each change as the old paragraph just above the new one. */
+    .diff[data-view="unified"] .diff-cols { display: none; }
+    .diff[data-view="unified"] .diff-row { grid-template-columns: 1fr; }
+    .diff[data-view="unified"] .diff-row > div + div { border-left: 0; }
+    .diff[data-view="unified"] .diff-row.same > div + div { display: none; }
+    .diff[data-view="unified"] .diff-row[data-kind="changed"] > div:first-child,
+    .diff[data-view="unified"] .diff-row[data-kind="formatting"] > div:first-child { padding-bottom: 8px; }
+    .diff[data-view="unified"] .diff-row[data-kind="added"] > div:first-child,
+    .diff[data-view="unified"] .diff-row[data-kind="removed"] > div:last-child { display: none; }
+    @media (max-width: 720px) {
+      .diff-view { display: none; }
+      .diff-sum { flex-basis: 100%; }
+      .diff-row[data-kind="added"] > div:first-child, .diff-row[data-kind="removed"] > div:last-child { display: none; }
+    }
+  }
+}
+@keyframes diff-flash { from { box-shadow: inset 0 0 0 2px var(--accent); } }
