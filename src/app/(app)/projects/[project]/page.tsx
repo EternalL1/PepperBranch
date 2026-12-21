@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
-import { getProject } from '@/lib/data';
+import { getDocumentPreviews, getProject } from '@/lib/data';
 import { listProjects as sampleProjects } from '@/lib/demo';
 import { ProjectTabs } from './ProjectTabs';
 
@@ -57,6 +57,7 @@ async function ProjectCrumbs({ params }: Props) {
 
 async function ProjectBody({ params }: Props) {
   const project = await load(params);
+  const previews = await getDocumentPreviews(project);
   return (
     <>
       <div className="page-head">
@@ -73,7 +74,7 @@ async function ProjectBody({ params }: Props) {
           </div>
         )}
       </div>
-      <ProjectTabs project={project} />
+      <ProjectTabs project={project} previews={previews} />
     </>
   );
 }

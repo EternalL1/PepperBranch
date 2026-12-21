@@ -6,7 +6,9 @@ import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/app/EmptyState';
 import { toast } from '@/components/app/Toaster';
 import { colour, hasContent, type Project } from '@/lib/demo';
+import type { DocumentPreview } from '@/lib/data';
 import { setMergePolicy } from '../actions';
+import { DocCard } from './DocCard';
 import './project.css';
 
 const TABS = [
@@ -22,11 +24,12 @@ type Tab = (typeof TABS)[number][0];
  * is kept on this page only (demo data); it decides whether Reviews has a
  * queue, as in the mockup.
  */
-export function ProjectTabs({ project }: { project: Project }) {
+export function ProjectTabs({ project, previews = {} }: { project: Project; previews?: Record<string, DocumentPreview> }) {
   // ?tab=reviews opens a tab directly (the owner's review links back to it).
   const asked = useSearchParams().get('tab');
   const [tab, setTab] = useState<Tab>(TABS.some(([id]) => id === asked) ? (asked as Tab) : 'docs');
   const [policy, setPolicyState] = useState(project.policy);
+  const [byName, setByName] = useState(false);
   // Your own projects save the choice; the sample ones only change on this page.
   async function setPolicy(next: Project['policy']) {
     const before = policy;
@@ -73,9 +76,24 @@ export function ProjectTabs({ project }: { project: Project }) {
       </nav>
 
       {tab === 'docs' && (
-        <section className="card" role="tabpanel" id="panel-docs" aria-labelledby="tab-docs">
-          <div className="card-h">
+        <section className={project.documents.length ? 'docs-panel' : 'card'} role="tabpanel" id="panel-docs" aria-labelledby="tab-docs">
+          <div className={project.documents.length ? 'docs-h' : 'card-h'}>
             <h2>Documents</h2>
+            {project.documents.length > 1 && (
+              <button
+                type="button"
+                className="sort-btn"
+                aria-pressed={byName}
+                aria-label={byName ? 'Sorted A to Z. Sort by last changed' : 'Sorted by last changed. Sort A to Z'}
+                title={byName ? 'Sort by last changed' : 'Sort A to Z'}
+                onClick={() => setByName((v) => !v)}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 10 6.5 3 10 10M4.2 7.6h4.6M3.5 14h6.5l-6.5 7h6.5M17 4v16m0 0-3.5-3.5M17 20l3.5-3.5" />
+                </svg>
+                <span>{byName ? 'A–Z' : 'Last changed'}</span>
+              </button>
+            )}
           </div>
           {project.documents.length === 0 && project.live ? (
             <EmptyState
@@ -102,22 +120,16 @@ export function ProjectTabs({ project }: { project: Project }) {
               Start one blank or upload something you’ve written. Everyone in {project.name} can then start their own draft of it.
             </EmptyState>
           ) : (
-            <ul className="rows">
-              {project.documents.map((d) => (
-                <li key={d.id} className={d.lastBy ? colour(d.lastBy) : undefined}>
-                  <div className="grow">
-                    {project.live || hasContent(project.id, d.id) ? (
-                      <Link className="title" href={`/projects/${project.id}/${d.id}`}>
-                        {d.title}
-                      </Link>
-                    ) : (
-                      <span className="title">{d.title}</span>
-                    )}
-                    <span className="meta">{d.lastChange}</span>
-                  </div>
-                  <span className="drafts">{d.drafts === 0 ? 'No drafts' : `${d.drafts} open ${d.drafts === 1 ? 'draft' : 'drafts'}`}</span>
-                  <span className="when">{d.when}</span>
-                </li>
+            <ul className="doc-grid">
+              {(byName ? [...project.documents].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })) : project.documents).map((d) => (
+                <DocCard
+                  key={d.id}
+                  doc={d}
+                  href={project.live || hasContent(project.id, d.id) ? `/projects/${project.id}/${d.id}` : null}
+                  preview={previews[d.id]}
+                  members={project.members.length}
+                  colourClass={d.lastBy ? colour(d.lastBy) : undefined}
+                />
               ))}
             </ul>
           )}

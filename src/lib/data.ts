@@ -70,6 +70,33 @@ export async function getProject(id: string, { invite = true }: { invite?: boole
   return project;
 }
 
+/** A document card's first page: its opening paragraphs, and whether it's a Word file. */
+export type DocumentPreview = { blocks: Doc; file: boolean };
+
+/** How much of each document a card shows; the rest is off the bottom of its little page. */
+const PREVIEW_BLOCKS = 12;
+
+/**
+ * The newest main version of each of the project's documents, cut to what its
+ * card shows. Sample projects have none; their cards show a sketch instead.
+ */
+export async function getDocumentPreviews(project: Project): Promise<Record<string, DocumentPreview>> {
+  if (!project.live || !project.documents.length) return {};
+  const supabase = await createClient();
+  const rows = await Promise.all(
+    project.documents.map((d) =>
+      supabase.from('versions').select('content, file').eq('document_id', d.id).is('draft_id', null).order('number', { ascending: false }).limit(1).maybeSingle(),
+    ),
+  );
+  const out: Record<string, DocumentPreview> = {};
+  rows.forEach(({ data }, i) => {
+    if (!data) return;
+    const blocks = (data.content as Doc).slice(0, PREVIEW_BLOCKS).map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, text: r.text.slice(0, 400) })) }));
+    out[project.documents[i].id] = { blocks, file: !!data.file };
+  });
+  return out;
+}
+
 export type MainVersion = {
   id: string;
   number: number;
@@ -145,6 +172,8 @@ export type LiveDraft = {
      * newest upload, else the main version you started from.
      */
     file: { download: string } | null;
+    /** Your Google Docs copy of the draft, and whether it still has the draft's newest text. */
+    google: { file: string; current: boolean } | null;
   };
 };
 
@@ -162,7 +191,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
   if (!user) return undefined;
   const { data: d, error } = await supabase
     .from('drafts')
-    .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id')
+    .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, google_file, google_from')
     .eq('id', draftId)
     .eq('document_id', documentId)
     .maybeSingle();
@@ -178,6 +207,8 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
   ]);
   if (!base) throw new Error('Couldn’t load the version this draft started from');
   const content = (d.working as Doc | null) ?? ((latest?.content as Doc | undefined) ?? []);
+  // The Word file of the draft as it stands: your newest upload, else where it started.
+  const download = base.file ? ((versions ?? []).find((v) => v.id === d.head_version_id && v.file)?.id ?? (d.base_version_id as string)) : null;
   return {
     project: found.project,
     document: found.document,
@@ -189,7 +220,8 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
       startedFrom: base.number as number,
       content,
       versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: when(v.created_at as string) })),
-      file: base.file ? { download: (versions ?? []).find((v) => v.id === d.head_version_id && v.file)?.id ?? (d.base_version_id as string) } : null,
+      file: download ? { download } : null,
+      google: d.google_file ? { file: d.google_file as string, current: d.google_from === download } : null,
     },
   };
 }

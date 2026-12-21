@@ -5,9 +5,10 @@
  * and macOS), with Apple's system type and one restrained accent. Documents
  * keep a serif, so the writing still reads like a paper.
  *
- * One colour per person: a member's changes, highlights and choices are
- * always drawn in their colour. Neither side of a conflict is "wrong", so
- * no red/green.
+ * One colour per person: a member's highlights and choices in a conflict
+ * are drawn in their colour; neither side is "wrong", so no red/green there.
+ * The changes view is the exception: added is green and removed red, as on
+ * GitHub, always with a + or − badge so colour is never the only sign.
  *
  * Use: import this file once (e.g. from app/globals.css). The @theme block
  * maps the tokens to Tailwind v4 utilities (bg-surface, text-muted,
@@ -76,7 +77,8 @@
 
   /* Changes: author colour first; these are the fallbacks */
   --ins: rgba(255, 214, 10, 0.4);
-  --del: #9c3f26;
+  --add: #1a7f37; /* changes view: what went in */
+  --del: #cf222e; /* and what came out */
   --danger: #c4001a;
   --ok-bg: rgba(52, 199, 89, 0.16);
   --ok-ink: #165c2c;
@@ -94,43 +96,45 @@
 }
 
 :root[data-theme="dark"]:not(:has([data-page-theme="light"])) {
-  --bg: #16130f;
+  /* Neutral, cool dark after GitHub's: near-black canvas, panels a step lighter, hairline borders.
+     A faint blue glow at the top keeps a little depth behind the glass without tinting the text. */
+  --bg: #0d1117;
   --backdrop:
-    radial-gradient(60% 50% at 12% 0%, rgba(122, 90, 58, 0.42), transparent 70%),
-    radial-gradient(50% 45% at 92% 12%, rgba(66, 76, 92, 0.45), transparent 70%),
-    radial-gradient(70% 50% at 50% 105%, rgba(98, 66, 42, 0.4), transparent 70%),
-    #16130f;
-  --surface: rgba(120, 110, 98, 0.26);
-  --surface-strong: rgba(58, 53, 47, 0.86);
-  --surface-solid: #2c2823;
-  --field: rgba(0, 0, 0, 0.22);
-  --glass-edge: rgba(255, 255, 255, 0.14);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 60px -24px rgba(0, 0, 0, 0.7);
-  --ink: #f5f5f7;
-  --muted: #cdc6bc;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.2);
-  --primary: #f5f5f7;
+    radial-gradient(70% 45% at 50% -8%, rgba(56, 139, 253, 0.1), transparent 70%),
+    radial-gradient(45% 40% at 100% 0%, rgba(110, 118, 129, 0.12), transparent 70%),
+    #0d1117;
+  --surface: rgba(21, 27, 35, 0.78);
+  --surface-strong: rgba(21, 27, 35, 0.94);
+  --surface-solid: #151b23;
+  --field: rgba(1, 4, 9, 0.45);
+  --glass-edge: rgba(240, 246, 252, 0.1);
+  --shadow: 0 0 0 1px rgba(1, 4, 9, 0.4), 0 16px 48px -16px rgba(1, 4, 9, 0.85);
+  --ink: #f0f6fc;
+  --muted: #9198a1;
+  --line: rgba(240, 246, 252, 0.1);
+  --line-strong: rgba(240, 246, 252, 0.2);
+  --primary: #f0f6fc;
   --primary-hover: #ffffff;
-  --on-primary: #1d1d1f;
-  --accent: #7cc0ff;
-  --accent-hover: #a3d2ff;
-  --on-accent: #0b1f33;
-  --ring: rgba(124, 192, 255, 0.32);
-  --hover: rgba(255, 255, 255, 0.08);
-  --selected: rgba(255, 255, 255, 0.2);
+  --on-primary: #0d1117;
+  --accent: #58a6ff;
+  --accent-hover: #79b8ff;
+  --on-accent: #0d1117;
+  --ring: rgba(88, 166, 255, 0.4);
+  --hover: rgba(177, 186, 196, 0.12);
+  --selected: rgba(177, 186, 196, 0.2);
   --ins: rgba(255, 214, 10, 0.26);
-  --del: #ffb29c;
-  --danger: #ff958c;
-  --ok-bg: rgba(48, 209, 88, 0.16);
-  --ok-ink: #a8f0bb;
-  --author-1: #e2b2f8;
-  --author-2: #70d7e8;
-  --author-3: #ffb35c;
-  --author-4: #bdbbff;
-  --author-5: #ffa8d0;
-  --author-6: #ddc29f;
-  --on-author: #1d1d1f;
+  --add: #3fb950;
+  --del: #f85149;
+  --danger: #ff7b72;
+  --ok-bg: rgba(46, 160, 67, 0.18);
+  --ok-ink: #7ee2a8;
+  --author-1: #d2a8ff;
+  --author-2: #56d4dd;
+  --author-3: #ffa657;
+  --author-4: #a5a5ff;
+  --author-5: #ff9bce;
+  --author-6: #d9b991;
+  --on-author: #0d1117;
   color-scheme: dark;
 }
 
@@ -176,6 +180,8 @@
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
   --color-selected: var(--selected);
+  --color-add: var(--add);
+  --color-del: var(--del);
   --color-danger: var(--danger);
   --color-ok-bg: var(--ok-bg);
   --color-ok-ink: var(--ok-ink);
