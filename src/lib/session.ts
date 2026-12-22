@@ -6,7 +6,7 @@ import { getClaimedUser } from './supabase/user';
 /*
  * Who's signed in.
  *
- * With Supabase set up (see .env.example), the session is Supabase's: its
+ * With Supabase set up (see the README), the session is Supabase's: its
  * cookie is checked on every call (supabase/user.ts), and renewed by proxy.ts.
  *
  * Without it, a STAND-IN keeps the app usable: a cookie holding the email you
