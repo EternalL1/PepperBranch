@@ -1,6 +1,6 @@
 'use client';
 
-import { assemble, partsOf, plan, readIndex } from '@/lib/docx/parts';
+import { assemble, partsOf, plan, readIndex, wholePart } from '@/lib/docx/parts';
 
 /**
  * Where a version's Word file's parts are kept in this browser between visits.
@@ -66,11 +66,11 @@ async function inParts(src: string): Promise<Uint8Array> {
   const index = readIndex(tail);
   if (!index) throw new Error('The file’s index couldn’t be read.');
 
-  // A kept part must be exactly its size; anything else (a write cut short) is downloaded again.
+  // A kept part must be whole; one cut short (a write that didn't finish) is downloaded again.
   const have = await Promise.all(
     index.parts.map(async (p) => {
       const b = await kept(`part ${p.key}`);
-      if (b && b.length === p.end - p.start) return b;
+      if (b && wholePart(b, p.key)) return b;
       if (b) void cache.delete(local(`part ${p.key}`));
       return undefined;
     }),

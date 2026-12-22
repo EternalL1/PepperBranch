@@ -108,6 +108,19 @@ export function assemble(index: ZipIndex, bytes: Uint8Array[]): Uint8Array {
   return out;
 }
 
+/**
+ * Whether `bytes` hold all of a part (`key`): its local header, then all its
+ * compressed data. Measured from its own header, not from where it sits in a
+ * file, because the same part can carry a longer header in another version's
+ * file. False for a part cut short, so it's downloaded again.
+ */
+export function wholePart(bytes: Uint8Array, key: string): boolean {
+  if (bytes.length < 30 || u32(bytes, 0) !== 0x04034b50) return false;
+  const size = Number(key.split('|').at(-3));
+  if (!Number.isFinite(size) || size === 0xffffffff) return true; // Zip64: its size isn't in the key, so trust it.
+  return bytes.length >= 30 + u16(bytes, 26) + u16(bytes, 28) + size;
+}
+
 /** A part's bytes in a whole file, by key. */
 export function partsOf(file: Uint8Array, index = readIndex(file)): Map<string, Uint8Array> | null {
   if (!index) return null;
