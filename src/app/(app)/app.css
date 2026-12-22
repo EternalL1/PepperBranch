@@ -154,8 +154,26 @@
     .diff-row .sign { position: absolute; left: 22px; top: 8px; color: var(--muted); font-size: 14px; width: 12px; }
     .diff-row .doc { font-size: 18px; }
     .diff-row.same .doc { color: var(--muted); }
-    .diff-flag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 22px 18px; padding: 12px 16px; border-radius: 16px; background: color-mix(in oklab, var(--pc) 12%, transparent); border: 1px solid color-mix(in oklab, var(--pc) 35%, transparent); }
-    .diff-flag > span:not(.av) { flex: 1 1 260px; }
+    /* A conflict as a note from the other person, anchored under the sentence you both changed (a small
+       notch points up at your draft's side). Their colour stays on the picture and the quote's bar, so the
+       card reads the same in light and dark. */
+    .diff-flag { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px 14px; margin: 4px 22px 20px; padding: 14px 16px 14px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--selected); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 12px 32px -14px rgb(0 0 0 / .3); }
+    .diff-flag::before { content: ''; position: absolute; top: -6px; left: calc(50% + 20px); width: 10px; height: 10px; background: inherit; border: solid var(--line); border-width: 1px 0 0 1px; border-radius: 3px 0 0 0; transform: rotate(45deg); }
+    .diff-flag .flag-who { position: relative; align-self: start; }
+    .diff-flag .flag-who .av { width: 36px; height: 36px; font-size: 15px; }
+    .diff-flag .flag-badge { position: absolute; right: -4px; bottom: -4px; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 5px; background: var(--surface-solid); box-shadow: 0 0 0 1.5px var(--selected); }
+    .diff-flag .flag-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .diff-flag .flag-top { display: flex; align-items: baseline; gap: 10px; }
+    .diff-flag .flag-top b { overflow: hidden; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; text-overflow: ellipsis; }
+    .diff-flag .flag-when { flex: none; color: var(--muted); font-size: 13px; }
+    .diff-flag .flag-msg { color: var(--muted); font-size: .93em; }
+    .diff-flag .flag-quote { display: block; margin-top: 6px; padding: 2px 0 2px 12px; border-left: 3px solid var(--pc); color: var(--ink); font-size: 17px; line-height: 1.45; text-wrap: pretty; quotes: '“' '”'; }
+    .diff-flag .flag-go { white-space: nowrap; }
+    @media (max-width: 720px) {
+      .diff-flag { grid-template-columns: auto 1fr; margin-inline: 12px; }
+      .diff-flag::before { left: 28px; }
+      .diff-flag .flag-go { grid-column: 1 / -1; justify-self: stretch; justify-content: center; }
+    }
     .diff-flag { scroll-margin: 120px; }
     .diff-flag:focus { outline: none; }
     /* Arrived at from the conflict pill: a ring in the other person's colour swells and fades, once. */
