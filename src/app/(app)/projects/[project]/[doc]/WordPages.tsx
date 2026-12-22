@@ -1,19 +1,17 @@
 'use client';
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { loadWordFile } from './wordFile';
 import type { Mark } from './wordMarks';
 import './word.css';
 
 type State = 'loading' | 'ready' | 'failed';
 
-/** Files already fetched this visit, by address, so each loads once. */
+/** Files already loaded this visit, by address, so each loads once. */
 const files = new Map<string, Promise<Uint8Array>>();
 function load(src: string): Promise<Uint8Array> {
   if (!files.has(src)) {
-    const p = fetch(src).then(async (res) => {
-      if (!res.ok) throw new Error(`${res.status}`);
-      return new Uint8Array(await res.arrayBuffer());
-    });
+    const p = loadWordFile(src);
     p.catch(() => files.delete(src));
     files.set(src, p);
   }

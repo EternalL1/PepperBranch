@@ -1,0 +1,109 @@
+/**
+ * A .docx is a zip: its parts (the text, styles, each font and picture) sit
+ * one after another, with an index at the end listing each part's name,
+ * checksum and position. Versions of one paper share most parts byte for byte
+ * (Google Docs embeds ~2 MB of fonts in every export), so the browser reads
+ * just the index, downloads only the parts it hasn't seen, and puts the file
+ * back together from them. See wordFile.ts.
+ *
+ * Only plain zips are read this way. Anything else (zip64, an index that
+ * doesn't fit in the bytes given) gives null, and the whole file is fetched.
+ */
+
+export interface Part {
+  /** Name and checksum: the same key means the same bytes. */
+  key: string;
+  /** Where the part (its local header, data and any data descriptor) sits in the file. */
+  start: number;
+  end: number;
+  /** Where its entry sits in `directory`. */
+  record: number;
+}
+
+export interface ZipIndex {
+  /** In file order. */
+  parts: Part[];
+  /** The central directory, copied. */
+  directory: Uint8Array;
+  /** The end record (with any comment), copied. */
+  end: Uint8Array;
+}
+
+const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
+const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const put32 = (b: Uint8Array, o: number, v: number) => {
+  b[o] = v & 0xff;
+  b[o + 1] = (v >>> 8) & 0xff;
+  b[o + 2] = (v >>> 16) & 0xff;
+  b[o + 3] = (v >>> 24) & 0xff;
+};
+const decoder = new TextDecoder();
+
+/** Reads the index from the file's last bytes (`tail`), or the whole file. */
+export function readIndex(tail: Uint8Array): ZipIndex | null {
+  // The end record: 22 bytes plus a comment of up to 64 KB, at the very end.
+  let e = -1;
+  for (let i = tail.length - 22; i >= Math.max(0, tail.length - 22 - 0xffff); i--) {
+    if (u32(tail, i) === 0x06054b50 && i + 22 + u16(tail, i + 20) === tail.length) {
+      e = i;
+      break;
+    }
+  }
+  if (e < 0) return null;
+  const count = u16(tail, e + 10);
+  const size = u32(tail, e + 12);
+  const offset = u32(tail, e + 16);
+  if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff) return null; // zip64
+  const at = e - size; // The directory sits right before the end record.
+  if (at < 0) return null;
+  const directory = tail.slice(at, e);
+
+  const parts: Part[] = [];
+  for (let r = 0; r < directory.length; ) {
+    if (r + 46 > directory.length || u32(directory, r) !== 0x02014b50) return null;
+    const n = u16(directory, r + 28);
+    const name = decoder.decode(directory.subarray(r + 46, r + 46 + n));
+    const key = [name, u32(directory, r + 16), u32(directory, r + 20), u32(directory, r + 24), u16(directory, r + 10)].join('|');
+    parts.push({ key, start: u32(directory, r + 42), end: 0, record: r });
+    r += 46 + n + u16(directory, r + 30) + u16(directory, r + 32);
+  }
+  if (parts.length !== count) return null;
+  parts.sort((a, b) => a.start - b.start);
+  parts.forEach((p, i) => (p.end = i + 1 < parts.length ? parts[i + 1].start : offset));
+  if (parts.some((p) => p.end <= p.start)) return null;
+  return { parts, directory, end: tail.slice(e) };
+}
+
+/**
+ * The byte ranges to download for the parts missing, as few as possible:
+ * parts close together (within `gap` bytes) come in one request.
+ */
+export function plan(missing: Part[], gap = 64 * 1024): { from: number; to: number; parts: Part[] }[] {
+  const runs: { from: number; to: number; parts: Part[] }[] = [];
+  for (const p of [...missing].sort((a, b) => a.start - b.start)) {
+    const last = runs.at(-1);
+    if (last && p.start - last.to <= gap) {
+      last.to = p.end;
+      last.parts.push(p);
+    } else runs.push({ from: p.start, to: p.end, parts: [p] });
+  }
+  return runs;
+}
+
+/** Puts the file back together from its parts (`bytes`, in `index.parts` order). */
+export function assemble(index: ZipIndex, bytes: Uint8Array[]): Uint8Array {
+  const body = bytes.reduce((n, b) => n + b.length, 0);
+  const out = new Uint8Array(body + index.directory.length + index.end.length);
+  const directory = index.directory.slice();
+  let at = 0;
+  index.parts.forEach((p, i) => {
+    out.set(bytes[i], at);
+    put32(directory, p.record + 42, at);
+    at += bytes[i].length;
+  });
+  out.set(directory, at);
+  const end = index.end.slice();
+  put32(end, 16, at);
+  out.set(end, at + directory.length);
+  return out;
+}

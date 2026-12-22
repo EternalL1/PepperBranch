@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
+import { ForgetWordFiles } from './ForgetWordFiles';
 
 export const metadata: Metadata = { title: 'Signed out · vDocs' };
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: 'Signed out · vDocs' };
 export default function SignedOutPage() {
   return (
     <main className="min-h-svh max-w-[640px]! items-center justify-center gap-0! py-10! text-center">
+      <ForgetWordFiles />
       <AuthorRing className="mb-11 w-[min(240px,58vw)]">
         <RingLogo />
       </AuthorRing>
