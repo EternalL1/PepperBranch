@@ -2,30 +2,29 @@
 
 import { type ReactNode, useState } from 'react';
 import type { Mark } from './wordMarks';
-import { WordRender } from './WordPages';
+import { STAGES, type State, WordRender, WordWait } from './WordPages';
 
 type Side = { src: string; label: string; marks: Mark[] };
-type State = 'loading' | 'ready' | 'failed';
 
 /**
  * A comparison as the two Word files' real pages side by side, each scrolling
  * on its own, with the changed paragraphs marked. The arrows (DiffTools) line
- * both sides up on each change. Until both files are drawn, or if either
- * can't be, `children` (the text comparison) shows instead.
+ * both sides up on each change. While they load, a card says how far they've
+ * got; if either can't be shown, `children` (the text comparison) shows instead.
  */
 export function WordDiff({ before, after, children }: { before: Side; after: Side; children: ReactNode }) {
-  const [left, setLeft] = useState<State>('loading');
-  const [right, setRight] = useState<State>('loading');
+  const [left, setLeft] = useState<State>('getting');
+  const [right, setRight] = useState<State>('getting');
   const ready = left === 'ready' && right === 'ready';
   const failed = left === 'failed' || right === 'failed';
+  // Both sides go through the same steps; the card follows the one further behind.
+  const at = Math.min(STAGES.indexOf(left), STAGES.indexOf(right));
   return (
     <>
       {!ready && !failed && (
-        <p className="meta word-loading" role="status">
-          Loading the Word files’ pages…
-        </p>
+        <WordWait title="Comparing the versions" steps={['Getting both Word files', 'Laying out their pages', 'Marking what changed']} at={at} />
       )}
-      {!ready && children}
+      {failed && children}
       <div className="word-cols" hidden={!ready}>
         <div className="word-col before">
           <WordRender src={before.src} label={before.label} hidden={!ready} onState={setLeft} marks={before.marks} side="before" />

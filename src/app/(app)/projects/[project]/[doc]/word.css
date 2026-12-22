@@ -27,8 +27,14 @@
   display: inline;
   max-width: none;
 }
-.word-loading {
-  margin: 0 0 12px;
+/* Where the pages will be, while they load (WordWait): the card sits near the top, so it's seen
+   without scrolling, and the space keeps the page from jumping when the pages arrive. */
+.word-wait {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: min(70vh, 640px);
+  padding-top: clamp(24px, 8vh, 72px);
 }
 
 /* Two versions' real pages side by side (WordDiff): each side scrolls on its own; the arrows line them up. */
