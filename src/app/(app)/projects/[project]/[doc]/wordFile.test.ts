@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readIndex } from '@/lib/docx/parts';
 import { keepWordFile, loadWordFile, WORD_CACHE } from './wordFile';
@@ -41,7 +41,36 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** Storage, for one file: its download link, then range requests. Records the ranges asked for. */
+function storage(file: Uint8Array) {
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
+    if (u.endsWith('&link')) return Response.json({ url: 'https://storage/file' });
+    const range = (init?.headers as Record<string, string>).Range;
+    asked.push(range);
+    if (range.startsWith('bytes=-')) return new Response(file.slice(-Number(range.slice('bytes=-'.length))) as BlobPart, { status: 206 });
+    const [from, to] = range.slice('bytes='.length).split('-').map(Number);
+    return new Response(file.slice(from, to + 1) as BlobPart, { status: 206 });
+  });
+  return asked;
+}
+
 describe('keeping Word files in the browser', () => {
+  it('uses a part kept from another file, even with a longer header there', async () => {
+    // Word can save the same font with an extra field in one file and not the other: same part, other length.
+    const mtime = new Date('2026-01-01');
+    const a = zipSync({ 'word/document.xml': strToU8('<w:document>A</w:document>'), 'word/fonts/font1.odttf': [font, { level: 0, extra: { 0x5455: new Uint8Array(5) } }] }, { mtime });
+    const b = zipSync({ 'word/document.xml': strToU8('<w:document>B</w:document>'), 'word/fonts/font1.odttf': [font, { level: 0 }] }, { mtime });
+    expect(readIndex(a)!.parts[1].key).toBe(readIndex(b)!.parts[1].key);
+    await keepWordFile(new File([a as BlobPart], 'a.docx'), src(1));
+    const asked = storage(b);
+    const got = await loadWordFile(src(2));
+    const text = readIndex(b)!.parts[0];
+    expect(asked).toEqual([`bytes=-${64 * 1024}`, `bytes=${text.start}-${text.end - 1}`]); // The index and the text, not the font.
+    expect(unzipSync(got)).toEqual(unzipSync(b));
+    expect(cache.names('part')).toHaveLength(3); // The font, kept once, and both texts.
+  });
+
   it('keeps only the newest versions, and the parts they use', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     for (let n = 0; n < 22; n++) {
@@ -68,14 +97,7 @@ describe('keeping Word files in the browser', () => {
     const url = new URL(`/word-parts/${encodeURIComponent(`part ${text.key}`)}`, 'http://localhost').href;
     cache.store.get(url)!.body = cache.store.get(url)!.body.slice(0, 10); // A write that didn't finish.
 
-    const asked: string[] = [];
-    vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
-      if (u.endsWith('&link')) return Response.json({ url: 'https://storage/file' });
-      const range = (init?.headers as Record<string, string>).Range;
-      asked.push(range);
-      const [from, to] = range.slice('bytes='.length).split('-').map(Number);
-      return new Response(file.slice(from, to + 1) as BlobPart, { status: 206 });
-    });
+    const asked = storage(file);
     expect(await loadWordFile(src(1))).toEqual(file);
     expect(asked).toEqual([`bytes=${text.start}-${text.end - 1}`]); // Only that part, not the index or the font.
     expect(cache.store.get(url)!.body.length).toBe(text.end - text.start); // And kept whole this time.
