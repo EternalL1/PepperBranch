@@ -213,15 +213,15 @@ export function DraftUpload({
         </section>
       )}
 
+      {/* One Update button, at the top; this says when it's worth pressing. */}
       {copy && edited && !busy && (
         <section className="notice">
           <div>
             <h2>Your Google Doc has new edits</h2>
-            <p className="meta m-0">They aren’t in your draft yet. Bring them back to see what changed.</p>
+            <p className="meta m-0">
+              They aren’t in your draft yet. Use <strong>Update from Google Docs</strong> to bring them in and see what changed.
+            </p>
           </div>
-          <button type="button" className="btn primary ml-auto shrink-0 self-center" onClick={update}>
-            Update from Google Docs
-          </button>
         </section>
       )}
 
@@ -231,7 +231,8 @@ export function DraftUpload({
         </p>
       )}
 
-      {(busy || error || back) && (
+      {/* "Connected, now open it" is stale once you have a copy. */}
+      {(busy || error || (back && !(copy && back.ok))) && (
         <p className={busy || back?.ok ? 'meta m-0' : 'alert m-0'} role={busy || back?.ok ? 'status' : 'alert'}>
           {busy ? `${busy === 'your Google Doc' ? 'Bringing back' : 'Uploading'} ${busy} and comparing it with your draft…` : error || back?.text}
         </p>
@@ -247,7 +248,7 @@ export function DraftUpload({
                 <>
                   <p className="meta m-0 mb-3">
                     {copy
-                      ? 'Edit your copy in Google Docs, then bring it back here. Google saves as you type.'
+                      ? 'Edit your copy in Google Docs; Google saves as you type. Then use Update from Google Docs, at the top.'
                       : draft.google
                         ? 'Your draft changed since you last opened it in Google Docs, so it opens as a new copy with the newest text.'
                         : 'Makes a copy of your draft in your Google Drive and opens it.'}
@@ -261,11 +262,6 @@ export function DraftUpload({
                         Open in Google Docs
                       </button>
                     </form>
-                    {copy && (
-                      <button type="button" className="btn small primary" disabled={!!busy} onClick={update}>
-                        Update from Google Docs
-                      </button>
-                    )}
                   </div>
                   <p className="meta m-0 mt-3">
                     {google.account.email ? `Connected as ${google.account.email}. ` : 'Google Drive is connected. '}

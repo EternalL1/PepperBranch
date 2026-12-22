@@ -7,6 +7,7 @@ import { getMyDraft } from '@/lib/data';
 import { getGoogleAccount, hasGoogle } from '@/lib/google';
 import { createClient } from '@/lib/supabase/server';
 import { BlockView } from '../../MainDocument';
+import { WordPages } from '../../WordPages';
 import { DraftEditor } from './DraftEditor';
 import { DraftUpload } from './DraftUpload';
 
@@ -60,12 +61,19 @@ async function Body({ load }: { load: ReturnType<typeof loadDraft> }) {
     const google = hasGoogle ? { account: await getGoogleAccount(await createClient()) } : null;
     return (
       <DraftUpload ids={{ project: project.id, document: document.id }} draft={draft} documentHref={documentHref} google={google}>
-        <article className="sheet" aria-label={`${draft.name}, your draft`}>
-          <p className="doc-title">{document.title}</p>
-          {draft.content.map((b) => (
-            <BlockView key={b.id} block={b} />
-          ))}
-        </article>
+        {/* Its real pages, like the main document's; the plain text if they can't be drawn. */}
+        <WordPages
+          src={`${documentHref}/download?version=${draft.file.download}`}
+          label={`${draft.name}, your draft`}
+          fallback={
+            <article className="sheet" aria-label={`${draft.name}, your draft`}>
+              <p className="doc-title">{document.title}</p>
+              {draft.content.map((b) => (
+                <BlockView key={b.id} block={b} />
+              ))}
+            </article>
+          }
+        />
       </DraftUpload>
     );
   }
