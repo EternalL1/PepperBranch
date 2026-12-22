@@ -15,6 +15,16 @@ const pending = new Map<string, Promise<Uint8Array>>();
 const TAIL = 64 * 1024;
 
 /**
+ * How many versions' files are kept. Enough for a comparison (main, your
+ * draft, where it started) and recent visits; older ones are let go, and
+ * with them any part no kept version uses, so storage doesn't keep growing.
+ */
+const KEEP_VERSIONS = 20;
+
+/** When an index was kept, so the oldest go first. */
+const KEPT_AT = 'x-kept-at';
+
+/**
  * A version's Word file, downloading only the parts (fonts, pictures, text)
  * this browser doesn't already have from another version. `src` is the
  * download route for one version; a version's file never changes. If the
@@ -56,7 +66,15 @@ async function inParts(src: string): Promise<Uint8Array> {
   const index = readIndex(tail);
   if (!index) throw new Error('The file’s index couldn’t be read.');
 
-  const have = await Promise.all(index.parts.map((p) => kept(`part ${p.key}`)));
+  // A kept part must be exactly its size; anything else (a write cut short) is downloaded again.
+  const have = await Promise.all(
+    index.parts.map(async (p) => {
+      const b = await kept(`part ${p.key}`);
+      if (b && b.length === p.end - p.start) return b;
+      if (b) void cache.delete(local(`part ${p.key}`));
+      return undefined;
+    }),
+  );
   // From here to the downloads starting, no waiting: so another file sees these parts as pending.
   const bytes: (Uint8Array | Promise<Uint8Array>)[] = have.map((b, i) => b ?? pending.get(index.parts[i].key) ?? new Uint8Array(0));
   const missing = index.parts.filter((p, i) => !have[i] && !pending.has(p.key));
@@ -78,7 +96,7 @@ async function inParts(src: string): Promise<Uint8Array> {
   }
   const parts = await Promise.all(bytes);
   // Only a set version's file never changes; the newest main version's does.
-  if (/[?&]version=/.test(src)) void keep(indexKey, tail);
+  if (/[?&]version=/.test(src) && !(await cache.match(local(indexKey)))) void keepIndex(cache, indexKey, tail).then(() => prune(cache));
   return assemble(index, parts);
 }
 
@@ -116,15 +134,55 @@ export async function keepWordFile(file: File, src?: string): Promise<void> {
     const parts = partsOf(bytes);
     if (!parts) return;
     const cache = await caches.open(WORD_CACHE);
-    // Its index too, under the version it's about to be (`src`): exactly the tail storage would send.
-    if (src && /[?&]version=/.test(src)) await cache.put(local(`index ${src}`), new Response(bytes.slice(-TAIL) as BlobPart));
     await Promise.all(
       [...parts].map(async ([key, bytes]) => {
         if (!(await cache.match(local(`part ${key}`)))) await cache.put(local(`part ${key}`), new Response(bytes as BlobPart));
       }),
     );
+    // Then its index, under the version it's about to be (`src`): exactly the tail storage would
+    // send. Last, so a kept index means its parts were kept too (or it's a missing part, fetched again).
+    if (src && /[?&]version=/.test(src)) {
+      await keepIndex(cache, `index ${src}`, bytes.slice(-TAIL));
+      await prune(cache);
+    }
   } catch {
     // Full storage, or not a plain zip: the next page downloads the parts as usual.
+  }
+}
+
+function keepIndex(cache: Cache, key: string, tail: Uint8Array) {
+  return cache.put(local(key), new Response(tail as BlobPart, { headers: { [KEPT_AT]: String(Date.now()) } })).catch(() => {});
+}
+
+/**
+ * Keeps only the newest KEEP_VERSIONS versions' indexes, and the parts they
+ * use. Parts being downloaded right now stay too. Never fails.
+ */
+async function prune(cache: Cache): Promise<void> {
+  try {
+    const keys = await cache.keys();
+    const isIndex = (r: Request) => new URL(r.url).pathname.startsWith(`/word-parts/${encodeURIComponent('index ')}`);
+    const indexes = await Promise.all(
+      keys.filter(isIndex).map(async (req) => {
+        const res = await cache.match(req);
+        return { req, at: Number(res?.headers.get(KEPT_AT) ?? 0), tail: res ? new Uint8Array(await res.arrayBuffer()) : null };
+      }),
+    );
+    if (indexes.length <= KEEP_VERSIONS) return;
+    indexes.sort((a, b) => b.at - a.at);
+    const kept = indexes.slice(0, KEEP_VERSIONS);
+    await Promise.all(indexes.slice(KEEP_VERSIONS).map((i) => cache.delete(i.req)));
+    const used = new Set(pending.keys());
+    for (const i of kept) for (const p of (i.tail && readIndex(i.tail)?.parts) || []) used.add(p.key);
+    const partPrefix = `/word-parts/${encodeURIComponent('part ')}`;
+    await Promise.all(
+      keys
+        .filter((r) => new URL(r.url).pathname.startsWith(partPrefix))
+        .filter((r) => !used.has(decodeURIComponent(new URL(r.url).pathname.slice(partPrefix.length))))
+        .map((r) => cache.delete(r)),
+    );
+  } catch {
+    // Pruning only saves space; next time.
   }
 }
 
