@@ -16,6 +16,7 @@
     "@supabase/supabase-js": "^2.120.1",
     "@xmldom/xmldom": "^0.9.12",
     "diff": "^9.0.0",
+    "docx-preview": "^0.4.1",
     "fflate": "^0.8.4",
     "next": "16.5.3",
     "react": "19.3.1",

@@ -4,6 +4,7 @@ import { colour } from '@/lib/demo';
 import type { MainVersion, MyDraft, WaitingDraft } from '@/lib/data';
 import type { Block, Run } from '@/lib/versioning/types';
 import { StartDraft } from './StartDraft';
+import { WordPages } from './WordPages';
 import './document.css';
 
 /**
@@ -30,6 +31,14 @@ export function MainDocument({
   projectHref: string;
 }) {
   const writing = drafts.filter((d) => d.status === 'open' || d.status === 'sent_back');
+  const sheet = (
+    <article className="sheet" aria-label={`${title}, main version ${main.number}`}>
+      <p className="doc-title">{title}</p>
+      {main.content.map((b) => (
+        <BlockView key={b.id} block={b} />
+      ))}
+    </article>
+  );
   return (
     <main className="wide">
       <div className="page-head">
@@ -62,12 +71,11 @@ export function MainDocument({
 
       <div className="layout">
         {main.content.length > 0 ? (
-          <article className="sheet" aria-label={`${title}, main version ${main.number}`}>
-            <p className="doc-title">{title}</p>
-            {main.content.map((b) => (
-              <BlockView key={b.id} block={b} />
-            ))}
-          </article>
+          main.file ? (
+            <WordPages src={`${base}/download?version=${main.id}`} label={`${title}, main version ${main.number}`} fallback={sheet} />
+          ) : (
+            sheet
+          )
         ) : (
           <section className="card">
             <EmptyState icon="documents" title="A blank page">

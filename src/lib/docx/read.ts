@@ -7,6 +7,8 @@
  * - Hyperlinks, fields and content controls come in as their text.
  * - A table comes in as one block, "[Table] a | b / c | d", so a change in it shows.
  * - A paragraph that's only a picture comes in as "[Image]" with its alt text.
+ *   Every paragraph with pictures also carries their fingerprints, so a swapped
+ *   picture counts as a change.
  * - Empty paragraphs, page breaks and hidden text are left out.
  * - Files with tracked changes are refused: which text counts isn't settled yet.
  */
@@ -19,6 +21,10 @@ import { type Block, type Doc, type Run, normalizeRuns } from '../versioning/typ
 
 export const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const V = 'urn:schemas-microsoft-com:vml';
+const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
 /** The most a part of the file may unpack to, so a tiny file can't unpack to gigabytes. */
 const MAX_PART = 50 * 1024 * 1024;
 
@@ -49,6 +55,7 @@ export function readUnits(parts: Record<string, Uint8Array>): { dom: Document; b
   const main = parts['word/document.xml'];
   if (!main) throw new DocxError('not-docx');
   const levels = headingLevels(parts['word/styles.xml']);
+  const print = pictureFingerprints(parts);
   const dom = parse(main);
   const root = dom.documentElement;
   const body = root && first(root, 'body');
@@ -60,7 +67,7 @@ export function readUnits(parts: Record<string, Uint8Array>): { dom: Document; b
   let blocks = 0;
   let chars = 0;
   const units = children(body).map((el): Unit => {
-    let block = blockOf(el, levels);
+    let block = blockOf(el, levels, print);
     if (block) block = { ...block, runs: normalizeRuns(block.runs) };
     if (!block?.runs.some((r) => r.text.trim())) return { el, block: null };
     chars += block.runs.reduce((n, r) => n + r.text.length, 0);
@@ -70,9 +77,11 @@ export function readUnits(parts: Record<string, Uint8Array>): { dom: Document; b
   return { dom, body, units };
 }
 
-function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>): Omit<Block, 'id'> | null {
+type Print = (rId: string) => string | null;
+
+function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>, print: Print): Omit<Block, 'id'> | null {
   if (el.namespaceURI !== W) return null;
-  if (el.localName === 'p') return paragraph(el, levels);
+  if (el.localName === 'p') return paragraph(el, levels, print);
   if (el.localName === 'tbl') return { type: 'paragraph', runs: [{ text: tableText(el) }] };
   if (el.localName !== 'sdt' && el.localName !== 'customXml') return null;
   // A content control around paragraphs: one block for the lot.
@@ -84,7 +93,7 @@ function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>): Omit<Block, 'id'>
         if (content) walk(content);
       } else if (c.localName === 'customXml') walk(c);
       else {
-        const b = blockOf(c, levels);
+        const b = blockOf(c, levels, print);
         if (b && b.runs.some((r) => r.text.trim())) inner.push(b);
       }
     }
@@ -96,6 +105,8 @@ function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>): Omit<Block, 'id'>
   return { type: 'paragraph', runs: [{ text: inner.map((b) => b.runs.map((r) => r.text).join('')).join(' / ') }] };
 }
 
+const READ = new Set(['word/document.xml', 'word/styles.xml', 'word/_rels/document.xml.rels']);
+
 /** The file's parts. Only the ones the reader needs, unless `all`. */
 export function unzipDocx(bytes: Uint8Array, all = false): Record<string, Uint8Array> {
   let tooBig = false;
@@ -104,7 +115,7 @@ export function unzipDocx(bytes: Uint8Array, all = false): Record<string, Uint8A
   try {
     parts = unzipSync(bytes, {
       filter: (f) => {
-        if (!all && f.name !== 'word/document.xml' && f.name !== 'word/styles.xml') return false;
+        if (!all && !READ.has(f.name) && !f.name.startsWith('word/media/')) return false;
         total += f.originalSize;
         if (f.originalSize > MAX_PART || total > 4 * MAX_PART) tooBig = true;
         return !tooBig;
@@ -178,11 +189,12 @@ export function headingLevels(stylesXml: Uint8Array | undefined): Map<string, 1 
   return out;
 }
 
-function paragraph(p: Element, levels: Map<string, 1 | 2 | 3>): Omit<Block, 'id'> {
+function paragraph(p: Element, levels: Map<string, 1 | 2 | 3>, print: Print): Omit<Block, 'id'> {
   const props = first(p, 'pPr');
   const level = levels.get(attr(first(props ?? p, 'pStyle'), 'val') ?? '');
   const runs: Run[] = [];
   let image = '';
+  const prints: string[] = [];
 
   const walk = (el: Element) => {
     for (const c of children(el)) {
@@ -221,15 +233,73 @@ function paragraph(p: Element, levels: Map<string, 1 | 2 | 3>): Omit<Block, 'id'
       else if (c.localName === 'tab') text += '\t';
       else if (c.localName === 'br' && attr(c, 'type') !== 'page') text += ' ';
       else if (c.localName === 'noBreakHyphen') text += '-';
-      else if (c.localName === 'drawing' || c.localName === 'pict') image ||= altText(c) || 'Image';
+      else if (c.localName === 'drawing' || c.localName === 'pict') {
+        image ||= altText(c) || 'Image';
+        for (const rId of pictureIds(c)) {
+          const fp = print(rId);
+          if (fp && prints.length < 50) prints.push(fp);
+        }
+      }
     }
     if (text) runs.push({ text, ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}) });
   };
 
   walk(p);
-  if (!runs.some((r) => r.text.trim()) && image) return { type: 'paragraph', runs: [{ text: image === 'Image' ? '[Image]' : `[Image: ${image}]` }] };
+  const pictures = prints.length ? { image: prints.join(',') } : {};
+  if (!runs.some((r) => r.text.trim()) && image) return { type: 'paragraph', runs: [{ text: image === 'Image' ? '[Image]' : `[Image: ${image}]` }], ...pictures };
   if (!runs.some((r) => r.text.trim())) return { type: 'paragraph', runs: [] };
-  return level ? { type: 'heading', level, runs } : { type: 'paragraph', runs };
+  return level ? { type: 'heading', level, runs, ...pictures } : { type: 'paragraph', runs, ...pictures };
+}
+
+/** The relationship ids of the pictures in a drawing (DrawingML) or an older VML picture. */
+function pictureIds(el: Element): string[] {
+  const ids: string[] = [];
+  const blips = el.getElementsByTagNameNS(A, 'blip');
+  for (let i = 0; i < blips.length; i++) {
+    const id = blips[i].getAttributeNS(R, 'embed');
+    if (id) ids.push(id);
+  }
+  const vml = el.getElementsByTagNameNS(V, 'imagedata');
+  for (let i = 0; i < vml.length; i++) {
+    const id = vml[i].getAttributeNS(R, 'id');
+    if (id) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * Looks up a picture's fingerprint by its relationship id: a short hash of the
+ * picture file, so the same picture gives the same fingerprint in every file.
+ * Linked (not embedded) pictures and missing files give none.
+ */
+function pictureFingerprints(parts: Record<string, Uint8Array>): Print {
+  const targets = new Map<string, string>();
+  const rels = parts['word/_rels/document.xml.rels'];
+  if (rels) {
+    const list = parse(rels).getElementsByTagNameNS(PKG, 'Relationship');
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      const id = r.getAttribute('Id');
+      const target = r.getAttribute('Target');
+      if (!id || !target || r.getAttribute('TargetMode') === 'External') continue;
+      targets.set(id, target.startsWith('/') ? target.slice(1) : `word/${target}`.replace(/[^/]+\/\.\.\//g, ''));
+    }
+  }
+  const done = new Map<string, string | null>();
+  return (rId) => {
+    if (!done.has(rId)) {
+      const bytes = parts[targets.get(rId) ?? ''];
+      done.set(rId, bytes ? fingerprint(bytes) : null);
+    }
+    return done.get(rId)!;
+  };
+}
+
+/** FNV-1a, 32 bits, as 8 hex digits: enough to tell one picture from another. */
+export function fingerprint(bytes: Uint8Array): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 function altText(drawing: Element): string {

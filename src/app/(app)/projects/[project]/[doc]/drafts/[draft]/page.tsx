@@ -65,6 +65,8 @@ async function Body({ load }: { load: ReturnType<typeof loadReview> }) {
   }
   const { draft } = view;
   const preview = previewMerge(view.base.content, view.ours, view.main.content);
+  const src = (version: string) => `/projects/${project.id}/${view.document.id}/download?version=${version}`;
+  const { files } = view;
   return (
     <DraftReview
       ids={{ project: project.id, document: view.document.id, draft: draft.id }}
@@ -78,6 +80,7 @@ async function Body({ load }: { load: ReturnType<typeof loadReview> }) {
         diff={preview.diff}
         before={{ title: 'Before', meta: `Version ${view.base.number}, where the draft started` }}
         after={{ title: draft.author ? `${draft.author.name}’s draft` : 'The draft', meta: draft.name }}
+        files={files ? { before: { src: src(files.before), doc: view.base.content }, after: { src: src(files.after), doc: view.ours } } : undefined}
       />
     </DraftReview>
   );

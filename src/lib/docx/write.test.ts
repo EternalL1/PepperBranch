@@ -1,6 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { matchIds } from '../versioning/match';
+import { diffDocs } from '../versioning/diff';
 import { merge, resolve } from '../versioning/merge';
 import { type Doc, blockText } from '../versioning/types';
 import { readDocx } from './read';
@@ -157,5 +158,34 @@ describe('buildDocx', () => {
     const base = version(file(V1));
     expect(buildDocx({ bytes: base.bytes, content: base.content.slice(1) }, [], base.content)).toBeNull();
     expect(buildDocx({ bytes: strToU8('nope'), content: [] }, [], base.content)).toBeNull();
+  });
+});
+
+describe('a swapped picture', () => {
+  const picture = (rId: string) => `<w:r><w:drawing><wp:inline><wp:docPr id="1" name="Chart" descr="Survey chart"/><a:graphic><a:graphicData><a:blip r:embed="${rId}"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  const rel = (rId: string, name: string) => `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`;
+  const withChart = (data: string, rId = 'rId7', name = 'image1.png') => file(V1 + p(picture(rId)), { rels: rel(rId, name), media: { [`media/${name}`]: data } });
+
+  it('gets the same fingerprint for the same picture, whatever its name, and a new one for a new picture', () => {
+    const [a, b, c] = [withChart('OLD'), withChart('OLD', 'rId9', 'chart.png'), withChart('NEW')].map((f) => readDocx(f).at(-1)!);
+    expect(blockText(a)).toBe('[Image: Survey chart]');
+    expect(a.image).toMatch(/^[0-9a-f]{8}$/);
+    expect(b.image).toBe(a.image);
+    expect(c.image).not.toBe(a.image);
+  });
+
+  it('counts as a change, and the merged file has the new picture', () => {
+    const base = version(withChart('OLD'));
+    const ours = version(withChart('NEW'), base.content);
+    expect(ours.content.at(-1)!.id).toBe(base.content.at(-1)!.id);
+    const rows = diffDocs(base.content, ours.content).rows;
+    expect(rows.at(-1)!.kind).toBe('formatting');
+
+    const result = merge(base.content, ours.content, base.content);
+    const out = buildDocx(base, [ours], resolve(result, new Map()).doc!)!;
+    const parts = unzipSync(out);
+    const target = /r:embed="([^"]+)"/.exec(strFromU8(parts['word/document.xml']))![1];
+    const path = new RegExp(`Id="${target}"[^>]*Target="([^"]+)"`).exec(strFromU8(parts['word/_rels/document.xml.rels']))![1];
+    expect(strFromU8(parts[`word/${path}`])).toBe('NEW');
   });
 });
