@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { Orchid } from '@/components/Orchid';
 import { DocHeader } from '@/components/app/DocHeader';
 import { HeadSkeleton } from '@/components/app/Skeleton';
 import { colour, surveyDraft, surveyHistory } from '@/lib/demo';
@@ -22,7 +23,7 @@ function reviewRows() {
   return surveyDraft.sections.map((s, i) => {
     const before = start.text![i];
     const changed = s.text !== before;
-    return { ...s, before, parts: changed ? wordDiff(before, s.text) : null, conflictWith: changed && upstream.text![i] !== before ? upstream.by : null };
+    return { ...s, before, parts: changed ? wordDiff(before, s.text) : null, conflictWith: changed && upstream.text![i] !== before ? upstream.by : null, conflictWhen: upstream.when, conflictText: upstream.text![i] };
   });
 }
 
@@ -135,14 +136,24 @@ function ReviewDiff({ rows }: { rows: ReturnType<typeof reviewRows> }) {
           )}
           {r.conflictWith && (
             <div className={`diff-flag ${colour(r.conflictWith)}`} id={`conflict-${r.id}`} tabIndex={-1} data-conflict="">
-              <span className="av" aria-hidden="true">
-                {r.conflictWith.name[0]}
+              {/* A note from the other person, anchored under the sentence you both changed: who and when, what
+                  they wrote instead, and the one way forward. */}
+              <span className="flag-who" aria-hidden="true">
+                <span className="av">{r.conflictWith.name[0]}</span>
+                <span className="flag-badge">
+                  <Orchid size={11} />
+                </span>
               </span>
-              <span>
-                <strong>Conflict.</strong> {r.conflictWith.name} also changed this sentence in the main document.
+              <span className="flag-text">
+                <span className="flag-top">
+                  <b>{r.conflictWith.name} changed this too</b>
+                  <span className="flag-when">{r.conflictWhen}</span>
+                </span>
+                <span className="flag-msg">Their version, now in the main document:</span>
+                <q className="flag-quote doc">{r.conflictText}</q>
               </span>
-              <Link className="btn small" href="conflict">
-                Compare both versions
+              <Link className="btn small flag-go" href="conflict">
+                Compare and choose
               </Link>
             </div>
           )}
