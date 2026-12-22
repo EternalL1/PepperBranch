@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Orchid } from '@/components/Orchid';
+import { Contact, LegalPage } from '@/components/LegalPage';
 
 export const metadata: Metadata = {
   title: 'Privacy policy · PepperBranch',
@@ -15,23 +15,8 @@ const UPDATED = 'December 22, 2026';
  * analytics, ads or tracking. Keep it in step with the code.
  */
 export default function PrivacyPage() {
-  const contact = process.env.CONTACT_EMAIL;
   return (
-    <div data-page-theme="light" className="contents">
-      <header className="mx-auto flex max-w-3xl items-center justify-between px-6 pt-8">
-        <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-ink no-underline">
-          <Orchid size={20} /> PepperBranch
-        </Link>
-      </header>
-
-      <main
-        className="mx-auto max-w-3xl px-6 pt-10 pb-20 text-[16px] leading-relaxed text-ink
-          [&_a]:text-accent [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight
-          [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:font-semibold [&_li]:mt-1.5 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6"
-      >
-        <h1 className="text-4xl font-semibold tracking-tight">Privacy policy</h1>
-        <p className="text-muted">Last updated {UPDATED}</p>
-
+    <LegalPage title="Privacy policy" updated={UPDATED}>
         <p>
           PepperBranch helps groups write a paper together without overwriting each other. This page explains what we keep about you, why, who can see it,
           and how to remove it. In short: we keep only what the app needs to work, we never sell it, and we show no ads and use no tracking.
@@ -132,7 +117,7 @@ export default function PrivacyPage() {
         <h2>Keeping and deleting</h2>
         <p>
           We keep your account and work while your account exists, so your group&apos;s history stays complete. To delete your account and the data tied to
-          it, {contact ? <a href={`mailto:${contact}`}>email us</a> : 'contact us'} from the address you signed up with. Versions you saved in a shared
+          it, <Contact label="email us" /> from the address you signed up with. Versions you saved in a shared
           project are part of that project&apos;s history; ask us and we&apos;ll remove your name from them.
         </p>
 
@@ -144,10 +129,8 @@ export default function PrivacyPage() {
 
         <h2>Contact</h2>
         <p>
-          Questions or requests about your data:{' '}
-          {contact ? <a href={`mailto:${contact}`}>{contact}</a> : 'use the contact address on this site.'}
+          Questions or requests about your data: <Contact />. You can also read our <Link href="/terms">terms of service</Link>.
         </p>
-      </main>
-    </div>
+    </LegalPage>
   );
 }

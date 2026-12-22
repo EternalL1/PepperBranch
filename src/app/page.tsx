@@ -35,9 +35,14 @@ export default function Landing() {
           <Orchid size={16} /> PepperBranch
         </span>
         <span>Write together without overwriting each other.</span>
-        <Link href="/privacy" className="text-muted no-underline hover:text-ink hover:underline">
-          Privacy
-        </Link>
+        <span className="flex gap-4">
+          <Link href="/privacy" className="text-muted no-underline hover:text-ink hover:underline">
+            Privacy
+          </Link>
+          <Link href="/terms" className="text-muted no-underline hover:text-ink hover:underline">
+            Terms
+          </Link>
+        </span>
       </footer>
     </div>
   );

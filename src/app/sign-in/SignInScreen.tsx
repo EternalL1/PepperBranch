@@ -176,7 +176,11 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
       )}
       {mode === 'sign-up' && (
         <p className="mt-3 text-[0.85em] text-pretty text-muted">
-          See what we keep and why in our{' '}
+          By creating an account, you agree to our{' '}
+          <Link href="/terms" className="text-muted underline">
+            terms
+          </Link>{' '}
+          and{' '}
           <Link href="/privacy" className="text-muted underline">
             privacy policy
           </Link>
