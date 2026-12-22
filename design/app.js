@@ -33,7 +33,7 @@
     const user = h.dataset.user;
     const name = user ? user[0].toUpperCase() + user.slice(1) : '';
     h.innerHTML = `
-      <a class="brand" href="index.html">${LOGO}PepperBranch</a>
+      <a class="brand" href="index.html">${LOGO}vDocs</a>
       <nav class="crumbs" aria-label="Breadcrumb">${crumbs}</nav>
       <button class="mode" type="button"></button>
       ${user ? `<a class="who by-${user}" href="profile.html" aria-label="Your profile, ${name}"><span class="av" aria-hidden="true">${name[0]}</span><span>${name}</span></a>` : ''}`;

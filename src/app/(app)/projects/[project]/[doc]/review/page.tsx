@@ -9,7 +9,7 @@ import { documentParams, loadDocument, type DocParams } from '../load';
 import { ConflictPill } from './ConflictPill';
 
 export const generateStaticParams = documentParams;
-export const metadata: Metadata = { title: 'Review your changes · PepperBranch' };
+export const metadata: Metadata = { title: 'Review your changes · vDocs' };
 
 /**
  * Each section of the draft against the version it started from. A section

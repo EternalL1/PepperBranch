@@ -3,7 +3,7 @@
 import { useId } from 'react';
 
 /*
- * The PepperBranch mark: a phalaenopsis orchid. A top sepal, two broad petals,
+ * The vDocs mark: a phalaenopsis orchid. A top sepal, two broad petals,
  * two lower sepals and the lip, drawn as one plain outline like Apple's apple.
  * In colour, each petal is a different writer's colour meeting in one dark
  * centre: many people, one paper. Always in colour, at every size.

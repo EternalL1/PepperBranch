@@ -11,7 +11,7 @@ import { documentParams, loadDocument, type DocParams } from '../load';
 import { History } from './History';
 
 export const generateStaticParams = documentParams;
-export const metadata: Metadata = { title: 'History · PepperBranch' };
+export const metadata: Metadata = { title: 'History · vDocs' };
 
 const lede = 'Every version, newest first. The dark line is the main document. Each draft branches off in its author’s colour and joins back where it was merged.';
 

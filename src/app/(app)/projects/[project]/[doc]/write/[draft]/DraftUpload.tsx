@@ -245,7 +245,7 @@ export function DraftUpload({
                 </>
               ) : (
                 <>
-                  <p className="meta m-0 mb-3">Connect once, then open your draft in Google Docs and bring it back with one click. PepperBranch can only see the files it makes in your Drive.</p>
+                  <p className="meta m-0 mb-3">Connect once, then open your draft in Google Docs and bring it back with one click. vDocs can only see the files it makes in your Drive.</p>
                   <a className="btn small primary" href={`/google/connect?next=${encodeURIComponent(path)}`}>
                     Connect Google Drive
                   </a>
@@ -312,10 +312,10 @@ export function DraftUpload({
 const GOOGLE_RESULTS: Record<string, { ok?: boolean; text: string }> = {
   connected: { ok: true, text: 'Google Drive is connected. Open your draft in Google Docs to start.' },
   cancelled: { text: 'Google Drive wasn’t connected, because you cancelled on Google’s page.' },
-  'no-drive': { text: 'Google Drive wasn’t connected: on Google’s page, tick the box that lets PepperBranch see the files it makes.' },
+  'no-drive': { text: 'Google Drive wasn’t connected: on Google’s page, tick the box that lets vDocs see the files it makes.' },
   expired: { text: 'Connecting took too long. Try Connect Google Drive again.' },
   failed: { text: 'Google Drive didn’t answer. Try again in a moment.' },
-  'not-connected': { text: 'PepperBranch can’t reach your Google Drive any more. Connect it again, then try again.' },
+  'not-connected': { text: 'vDocs can’t reach your Google Drive any more. Connect it again, then try again.' },
   locked: { text: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' },
   'no-file': { text: 'This draft has no Word file to open in Google Docs.' },
 };

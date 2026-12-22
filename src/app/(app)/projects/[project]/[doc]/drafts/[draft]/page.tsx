@@ -19,7 +19,7 @@ export function generateStaticParams() {
   return documentParams().map((p) => ({ ...p, draft: 'carl' }));
 }
 
-export const metadata: Metadata = { title: 'Review a draft · PepperBranch' };
+export const metadata: Metadata = { title: 'Review a draft · vDocs' };
 
 /** A sample (Carl's draft) or a real draft someone submitted. Its author goes to their own view of it. */
 async function loadReview(params: Props['params']) {

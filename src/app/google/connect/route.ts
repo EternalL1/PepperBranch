@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getClaimedUser } from '@/lib/supabase/user';
 
 /**
- * Sends you to Google to let PepperBranch use the files it makes in your
+ * Sends you to Google to let vDocs use the files it makes in your
  * Drive. The code Google sends back is only accepted with the secret kept in
  * a cookie here, so no other site can connect your account to theirs.
  */

@@ -12,7 +12,7 @@ import { type ConflictView, SettleConflicts } from './SettleConflicts';
 
 type Props = { params: Promise<{ project: string; doc: string; draft: string }> };
 
-export const metadata: Metadata = { title: 'Settle conflicts · PepperBranch' };
+export const metadata: Metadata = { title: 'Settle conflicts · vDocs' };
 
 async function loadConflicts(params: Props['params']) {
   const { project, doc, draft } = await params;

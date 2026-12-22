@@ -5,7 +5,7 @@ import { documentParams, loadDocument, type DocParams } from '../load';
 import { Submit } from './Submit';
 
 export const generateStaticParams = documentParams;
-export const metadata: Metadata = { title: 'Submit for review · PepperBranch' };
+export const metadata: Metadata = { title: 'Submit for review · vDocs' };
 
 /**
  * A member's side of an owner-reviewed project (design/submit.html): submit,

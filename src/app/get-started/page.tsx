@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { RedirectIfSignedIn } from '../sign-in/RedirectIfSignedIn';
 import { SignInScreen } from '../sign-in/SignInScreen';
 
-export const metadata: Metadata = { title: 'Start writing · PepperBranch' };
+export const metadata: Metadata = { title: 'Start writing · vDocs' };
 
 // "Start writing" on the landing page: make an account.
 export default function GetStartedPage() {

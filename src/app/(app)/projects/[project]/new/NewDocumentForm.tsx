@@ -194,7 +194,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
               {fileError}
             </p>
           )}
-          <p className="fine">A Word file is kept exactly as it is, so everyone can download it. Its headings, paragraphs, bold and italic are what PepperBranch compares; tables and pictures show as one line each.</p>
+          <p className="fine">A Word file is kept exactly as it is, so everyone can download it. Its headings, paragraphs, bold and italic are what vDocs compares; tables and pictures show as one line each.</p>
         </div>
       )}
 

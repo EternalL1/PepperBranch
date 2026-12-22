@@ -17,7 +17,7 @@ export type Crumb = { label: string; href?: string };
 export function TopBar({ crumbs }: { crumbs: Crumb[] | ReactNode }) {
   return (
     <header className="top">
-      <Link className="brand" href="/projects" aria-label="PepperBranch, your projects">
+      <Link className="brand" href="/projects" aria-label="vDocs, your projects">
         <Orchid size={22} />
       </Link>
       <nav className="crumbs" aria-label="Breadcrumb">

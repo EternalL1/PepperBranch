@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { RedirectIfSignedIn } from './RedirectIfSignedIn';
 import { SignInScreen } from './SignInScreen';
 
-export const metadata: Metadata = { title: 'Sign in · PepperBranch' };
+export const metadata: Metadata = { title: 'Sign in · vDocs' };
 
 // "Sign in" on the landing page. /get-started is the same card for making an account.
 export default function SignInPage() {

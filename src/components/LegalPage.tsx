@@ -7,7 +7,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
     <div data-page-theme="light" className="contents">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-6 pt-8">
         <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-ink no-underline">
-          <Orchid size={20} /> PepperBranch
+          <Orchid size={20} /> vDocs
         </Link>
         <nav className="flex gap-4 text-sm">
           <Link href="/privacy" className="text-muted no-underline hover:text-ink">

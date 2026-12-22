@@ -11,7 +11,7 @@ import { EmptyPreview } from './EmptyPreview';
 import { NewProject } from './NewProject';
 import './projects.css';
 
-export const metadata: Metadata = { title: 'Your projects · PepperBranch' };
+export const metadata: Metadata = { title: 'Your projects · vDocs' };
 
 /**
  * Where you land after signing in (design/projects.html): your projects from
