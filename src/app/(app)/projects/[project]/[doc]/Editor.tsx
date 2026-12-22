@@ -6,6 +6,7 @@ import { SavedCloud } from '@/components/SavedCloud';
 import { toast } from '@/components/app/Toaster';
 import { colour, type DraftVersion, type HistoryEntry, type Section } from '@/lib/demo';
 import './document.css';
+import { SideColumn } from '@/components/app/SideColumn';
 
 type Draft = { name: string; title: string; startedFrom: { version: number }; sections: Section[]; versions: DraftVersion[] };
 
@@ -96,7 +97,7 @@ export function Editor({ draft, upstream, startText, documentTitle, base }: { dr
           ))}
         </article>
 
-        <aside>
+        <SideColumn>
           {asking && (
             <section className="card card-b field enter">
               <label htmlFor="note">What did you change?</label>
@@ -178,7 +179,7 @@ export function Editor({ draft, upstream, startText, documentTitle, base }: { dr
             </ol>
           </section>
           <p className="meta m-0 px-1">Sample draft: your edits stay on this page until the database arrives.</p>
-        </aside>
+        </SideColumn>
       </div>
     </main>
   );
