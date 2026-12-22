@@ -43,7 +43,8 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   const biggest = Math.max(...[...counts.values()].map((c) => c.added + c.removed), 1);
   const days = dayLabels(graph.rows.map((r) => r.version.createdAt));
 
-  const [id, setId] = useState(current);
+  // The open card, if any: the current version's to start with.
+  const [id, setId] = useState<string | null>(current);
   const [hovered, setHovered] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [comparing, setComparing] = useState(false);
@@ -74,11 +75,13 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
     const e = byId.get(versionId)!;
     return new Set(e.main ? e.parents.map((p) => byId.get(p)!.line).filter((l) => l !== 'main') : [e.line]);
   };
-  const focus = linesOf(hovered ?? id);
+  const lit = hovered ?? id;
+  const focus = lit ? linesOf(lit) : new Set<string>();
   const dim = (line: string) => focus.size > 0 && line !== 'main' && !focus.has(line);
 
+  /** Opens a card, or closes it if it's the open one. */
   function pick(next: string) {
-    setId(next);
+    setId((open) => (open === next ? null : next));
     setAsking(false);
     setComparing(false);
   }
@@ -122,7 +125,16 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
             </div>
 
             {days[i] && <p className="day">{days[i]}</p>}
-            <article className={`card vcard ${colour(e.by)}`} data-selected={selected || undefined}>
+            <article
+              className={`card vcard ${colour(e.by)}`}
+              data-selected={selected || undefined}
+              onKeyDown={(ev) => {
+                // Escape closes an open card, and leaves you on its header.
+                if (ev.key !== 'Escape' || !selected) return;
+                pick(e.id);
+                ev.currentTarget.querySelector<HTMLButtonElement>('.vhead')?.focus();
+              }}
+            >
               <button className="vhead" type="button" aria-expanded={selected} aria-controls={`v-${e.id}`} onClick={() => pick(e.id)}>
                 <span className="vtop">
                   <span className="chip">{e.main ? (e.label ?? e.id) : 'Draft'}</span>
