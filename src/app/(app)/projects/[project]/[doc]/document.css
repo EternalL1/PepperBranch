@@ -28,7 +28,8 @@
     @media (hover: hover) and (pointer: fine) { .format-bar button:hover:not(:disabled), .format-bar select:hover:not(:disabled) { background: var(--hover); } }
     .para { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: var(--text-doc) / 1.6 var(--font-doc); resize: none; field-sizing: content; min-height: 2lh; transition: background-color var(--state) ease; }
     .para:focus { outline: none; background: var(--hover); }
-    aside { display: flex; flex-direction: column; gap: 16px; position: sticky; top: var(--sticky-top); }
+    /* Stays in view as you scroll. Taller than the window, it first scrolls with the page until its last card shows, then stays (SideColumn sets --side-h). */
+    aside { display: flex; flex-direction: column; gap: 16px; position: sticky; top: min(var(--sticky-top), calc(100dvh - var(--side-h, 0px) - 16px)); }
     .saved { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: .87em; vertical-align: -4px; }
     .versions { margin: 0; padding: 0 20px 8px; list-style: none; }
     .versions li { padding: 10px 0; border-top: 1px solid var(--line); }

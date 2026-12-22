@@ -12,6 +12,7 @@ import { checkGoogleDoc, disconnectGoogle, updateFromGoogle, uploadDraftParts, u
 import { keepWordFile } from '../../wordFile';
 import { changedFile } from './changedFile';
 import '../../document.css';
+import { SideColumn } from '@/components/app/SideColumn';
 
 /**
  * Your draft of a Word document: download the file, edit it in Word or Google
@@ -240,7 +241,7 @@ export function DraftUpload({
 
       <div className="layout">
         <div className="min-w-0">{children}</div>
-        <aside>
+        <SideColumn>
           {writable && google && (
             <section className="card card-b">
               <h2 className="m-0 mb-1 text-[1em] font-semibold">Edit in Google Docs</h2>
@@ -320,7 +321,7 @@ export function DraftUpload({
           <p className="meta m-0 px-1">
             When you’re ready, review your changes to send them to the main document. <Link href={documentHref}>Back to the main document</Link>
           </p>
-        </aside>
+        </SideColumn>
       </div>
 
       {over && (

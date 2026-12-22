@@ -6,6 +6,7 @@ import type { Block, Run } from '@/lib/versioning/types';
 import { StartDraft } from './StartDraft';
 import { WordPages } from './WordPages';
 import './document.css';
+import { SideColumn } from '@/components/app/SideColumn';
 
 /**
  * A real document's main version, read-only: the paper on its sheet, who
@@ -84,7 +85,7 @@ export function MainDocument({
           </section>
         )}
 
-        <aside>
+        <SideColumn>
           {waiting.length > 0 && (
             <section className="card">
               <div className="card-h">
@@ -138,7 +139,7 @@ export function MainDocument({
             Everyone in this project can read the main document. Changes come in through drafts: write in your own, then submit it or merge it.{' '}
             <Link href={projectHref}>Back to the project</Link>
           </p>
-        </aside>
+        </SideColumn>
       </div>
     </main>
   );
