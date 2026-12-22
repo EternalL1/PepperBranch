@@ -108,7 +108,7 @@ export function OwnerReview({ base, projectHref }: { base: string; projectHref: 
       )}
 
       <CarlDiff yours={false} />
-      <p>
+      <p className="phone-only">
         <Link href={`${projectHref}?tab=reviews`}>Back to the project</Link>
       </p>
     </>

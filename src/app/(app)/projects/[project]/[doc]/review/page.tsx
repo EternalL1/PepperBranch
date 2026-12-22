@@ -1,30 +1,33 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { Orchid } from '@/components/Orchid';
 import { DocHeader } from '@/components/app/DocHeader';
 import { HeadSkeleton } from '@/components/app/Skeleton';
-import { colour, surveyDraft, surveyHistory } from '@/lib/demo';
-import { wordDiff } from '@/lib/versioning/diff';
+import { colour, surveyDraft, surveyHistory, type Person } from '@/lib/demo';
+import { diffDocs } from '@/lib/versioning/diff';
+import type { Block } from '@/lib/versioning/types';
+import { DocDiff } from '../DocDiff';
 import { documentParams, loadDocument, type DocParams } from '../load';
 import { ConflictPill } from './ConflictPill';
+import '../document.css';
 
 export const generateStaticParams = documentParams;
 export const metadata: Metadata = { title: 'Review your changes · vDocs' };
 
 /**
- * Each section of the draft against the version it started from. A section
- * conflicts when main changed it too since then. Demo data: Ben's draft, with
- * Ana's merge (v2) as what changed on main.
+ * The draft and the version it started from as two documents, a heading and a
+ * paragraph per section, plus the paragraphs that conflict: main changed them
+ * too since the draft started. Demo data: Ben's draft, with Ana's merge (v2)
+ * as what changed on main.
  */
-function reviewRows() {
+function sampleReview() {
   const start = surveyHistory.find((e) => e.main && e.id === `v${surveyDraft.startedFrom.version}`)!;
   const upstream = surveyHistory.find((e) => e.id === 'v2')!;
-  return surveyDraft.sections.map((s, i) => {
-    const before = start.text![i];
-    const changed = s.text !== before;
-    return { ...s, before, parts: changed ? wordDiff(before, s.text) : null, conflictWith: changed && upstream.text![i] !== before ? upstream.by : null, conflictWhen: upstream.when, conflictText: upstream.text![i] };
-  });
+  const block = (id: string, type: Block['type'], text: string): Block => ({ id, type, runs: [{ text }], ...(type === 'heading' ? { level: 1 as const } : {}) });
+  const doc = (texts: string[]) => surveyDraft.sections.flatMap((s, i) => [block(`${s.id}-h`, 'heading', s.heading), block(s.id, 'paragraph', texts[i])]);
+  const diff = diffDocs(doc(start.text!), doc(surveyDraft.sections.map((s) => s.text)));
+  const conflicts = surveyDraft.sections.flatMap((s, i) => (s.text !== start.text![i] && upstream.text![i] !== start.text![i] ? [{ id: s.id, who: upstream.by, when: upstream.when, text: upstream.text![i] }] : []));
+  return { diff, conflicts };
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -32,9 +35,9 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Your draft against the version it started from, side by side (design/review.html). */
 export default function ReviewPage({ params }: DocParams) {
   const load = loadDocument(params);
-  const rows = reviewRows();
-  const changed = rows.filter((r) => r.parts).length;
-  const conflicts = rows.filter((r) => r.conflictWith).map((r) => `conflict-${r.id}`);
+  const { diff, conflicts: found } = sampleReview();
+  const changed = diff.rows.filter((r) => r.kind !== 'same').length;
+  const conflicts = found.map((c) => `conflict-${c.id}`);
   return (
     <>
       <DocHeader load={load} current="draft" />
@@ -42,7 +45,12 @@ export default function ReviewPage({ params }: DocParams) {
         <Suspense fallback={<HeadSkeleton />}>
           <ReviewHead load={load} changed={changed} conflicts={conflicts.length} />
         </Suspense>
-        <ReviewDiff rows={rows} />
+        <DocDiff
+          diff={diff}
+          before={{ title: 'Before', meta: 'The version your draft started from' }}
+          after={{ title: 'Your draft', meta: `${surveyDraft.versions[0].note}, ${surveyDraft.versions[0].when.replace(/^Today/, 'today')}` }}
+          notes={Object.fromEntries(found.map((c) => [c.id, <ConflictNote key={c.id} {...c} />]))}
+        />
         <ConflictPill ids={conflicts} />
       </main>
     </>
@@ -79,86 +87,23 @@ async function ReviewHead({ load, changed, conflicts }: { load: ReturnType<typeo
   );
 }
 
-/** The changes side by side: removed words struck through on the left, added words in your colour on the right. */
-function ReviewDiff({ rows }: { rows: ReturnType<typeof reviewRows> }) {
+/** The other person changed the same sentence: who, when, what they wrote, and the way forward. */
+function ConflictNote({ id, who, when, text }: { id: string; who: Person; when: string; text: string }) {
   return (
-    <section className={`card diff ${colour(surveyDraft.by)}`} aria-label="Changes side by side">
-      <div className="diff-cols">
-        <div>
-          <strong>Before</strong>
-          <span className="meta">The version your draft started from</span>
-        </div>
-        <div>
-          <strong>Your draft</strong>
-          <span className="meta">{surveyDraft.versions[0].note}, {surveyDraft.versions[0].when.replace(/^Today/, 'today')}</span>
-        </div>
-      </div>
-
-      {rows.map((r) => (
-        <div key={r.id}>
-          <h2 className="diff-sec">{r.heading}</h2>
-          {r.parts ? (
-            <div className="diff-row">
-              <div>
-                <span className="sign" aria-hidden="true">
-                  −
-                </span>
-                <p className="doc">{r.parts.map((p, i) => (p.op === 'del' ? <del key={i}>{p.text}</del> : p.op === 'same' ? p.text : null))}</p>
-              </div>
-              <div>
-                <span className="sign" aria-hidden="true">
-                  +
-                </span>
-                <p className="doc">
-                  {r.parts.map((p, i) =>
-                    p.op === 'ins' ? (
-                      <ins key={i} className="author-ins">
-                        {p.text}
-                      </ins>
-                    ) : p.op === 'same' ? (
-                      p.text
-                    ) : null,
-                  )}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="diff-row same">
-              <div>
-                <span className="sign" aria-hidden="true" />
-                <p className="doc">{r.before}</p>
-              </div>
-              <div>
-                <span className="sign" aria-hidden="true" />
-                <p className="doc">{r.text}</p>
-              </div>
-            </div>
-          )}
-          {r.conflictWith && (
-            <div className={`diff-flag ${colour(r.conflictWith)}`} id={`conflict-${r.id}`} tabIndex={-1} data-conflict="">
-              {/* A note from the other person, anchored under the sentence you both changed: who and when, what
-                  they wrote instead, and the one way forward. */}
-              <span className="flag-who" aria-hidden="true">
-                <span className="av">{r.conflictWith.name[0]}</span>
-                <span className="flag-badge">
-                  <Orchid size={11} />
-                </span>
-              </span>
-              <span className="flag-text">
-                <span className="flag-top">
-                  <b>{r.conflictWith.name} changed this too</b>
-                  <span className="flag-when">{r.conflictWhen}</span>
-                </span>
-                <span className="flag-msg">Their version, now in the main document:</span>
-                <q className="flag-quote doc">{r.conflictText}</q>
-              </span>
-              <Link className="btn small flag-go" href="conflict">
-                Compare and choose
-              </Link>
-            </div>
-          )}
-        </div>
-      ))}
-    </section>
+    <div className={`diff-flag ${colour(who)}`} id={`conflict-${id}`} tabIndex={-1} data-conflict="">
+      <span className="av" aria-hidden="true">
+        {who.name[0]}
+      </span>
+      <span className="flag-text">
+        <span className="flag-top">
+          <b>{who.name} changed this too</b>
+          <span className="flag-when">{when}</span>
+        </span>
+        <q className="flag-quote doc">{text}</q>
+      </span>
+      <Link className="btn small flag-go" href="conflict">
+        Compare and choose
+      </Link>
+    </div>
   );
 }

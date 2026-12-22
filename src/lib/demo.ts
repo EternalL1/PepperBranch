@@ -31,7 +31,8 @@ export type Project = {
   members: (Person & { role: 'Owner' | 'Member'; id?: string })[];
   documents: DocumentSummary[];
   /** Drafts waiting for the owner's review. */
-  reviews: { title: string; by: Person; document: string; note: string }[];
+  /** `href` opens a real submitted draft; sample reviews leave it out. */
+  reviews: { title: string; by: Person; document: string; note: string; href?: string }[];
   /** Who can merge: anyone, or only the owner after a review. */
   policy: 'anyone' | 'owner';
   updated: string;

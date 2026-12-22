@@ -298,6 +298,28 @@ export async function listWaiting(project: Project, documentId: string): Promise
   return data.map((d) => ({ id: d.id as string, name: d.name as string, when: when(d.updated_at as string), by: project.members.find((m) => m.id === d.author_id) }));
 }
 
+/** Every draft waiting for review in a real project, oldest first, for its Reviews tab. */
+export async function listProjectWaiting(project: Project): Promise<Project['reviews']> {
+  if (!hasSupabase || !project.live || !project.documents.length) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('drafts')
+    .select('id, name, author_id, document_id, updated_at')
+    .in(
+      'document_id',
+      project.documents.map((d) => d.id),
+    )
+    .eq('status', 'submitted')
+    .order('updated_at', { ascending: true });
+  if (error) throw new Error(`Couldn’t load the drafts waiting for review: ${error.message}`);
+  return data.flatMap((d) => {
+    const by = project.members.find((m) => m.id === d.author_id);
+    const doc = project.documents.find((x) => x.id === d.document_id);
+    if (!by || !doc) return [];
+    return [{ title: d.name as string, by, document: doc.title, note: `Submitted ${when(d.updated_at as string).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}.`, href: `/projects/${project.id}/${doc.id}/drafts/${d.id}` }];
+  });
+}
+
 export type LiveHistory = {
   project: Project;
   document: { id: string; title: string };

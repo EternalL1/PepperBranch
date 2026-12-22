@@ -51,6 +51,12 @@ export function MainDocument({
             History
           </Link>
           <StartDraft projectId={ids.project} documentId={ids.document} primary={writing.length === 0} />
+          {/* Already writing: picking it back up is the likely next step. */}
+          {writing[0] && (
+            <Link className="btn primary" href={`${base}/write/${writing[0].id}`}>
+              Continue your draft
+            </Link>
+          )}
         </div>
       </div>
 
