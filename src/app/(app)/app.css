@@ -81,7 +81,10 @@
     main.wide { max-width: 1080px; padding-top: 36px; }
     .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; }
     .page-head > :first-child { flex: 1 1 360px; min-width: 0; }
-    .page-head .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .page-head .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    /* A form that opens in the row ("What will you work on?") gets its own line under the buttons,
+       instead of stretching them to its height. */
+    .page-head .actions > form { order: 1; flex: 1 0 100%; max-width: 560px; }
     h1 { margin: 0; font-family: var(--font-ui); font-size: 34px; line-height: 1.12; font-weight: 700; letter-spacing: -0.025em; }
     main.wide h1 { font-size: 30px; }
     .lede { margin: 6px 0 0; color: var(--muted); }
