@@ -1,20 +1,26 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useBusy } from '@/components/app/BusyScreen';
 import { startDraft } from './write/actions';
 
-/** "Start a draft": name what you'll work on, then write in your own copy of the main document. */
+/**
+ * "Start a draft": a pop-up card (like New project) where you name what you'll
+ * work on, then you write in your own copy of the main document. A card over
+ * the page, so opening it never moves the buttons beside it.
+ */
 export function StartDraft({ projectId, documentId, primary }: { projectId: string; documentId: string; primary: boolean }) {
-  const [asking, setAsking] = useState(false);
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const { busy: starting, run, screen } = useBusy();
-  const ref = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (asking) ref.current?.focus();
-  }, [asking]);
+  function open() {
+    setError('');
+    dialog.current?.showModal();
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -23,62 +29,64 @@ export function StartDraft({ projectId, documentId, primary }: { projectId: stri
       ref.current?.focus();
       return;
     }
+    // The card sits above everything, so it steps aside for the busy screen.
+    dialog.current?.close();
     run({ title: 'Starting your draft', steps: ['Making your own copy of the newest version'] }, async () => {
       // On success the action opens the new draft, so this only returns a problem.
       const result = await startDraft(projectId, documentId, name);
       if (!result) return;
       setError(result.message);
-      ref.current?.focus();
+      dialog.current?.showModal();
     });
   }
 
-  if (!asking) {
-    return (
-      <button className={`btn${primary ? ' primary' : ' quiet'}`} type="button" onClick={() => setAsking(true)}>
+  return (
+    <>
+      {screen}
+      <button className={`btn${primary ? ' primary' : ' quiet'}`} type="button" disabled={starting} onClick={open}>
         {primary ? 'Start a draft' : 'New draft'}
       </button>
-    );
-  }
-
-  return (
-    <form className="card card-b field enter" onSubmit={submit} noValidate inert={starting}>
-      {screen}
-      <label htmlFor="draft-name">What will you work on?</label>
-      <input
-        ref={ref}
-        id="draft-name"
-        type="text"
-        maxLength={120}
-        placeholder="Write the introduction"
-        autoComplete="off"
-        value={name}
-        aria-invalid={!!error || undefined}
-        aria-describedby={error ? 'draft-name-error' : 'draft-name-hint'}
-        onChange={(e) => {
-          setName(e.target.value);
-          setError('');
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') setAsking(false);
-        }}
-      />
-      {error ? (
-        <p className="alert" role="alert" id="draft-name-error">
-          {error}
-        </p>
-      ) : (
-        <p className="fine" id="draft-name-hint">
-          Your draft starts as a copy of the main document. Only you can see it.
-        </p>
-      )}
-      <div className="btn-row">
-        <button className="btn primary" type="submit" disabled={starting}>
-          {starting ? 'Starting…' : 'Start'}
-        </button>
-        <button className="btn quiet" type="button" onClick={() => setAsking(false)}>
-          Cancel
-        </button>
-      </div>
-    </form>
+      <dialog ref={dialog} className="sheet-dialog" aria-labelledby={`${id}-title`} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
+        <form onSubmit={submit} noValidate>
+          <div>
+            <h2 id={`${id}-title`}>Start a draft</h2>
+            <p className="lede">Your draft starts as a copy of the main document. Only you can see it.</p>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-name`}>What will you work on?</label>
+            {/* autoFocus: showModal() focuses it each time the card opens. */}
+            <input
+              ref={ref}
+              id={`${id}-name`}
+              type="text"
+              maxLength={120}
+              placeholder="Write the introduction"
+              autoComplete="off"
+              autoFocus
+              value={name}
+              aria-invalid={!!error || undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError('');
+              }}
+            />
+            {error && (
+              <p className="alert" role="alert" id={`${id}-error`}>
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="btn-row">
+            <button className="btn quiet" type="button" onClick={() => dialog.current?.close()}>
+              Cancel
+            </button>
+            <button className="btn primary" type="submit" disabled={starting}>
+              Start
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }

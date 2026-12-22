@@ -84,7 +84,6 @@
     .page-head .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     /* A form that opens in the row ("What will you work on?") gets its own line under the buttons,
        instead of stretching them to its height. */
-    .page-head .actions > form { order: 1; flex: 1 0 100%; max-width: 560px; }
     h1 { margin: 0; font-family: var(--font-ui); font-size: 34px; line-height: 1.12; font-weight: 700; letter-spacing: -0.025em; }
     main.wide h1 { font-size: 30px; }
     .lede { margin: 6px 0 0; color: var(--muted); }
@@ -231,6 +230,17 @@
       h1, main.wide h1 { font-size: 27px; }
       .phone-only { display: block; }
     }
+
+    /* ── A pop-up card over a blurred page: New project, Start a draft ── */
+    /* margin: auto centres it (Tailwind's reset sets 0); the page colour under the glass keeps text behind it from showing through. */
+    dialog.sheet-dialog { width: min(460px, calc(100% - 24px)); margin: auto; padding: 0; text-align: start; border: 1px solid var(--glass-edge); border-radius: var(--radius); background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: var(--ink); box-shadow: var(--shadow); }
+    dialog.sheet-dialog[open] { animation: sheet-in 260ms var(--ease-out); }
+    dialog.sheet-dialog::backdrop { background: rgb(0 0 0 / .18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    dialog.sheet-dialog form { display: flex; flex-direction: column; gap: 18px; padding: 24px; }
+    dialog.sheet-dialog h2 { margin: 0; font-size: 1.3em; font-weight: 700; letter-spacing: -0.015em; }
+    dialog.sheet-dialog .lede { margin: 4px 0 0; }
+    dialog.sheet-dialog .btn-row { justify-content: flex-end; }
+    @media (prefers-reduced-motion: reduce) { dialog.sheet-dialog[open] { animation-name: sheet-fade; } }
   }
 }
 
@@ -267,3 +277,5 @@
 @keyframes upload-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 @keyframes upload-spin { to { transform: rotate(360deg); } }
 @keyframes v-fade { from { opacity: 0; } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes sheet-fade { from { opacity: 0; } }
