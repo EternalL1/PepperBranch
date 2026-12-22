@@ -6,6 +6,9 @@ import { createClient } from '@/lib/supabase/server';
  * Downloads the Word file of the newest main version, or of ?version=<id>.
  * The database and storage only show it to the project's members; the link
  * it sends you to works for one minute.
+ *
+ * With ?link, it answers with the storage link itself (for five minutes), so
+ * the browser can fetch just the parts of the file it needs (wordFile.ts).
  */
 export async function GET(request: NextRequest, ctx: RouteContext<'/projects/[project]/[doc]/download'>) {
   const { project, doc } = await ctx.params;
@@ -20,10 +23,12 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/projects/[pr
 
   const title = (data.documents as unknown as { title: string }).title;
   const name = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}${data.number ? ` v${data.number}` : ''}.docx`;
-  const { data: signed, error } = await supabase.storage.from('files').createSignedUrl(file, 60, { download: name });
+  const parts = request.nextUrl.searchParams.has('link');
+  const { data: signed, error } = await supabase.storage.from('files').createSignedUrl(file, parts ? 300 : 60, parts ? undefined : { download: name });
   if (error || !signed) {
     console.error('Download link failed:', error?.message);
     return new NextResponse('The file couldn’t be fetched. Try again in a moment.', { status: 502 });
   }
+  if (parts) return NextResponse.json({ url: signed.signedUrl }, { headers: { 'Cache-Control': 'private, no-store' } });
   return NextResponse.redirect(signed.signedUrl, 303);
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { ForgetWordFiles } from '@/app/(app)/signed-out/ForgetWordFiles';
 import { RedirectIfSignedIn } from './RedirectIfSignedIn';
 import { SignInScreen } from './SignInScreen';
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: 'Sign in · vDocs' };
 export default function SignInPage() {
   return (
     <>
+      <ForgetWordFiles />
       {/* Already signed in: go straight to your projects. */}
       <Suspense fallback={null}>
         <RedirectIfSignedIn />
