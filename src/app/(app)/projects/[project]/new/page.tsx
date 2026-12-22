@@ -14,7 +14,7 @@ export function generateStaticParams() {
   return listProjects().map((p) => ({ project: p.id }));
 }
 
-export const metadata: Metadata = { title: 'New document · PepperBranch' };
+export const metadata: Metadata = { title: 'New document · vDocs' };
 
 async function load(params: Props['params']) {
   const project = await getProject((await params).project);

@@ -6,9 +6,9 @@ import { ThemeToggle } from './ThemeToggle';
 export function PlainBar() {
   return (
     <header className="top">
-      <Link className="brand" href="/" aria-label="PepperBranch home">
+      <Link className="brand" href="/" aria-label="vDocs home">
         <Orchid size={22} />
-        <span>PepperBranch</span>
+        <span>vDocs</span>
       </Link>
       <span className="flex-1" />
       <ThemeToggle />

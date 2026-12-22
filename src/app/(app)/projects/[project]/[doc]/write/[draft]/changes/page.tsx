@@ -11,7 +11,7 @@ import { DraftChanges } from './DraftChanges';
 
 type Props = { params: Promise<{ project: string; doc: string; draft: string }> };
 
-export const metadata: Metadata = { title: 'Review your changes · PepperBranch' };
+export const metadata: Metadata = { title: 'Review your changes · vDocs' };
 
 async function loadChanges(params: Props['params']) {
   const { project, doc, draft } = await params;

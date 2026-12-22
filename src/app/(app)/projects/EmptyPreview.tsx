@@ -41,7 +41,7 @@ export function EmptyPreview({ children }: { children: ReactNode }) {
               </button>
             }
           >
-            When someone in your group sends you an invite link, their project shows up here. Until then, try PepperBranch with the sample projects.
+            When someone in your group sends you an invite link, their project shows up here. Until then, try vDocs with the sample projects.
           </EmptyState>
         </section>
       ) : (

@@ -12,7 +12,7 @@ export const generateStaticParams = documentParams;
 
 export async function generateMetadata({ params }: DocParams): Promise<Metadata> {
   const { document } = await loadAnyDocument(params);
-  return { title: `${document.title} · PepperBranch` };
+  return { title: `${document.title} · vDocs` };
 }
 
 /** Your private draft of a document (design/editor.html), or a real document's main version. */

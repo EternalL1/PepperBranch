@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
  * Google Drive, with the narrowest access Google offers: `drive.file` lets
- * PepperBranch see only the files it made in your Drive, nothing else.
+ * vDocs see only the files it made in your Drive, nothing else.
  *
  * Needs three server-only settings in .env.local: GOOGLE_CLIENT_ID and
  * GOOGLE_CLIENT_SECRET from Google Cloud, and GOOGLE_TOKEN_KEY, any long
@@ -88,7 +88,7 @@ async function accessToken(supabase: SupabaseClient): Promise<string> {
   });
   const body = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
   if (body.access_token) return body.access_token;
-  // You took PepperBranch's access away in your Google account, or it expired.
+  // You took vDocs' access away in your Google account, or it expired.
   if (body.error === 'invalid_grant') {
     await supabase.from('google_accounts').delete().not('user_id', 'is', null);
     throw new GoogleError('not-connected');
@@ -175,7 +175,7 @@ export async function exportGoogleDoc(supabase: SupabaseClient, fileId: string):
 export function googleMessage(e: GoogleError): string {
   switch (e.problem) {
     case 'not-connected':
-      return 'PepperBranch can’t reach your Google Drive any more. Connect it again, then try again.';
+      return 'vDocs can’t reach your Google Drive any more. Connect it again, then try again.';
     case 'gone':
       return 'Your Google Docs copy was deleted or moved to the bin. Open your draft in Google Docs again to make a new copy.';
     case 'too-big':

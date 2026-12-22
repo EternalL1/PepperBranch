@@ -16,7 +16,7 @@ export function generateStaticParams() {
   return listInvites().map((i) => ({ code: i.code }));
 }
 
-export const metadata: Metadata = { title: 'Join a project · PepperBranch' };
+export const metadata: Metadata = { title: 'Join a project · vDocs' };
 
 /** Where an invite link lands (design/join.html), or "This invite has expired" (design/error.html). */
 export default function JoinPage({ params }: Props) {

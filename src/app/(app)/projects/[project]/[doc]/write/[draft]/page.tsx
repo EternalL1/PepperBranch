@@ -12,7 +12,7 @@ import { DraftUpload } from './DraftUpload';
 
 type Props = { params: Promise<{ project: string; doc: string; draft: string }> };
 
-export const metadata: Metadata = { title: 'Your draft · PepperBranch' };
+export const metadata: Metadata = { title: 'Your draft · vDocs' };
 
 async function loadDraft(params: Props['params']) {
   const { project, doc, draft } = await params;

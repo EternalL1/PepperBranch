@@ -45,7 +45,7 @@ export function SignInScreen({ heading, mode }: { heading: string; mode: Mode })
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m15 6-6 6 6 6" />
         </svg>
-        PepperBranch
+        vDocs
       </Link>
       <main className="flex min-h-svh items-center justify-center sm:px-6 sm:py-20">
         <div className={card}>
@@ -72,7 +72,7 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
     else if (state.status === 'error') (state.field === 'password' ? passwordRef : emailRef).current?.focus();
   }, [state]);
 
-  const other = mode === 'sign-up' ? { text: 'Already have an account?', label: 'Sign in', href: '/sign-in' } : { text: 'New to PepperBranch?', label: 'Create an account', href: '/get-started' };
+  const other = mode === 'sign-up' ? { text: 'Already have an account?', label: 'Sign in', href: '/sign-in' } : { text: 'New to vDocs?', label: 'Create an account', href: '/get-started' };
   const otherHref = next === '/projects' ? other.href : `${other.href}?next=${encodeURIComponent(next)}`;
 
   if (state.status === 'confirm') {

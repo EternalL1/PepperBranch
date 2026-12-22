@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
 
-export const metadata: Metadata = { title: 'Signed out · PepperBranch' };
+export const metadata: Metadata = { title: 'Signed out · vDocs' };
 
 /** After Sign out (design/profile.html, "Signed out"): one centred moment, the ring of every author colour. */
 export default function SignedOutPage() {

@@ -17,7 +17,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const project = await getProject((await params).project);
-  return { title: project ? `${project.name} · PepperBranch` : 'PepperBranch' };
+  return { title: project ? `${project.name} · vDocs` : 'vDocs' };
 }
 
 async function load(params: Props['params']) {

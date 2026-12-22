@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Oops } from '@/components/app/Oops';
 import { PlainBar } from '@/components/app/PlainBar';
 
-export const metadata: Metadata = { title: 'Link expired · PepperBranch' };
+export const metadata: Metadata = { title: 'Link expired · vDocs' };
 
 /** A sign-in link that was already used, or is over an hour old (design/error.html). */
 export default function LinkExpiredPage() {

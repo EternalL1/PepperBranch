@@ -9,7 +9,7 @@ import { hasSupabase } from '@/lib/supabase/config';
 import { ProfileForm } from './ProfileForm';
 import './profile.css';
 
-export const metadata: Metadata = { title: 'Your profile · PepperBranch' };
+export const metadata: Metadata = { title: 'Your profile · vDocs' };
 
 /** How other members see you (design/profile.html): your name from your profile, and the email you signed in with. */
 export default function ProfilePage() {

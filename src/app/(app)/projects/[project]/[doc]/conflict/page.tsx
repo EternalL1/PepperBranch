@@ -6,7 +6,7 @@ import { documentParams, loadDocument, type DocParams } from '../load';
 import { Conflict } from './Conflict';
 
 export const generateStaticParams = documentParams;
-export const metadata: Metadata = { title: 'Resolve a conflict · PepperBranch' };
+export const metadata: Metadata = { title: 'Resolve a conflict · vDocs' };
 
 /** You and Ana changed the same sentence: choose what the main document says (design/conflict.html). */
 export default function ConflictPage({ params }: DocParams) {

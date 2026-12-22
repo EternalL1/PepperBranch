@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { Contact, LegalPage } from '@/components/LegalPage';
 
 export const metadata: Metadata = {
-  title: 'Privacy policy · PepperBranch',
-  description: 'What PepperBranch collects, why, who can see it, and how to remove it.',
+  title: 'Privacy policy · vDocs',
+  description: 'What vDocs collects, why, who can see it, and how to remove it.',
 };
 
 const UPDATED = 'December 22, 2026';
@@ -18,7 +18,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy policy" updated={UPDATED}>
         <p>
-          PepperBranch helps groups write a paper together without overwriting each other. This page explains what we keep about you, why, who can see it,
+          vDocs helps groups write a paper together without overwriting each other. This page explains what we keep about you, why, who can see it,
           and how to remove it. In short: we keep only what the app needs to work, we never sell it, and we show no ads and use no tracking.
         </p>
 
@@ -29,14 +29,14 @@ export default function PrivacyPage() {
         </ul>
         <h3>What you write and upload</h3>
         <ul>
-          <li>Projects, documents, every saved version, drafts, review notes, and the Word files you upload or that PepperBranch builds when drafts are merged.</li>
+          <li>Projects, documents, every saved version, drafts, review notes, and the Word files you upload or that vDocs builds when drafts are merged.</li>
           <li>Who belongs to each project, and invite links.</li>
         </ul>
         <h3>If you connect Google Drive</h3>
         <ul>
           <li>The email address of the Google account you connect.</li>
-          <li>A Google sign-in token that lets PepperBranch reach your Drive while you&apos;re away. It is stored encrypted.</li>
-          <li>The IDs of the Google Docs that PepperBranch created for your drafts.</li>
+          <li>A Google sign-in token that lets vDocs reach your Drive while you&apos;re away. It is stored encrypted.</li>
+          <li>The IDs of the Google Docs that vDocs created for your drafts.</li>
         </ul>
         <h3>Small things your browser keeps</h3>
         <ul>
@@ -47,23 +47,23 @@ export default function PrivacyPage() {
 
         <h2>How we use it</h2>
         <p>
-          Only to run PepperBranch for you: to sign you in, show your projects to their members, compare versions, merge drafts, build Word files, and send
+          Only to run vDocs for you: to sign you in, show your projects to their members, compare versions, merge drafts, build Word files, and send
           your drafts to and from Google Docs when you ask. We don&apos;t sell your information, use it for ads, or use it to train AI models.
         </p>
 
         <h2>Google user data</h2>
         <p>
-          When you connect Google Drive, PepperBranch asks Google for one permission only: <em>see, edit, create and delete only the specific Google Drive
+          When you connect Google Drive, vDocs asks Google for one permission only: <em>see, edit, create and delete only the specific Google Drive
           files you use with this app</em> (the <code>drive.file</code> scope). It cannot see any other file in your Drive.
         </p>
         <ul>
           <li>
-            <strong>What we access:</strong> the Google Docs PepperBranch creates when you choose <em>Open in Google Docs</em>, and your Google account&apos;s
+            <strong>What we access:</strong> the Google Docs vDocs creates when you choose <em>Open in Google Docs</em>, and your Google account&apos;s
             email address.
           </li>
           <li>
             <strong>How we use it:</strong> to create a Google Doc from your draft, and to read it back as a Word file when you choose{' '}
-            <em>Update from Google Docs</em> or when PepperBranch checks it for new edits. That&apos;s all.
+            <em>Update from Google Docs</em> or when vDocs checks it for new edits. That&apos;s all.
           </li>
           <li>
             <strong>What we store:</strong> the encrypted sign-in token, the connected email, and the IDs of the Docs we created. A draft&apos;s content
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Removing it:</strong> choose <em>Disconnect</em> on any draft page. We tell Google to cancel the token and delete what we stored. You can
-            also remove PepperBranch at{' '}
+            also remove vDocs at{' '}
             <a href="https://myaccount.google.com/connections" rel="noreferrer">
               myaccount.google.com/connections
             </a>
@@ -83,7 +83,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          PepperBranch&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{' '}
+          vDocs&apos; use and transfer to any other app of information received from Google APIs will adhere to the{' '}
           <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">
             Google API Services User Data Policy
           </a>
@@ -122,7 +122,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2>Children</h2>
-        <p>PepperBranch is made for students in high school and up. It isn&apos;t meant for children under 13, and we don&apos;t knowingly collect their data.</p>
+        <p>vDocs is made for students in high school and up. It isn&apos;t meant for children under 13, and we don&apos;t knowingly collect their data.</p>
 
         <h2>Changes</h2>
         <p>If we change this policy, we&apos;ll update the date at the top, and tell you in the app if the change matters to how your data is used.</p>

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Confirm } from './Confirm';
 
-export const metadata: Metadata = { title: 'Signing in · PepperBranch' };
+export const metadata: Metadata = { title: 'Signing in · vDocs' };
 
 /** Where email confirmation links land, then on to ?next=. */
 export default function ConfirmPage() {
