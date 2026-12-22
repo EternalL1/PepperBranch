@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { assemble, plan, readIndex } from './parts';
+import { assemble, changedParts, plan, readIndex, rebuild } from './parts';
 
 const font = new Uint8Array(200_000).map((_, i) => (i * 7919) % 251); // Doesn't compress: like a real font.
 const v1 = zipSync({
@@ -47,5 +47,20 @@ describe('reading a Word file in parts', () => {
   it('gives up on anything that isn’t a plain zip', () => {
     expect(readIndex(strToU8('not a zip at all, just some words'))).toBeNull();
     expect(readIndex(v1.slice(-30))).toBeNull(); // The index doesn't fit.
+  });
+});
+
+describe('sending only the changed parts', () => {
+  it('sends the new text and picture, not the font, and the file comes back byte for byte', () => {
+    const known = new Set(readIndex(v1)!.parts.map((p) => p.key));
+    const sent = changedParts(v2, known)!;
+    expect(sent.parts.map(([k]) => k.split('|')[0])).toEqual(['word/document.xml', 'word/media/image1.png']);
+    expect(sent.parts.reduce((n, [, b]) => n + b.length, 0)).toBeLessThan(1000);
+    expect(rebuild(sent.index, new Map(sent.parts), v1)).toEqual(v2);
+  });
+
+  it('can’t rebuild without a part neither side has', () => {
+    const sent = changedParts(v2, new Set(readIndex(v1)!.parts.map((p) => p.key)))!;
+    expect(rebuild(sent.index, new Map(sent.parts.slice(1)), v1)).toBeNull();
   });
 });

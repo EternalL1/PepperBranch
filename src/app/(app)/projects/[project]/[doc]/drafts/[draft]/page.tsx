@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { LoadingCard } from '@/components/app/BusyScreen';
+
 import { DocHeader } from '@/components/app/DocHeader';
-import { HeadSkeleton } from '@/components/app/Skeleton';
 import { getDraftView } from '@/lib/data';
 import { colour } from '@/lib/demo';
 import { isSample } from '@/lib/sample';
@@ -43,8 +44,8 @@ export default function DraftReviewPage({ params }: Props) {
       <DocHeader load={loaded} current="draft" />
       <Suspense
         fallback={
-          <main className="wide">
-            <HeadSkeleton />
+          <main className="wide loading-page">
+            <LoadingCard title="Opening the draft" steps={['Finding what it changes']} />
           </main>
         }
       >

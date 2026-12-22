@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 import { Check } from '@/components/app/Check';
+import { useBusy } from '@/components/app/BusyScreen';
 import type { DraftStatus } from '@/lib/data';
 import { mergeDraft, sendBackDraft } from '../../write/actions';
 import '../../document.css';
@@ -23,7 +24,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
   const [writing, setWriting] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const [busy, start] = useTransition();
+  const { busy, run, screen } = useBusy();
   const whyRef = useRef<HTMLTextAreaElement>(null);
   const name = author?.name ?? 'The author';
   const documentHref = `/projects/${ids.project}/${ids.document}`;
@@ -31,9 +32,9 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
 
   function merge() {
     setError('');
-    start(async () => {
+    run({ title: 'Merging into the main document', steps: [`Combining ${name}’s changes with it`] }, async () => {
       const result = await mergeDraft(ids.project, ids.document, ids.draft);
-      setError(result.error);
+      if (result) setError(result.error);
     });
   }
 
@@ -44,8 +45,9 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
       return;
     }
     setError('');
-    start(async () => {
+    run({ title: `Sending it back to ${name}`, steps: ['Saving your note'] }, async () => {
       const result = await sendBackDraft(ids.project, ids.document, ids.draft, note);
+      if (!result) return;
       setError(result.error);
       whyRef.current?.focus();
     });
@@ -57,7 +59,8 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
     : 'It merges without conflicts.';
 
   return (
-    <main className="wide">
+    <main className="wide" inert={busy}>
+      {screen}
       <div className="page-head">
         <div>
           <h1>{draft.name}</h1>

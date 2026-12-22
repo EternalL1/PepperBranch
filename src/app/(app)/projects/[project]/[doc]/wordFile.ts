@@ -44,17 +44,7 @@ async function inParts(src: string): Promise<Uint8Array> {
     return res ? new Uint8Array(await res.arrayBuffer()) : undefined;
   };
 
-  // One storage link (it lasts a few minutes) for all of this file's requests.
-  let link: Promise<string> | undefined;
-  const range = async (spec: string) => {
-    link ??= fetch(`${src}${src.includes('?') ? '&' : '?'}link`).then(async (res) => {
-      if (!res.ok) throw new Error(`${res.status}`);
-      return ((await res.json()) as { url: string }).url;
-    });
-    const res = await fetch(await link, { headers: { Range: spec } });
-    if (!res.ok) throw new Error(`${res.status}`);
-    return { whole: res.status === 200, bytes: new Uint8Array(await res.arrayBuffer()) };
-  };
+  const range = ranges(src);
 
   const indexKey = `index ${src}`;
   let tail = await kept(indexKey);
@@ -90,6 +80,41 @@ async function inParts(src: string): Promise<Uint8Array> {
   // Only a set version's file never changes; the newest main version's does.
   if (/[?&]version=/.test(src)) void keep(indexKey, tail);
   return assemble(index, parts);
+}
+
+/**
+ * The parts of a version's Word file, by key: from this browser's cache, else
+ * from the file's index. For an upload, which then sends only the other parts.
+ * Null if they can't be had.
+ */
+export async function knownParts(src: string): Promise<Set<string> | null> {
+  try {
+    if (typeof caches === 'undefined') return null;
+    const res = await (await caches.open(WORD_CACHE)).match(local(`index ${src}`));
+    let tail = res ? new Uint8Array(await res.arrayBuffer()) : undefined;
+    if (!tail) {
+      const got = await ranges(src)(`bytes=-${TAIL}`);
+      tail = got.bytes;
+    }
+    const index = readIndex(tail);
+    return index && new Set(index.parts.map((p) => p.key));
+  } catch {
+    return null;
+  }
+}
+
+/** Range requests for one file, all through one storage link (it lasts a few minutes). */
+function ranges(src: string) {
+  let link: Promise<string> | undefined;
+  return async (spec: string) => {
+    link ??= fetch(`${src}${src.includes('?') ? '&' : '?'}link`).then(async (res) => {
+      if (!res.ok) throw new Error(`${res.status}`);
+      return ((await res.json()) as { url: string }).url;
+    });
+    const res = await fetch(await link, { headers: { Range: spec } });
+    if (!res.ok) throw new Error(`${res.status}`);
+    return { whole: res.status === 200, bytes: new Uint8Array(await res.arrayBuffer()) };
+  };
 }
 
 /** Cache keys are requests: an address on this site that's never fetched. */

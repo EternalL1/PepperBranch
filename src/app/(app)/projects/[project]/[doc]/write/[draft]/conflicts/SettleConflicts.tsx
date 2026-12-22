@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
+import { useBusy } from '@/components/app/BusyScreen';
+import { useState } from 'react';
 import type { WordPart } from '@/lib/versioning/diff';
 import type { Choice } from '@/lib/versioning/merge';
 import { MAX_COMBINED } from '@/lib/versioning/review';
@@ -36,7 +37,7 @@ export function SettleConflicts({
 }) {
   const [picks, setPicks] = useState<Record<string, Pick>>({});
   const [error, setError] = useState('');
-  const [busy, start] = useTransition();
+  const { busy, run, screen } = useBusy();
   const changesHref = `/projects/${ids.project}/${ids.document}/write/${ids.draft}/changes`;
   const pickOf = (id: string): Pick => picks[id] ?? { side: '', text: '' };
   const settled = conflicts.filter((c) => {
@@ -60,15 +61,16 @@ export function SettleConflicts({
       const p = pickOf(c.id);
       choices[c.id] = { key: c.key, choice: p.side === 'edit' ? { combined: p.text } : { take: p.side as 'ours' | 'theirs' } };
     }
-    start(async () => {
+    run({ title: 'Updating your draft', steps: ['Putting in what you chose'] }, async () => {
       // On success the action opens your changes, now without conflicts.
       const result = await settleConflicts(ids.project, ids.document, ids.draft, choices);
-      setError(result.error);
+      if (result) setError(result.error);
     });
   }
 
   return (
-    <main>
+    <main inert={busy}>
+      {screen}
       <div>
         <h1>
           <span className={`p ${you.colour}`}>You</span> and the <span className={`p ${main.colour}`}>main document</span> changed the same {conflicts.length === 1 ? 'paragraph' : 'paragraphs'}

@@ -107,3 +107,41 @@ export function assemble(index: ZipIndex, bytes: Uint8Array[]): Uint8Array {
   out.set(end, at + directory.length);
   return out;
 }
+
+/** A part's bytes in a whole file, by key. */
+export function partsOf(file: Uint8Array, index = readIndex(file)): Map<string, Uint8Array> | null {
+  if (!index) return null;
+  return new Map(index.parts.map((p) => [p.key, file.subarray(p.start, p.end)]));
+}
+
+/**
+ * The bytes to send for a new file when the other side already has `known`
+ * (an earlier version's file): its index, and only the parts not in `known`.
+ * Null when the file isn't a plain zip.
+ */
+export function changedParts(file: Uint8Array, known: Set<string>): { index: Uint8Array; parts: [string, Uint8Array][] } | null {
+  const index = readIndex(file);
+  if (!index) return null;
+  const tail = new Uint8Array(index.directory.length + index.end.length);
+  tail.set(index.directory);
+  tail.set(index.end, index.directory.length);
+  return { index: tail, parts: index.parts.filter((p) => !known.has(p.key)).map((p) => [p.key, file.slice(p.start, p.end)]) };
+}
+
+/**
+ * Puts a file back together from its index, the parts sent, and an earlier
+ * version's file for the rest. Null if a part is missing; the caller still
+ * checks the result against the file's fingerprint.
+ */
+export function rebuild(tail: Uint8Array, sent: Map<string, Uint8Array>, earlier: Uint8Array): Uint8Array | null {
+  const index = readIndex(tail);
+  const have = partsOf(earlier);
+  if (!index || !have) return null;
+  const bytes: Uint8Array[] = [];
+  for (const p of index.parts) {
+    const b = sent.get(p.key) ?? have.get(p.key);
+    if (!b) return null;
+    bytes.push(b);
+  }
+  return assemble(index, bytes);
+}

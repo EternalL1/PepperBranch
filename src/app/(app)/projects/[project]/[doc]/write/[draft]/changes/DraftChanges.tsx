@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { Check } from '@/components/app/Check';
+import { useBusy } from '@/components/app/BusyScreen';
 import type { DraftStatus } from '@/lib/data';
 import { mergeDraft, submitDraft, withdrawDraft } from '../../actions';
 import '../../../document.css';
@@ -23,7 +24,7 @@ export type ChangesProps = {
 /** Your draft's changes before it goes into the main document, and where it stands in review. */
 export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts, mainMoved, children }: ChangesProps) {
   const [error, setError] = useState('');
-  const [busy, start] = useTransition();
+  const { busy, run: show, screen } = useBusy();
   const editHref = `/projects/${ids.project}/${ids.document}/write/${ids.draft}`;
   const documentHref = `/projects/${ids.project}/${ids.document}`;
   const writing = draft.status === 'open' || draft.status === 'sent_back';
@@ -31,10 +32,16 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
 
   function run(act: typeof submitDraft) {
     setError('');
-    start(async () => {
+    const what =
+      act === mergeDraft
+        ? { title: 'Merging into the main document', steps: ['Combining your changes with it'] }
+        : act === withdrawDraft
+          ? { title: 'Withdrawing your draft', steps: ['Taking it out of review'] }
+          : { title: draft.status === 'sent_back' ? 'Resubmitting for review' : 'Submitting for review', steps: [`Sending your draft to ${who}`] };
+    show(what, async () => {
       // On success the action moves to the next page, so this only returns a problem.
       const result = await act(ids.project, ids.document, ids.draft);
-      setError(result.error);
+      if (result) setError(result.error);
     });
   }
 
@@ -50,7 +57,8 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
         }`;
 
   return (
-    <main className="wide">
+    <main className="wide" inert={busy}>
+      {screen}
       <div className="page-head">
         <div>
           <h1>{draft.status === 'merged' ? draft.name : 'Review your changes'}</h1>
