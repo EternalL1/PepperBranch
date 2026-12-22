@@ -140,40 +140,19 @@
     .alert { margin: 0; color: var(--danger); font-size: .93em; }
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
-    /* ── Side-by-side diff (one column on phones) ── */
-    .diff { display: flex; flex-direction: column; }
-    .diff-cols, .diff-row { display: grid; grid-template-columns: 1fr 1fr; }
-    .diff-cols { position: sticky; top: var(--sticky-top); z-index: 1; background: var(--surface-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
-    .diff-cols > div { padding: 14px 22px; }
-    .diff-cols > div + div { border-left: 1px solid var(--line); }
-    .diff-cols strong { display: block; }
-    .diff-sec { margin: 0; padding: 20px 22px 6px; font-family: var(--font-doc); font-size: 20px; font-weight: 600; border-top: 1px solid var(--line); }
-    .diff-cols + .diff-sec { border-top: 0; }
-    .diff-row > div { position: relative; padding: 6px 22px 18px 42px; }
-    .diff-row > div + div { border-left: 1px solid var(--line); }
-    .diff-row .sign { position: absolute; left: 22px; top: 8px; color: var(--muted); font-size: 14px; width: 12px; }
-    .diff-row .doc { font-size: 18px; }
-    .diff-row.same .doc { color: var(--muted); }
-    /* A conflict as a note from the other person, anchored under the sentence you both changed (a small
-       notch points up at your draft's side). Their colour stays on the picture and the quote's bar, so the
-       card reads the same in light and dark. */
-    .diff-flag { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px 14px; margin: 4px 22px 20px; padding: 14px 16px 14px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--selected); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 12px 32px -14px rgb(0 0 0 / .3); }
-    .diff-flag::before { content: ''; position: absolute; top: -6px; left: calc(50% + 20px); width: 10px; height: 10px; background: inherit; border: solid var(--line); border-width: 1px 0 0 1px; border-radius: 3px 0 0 0; transform: rotate(45deg); }
-    .diff-flag .flag-who { position: relative; align-self: start; }
-    .diff-flag .flag-who .av { width: 36px; height: 36px; font-size: 15px; }
-    .diff-flag .flag-badge { position: absolute; right: -4px; bottom: -4px; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 5px; background: var(--surface-solid); box-shadow: 0 0 0 1.5px var(--selected); }
-    .diff-flag .flag-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    /* Shown only on phones, where the trail shows just the current page. */
+    .phone-only { display: none; }
+    /* A conflict: a note on your draft's page, under the sentence you both changed. Who and when,
+       their version of the sentence, and the one way forward. */
+    .diff-flag { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-solid); }
+    .diff-flag > .av { width: 32px; height: 32px; font-size: 14px; }
+    .diff-flag .flag-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .diff-flag .flag-top { display: flex; align-items: baseline; gap: 10px; }
-    .diff-flag .flag-top b { overflow: hidden; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; text-overflow: ellipsis; }
+    .diff-flag .flag-top b { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
     .diff-flag .flag-when { flex: none; color: var(--muted); font-size: 13px; }
-    .diff-flag .flag-msg { color: var(--muted); font-size: .93em; }
-    .diff-flag .flag-quote { display: block; margin-top: 6px; padding: 2px 0 2px 12px; border-left: 3px solid var(--pc); color: var(--ink); font-size: 17px; line-height: 1.45; text-wrap: pretty; quotes: '“' '”'; }
-    .diff-flag .flag-go { white-space: nowrap; }
-    @media (max-width: 720px) {
-      .diff-flag { grid-template-columns: auto 1fr; margin-inline: 12px; }
-      .diff-flag::before { left: 28px; }
-      .diff-flag .flag-go { grid-column: 1 / -1; justify-self: stretch; justify-content: center; }
-    }
+    .diff-flag .flag-quote { display: block; padding-left: 12px; border-left: 3px solid var(--line-strong); color: var(--ink); font-size: 17px; line-height: 1.45; text-wrap: pretty; quotes: '“' '”'; }
+    .diff-flag .flag-go { grid-column: 2; justify-self: start; }
+    @media (max-width: 720px) { .diff-flag .flag-go { grid-column: 1 / -1; justify-self: stretch; } }
     .diff-flag { scroll-margin: 120px; }
     .diff-flag:focus { outline: none; }
     /* Arrived at from the conflict pill: a ring in the other person's colour swells and fades, once. */
@@ -214,7 +193,7 @@
       .skel { animation: none; }
     }
     @media (prefers-reduced-transparency: reduce) {
-      .top, .tabs, .card, .notice, .sheet, .side, .diff-cols { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+      .top, .tabs, .card, .notice, .sheet, .side { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
     }
     @media (max-width: 1080px) { .top { margin-inline: 24px; } }
     @media (max-width: 720px) {
@@ -227,10 +206,7 @@
       main > .tabs > * { flex: 1 0 auto; justify-content: center; padding-inline: 6px; font-size: 15px; }
       main, main.wide { padding: 28px 12px; }
       h1, main.wide h1 { font-size: 27px; }
-      .diff-cols { display: none; }
-      .diff-row { grid-template-columns: 1fr; }
-      .diff-row > div + div { border-left: 0; padding-top: 0; }
-      .diff-row.same > div + div { display: none; }
+      .phone-only { display: block; }
     }
   }
 }

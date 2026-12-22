@@ -28,6 +28,13 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
   // ?tab=reviews opens a tab directly (the owner's review links back to it).
   const asked = useSearchParams().get('tab');
   const [tab, setTab] = useState<Tab>(TABS.some(([id]) => id === asked) ? (asked as Tab) : 'docs');
+  // Keep the open tab in the address, so Back from a draft and a refresh land on it again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (tab === 'docs') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', tab);
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url);
+  }, [tab]);
   const [policy, setPolicyState] = useState(project.policy);
   const [byName, setByName] = useState(false);
   // Your own projects save the choice; the sample ones only change on this page.
@@ -95,19 +102,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
               </button>
             )}
           </div>
-          {project.documents.length === 0 && project.live ? (
-            <EmptyState
-              icon="documents"
-              title="No documents yet"
-              actions={
-                <Link className="btn" href="/projects/thesis-group-3">
-                  Open the sample project
-                </Link>
-              }
-            >
-              Writing documents together is the next part to be connected to the database. Until then, you can try it in the sample project.
-            </EmptyState>
-          ) : project.documents.length === 0 ? (
+          {project.documents.length === 0 ? (
             <EmptyState
               icon="documents"
               title="No documents yet"
@@ -144,7 +139,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
           {reviews.length > 0 ? (
             <ul className="rows">
               {reviews.map((r) => (
-                <li key={r.title} className={colour(r.by)}>
+                <li key={r.href ?? r.title} className={colour(r.by)}>
                   <span className="av" aria-hidden="true">
                     {r.by.name[0]}
                   </span>
@@ -154,7 +149,13 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                       {r.by.name}, in {r.document}. {r.note}
                     </span>
                   </div>
-                  <ReviewLink project={project} documentTitle={r.document} />
+                  {r.href ? (
+                    <Link className="btn" href={r.href}>
+                      Review draft
+                    </Link>
+                  ) : (
+                    <ReviewLink project={project} documentTitle={r.document} />
+                  )}
                 </li>
               ))}
             </ul>

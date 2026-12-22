@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PageSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
-import { getDocumentPreviews, getProject } from '@/lib/data';
+import { getDocumentPreviews, listProjectWaiting, getProject } from '@/lib/data';
 import { listProjects as sampleProjects } from '@/lib/demo';
 import { ProjectTabs } from './ProjectTabs';
 
@@ -56,8 +56,10 @@ async function ProjectCrumbs({ params }: Props) {
 }
 
 async function ProjectBody({ params }: Props) {
-  const project = await load(params);
-  const previews = await getDocumentPreviews(project);
+  const loaded = await load(params);
+  // Drafts waiting for review across the project's documents fill the Reviews tab.
+  const [previews, reviews] = await Promise.all([getDocumentPreviews(loaded), listProjectWaiting(loaded)]);
+  const project = loaded.live ? { ...loaded, reviews } : loaded;
   return (
     <>
       <div className="page-head">
@@ -65,14 +67,11 @@ async function ProjectBody({ params }: Props) {
           <h1>{project.name}</h1>
           <p className="lede">{project.about}</p>
         </div>
-        {/* Documents in your own projects come with the next step (the editor on the database). */}
-        {!project.live && (
-          <div className="actions">
-            <Link className="btn primary" href={`/projects/${project.id}/new`}>
-              New document
-            </Link>
-          </div>
-        )}
+        <div className="actions">
+          <Link className="btn primary" href={`/projects/${project.id}/new`}>
+            New document
+          </Link>
+        </div>
       </div>
       <ProjectTabs project={project} previews={previews} />
     </>

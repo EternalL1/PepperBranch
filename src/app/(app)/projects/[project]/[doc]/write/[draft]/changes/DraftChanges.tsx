@@ -140,7 +140,7 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
       )}
 
       {children}
-      <p>
+      <p className="phone-only">
         <Link href={documentHref}>Back to the main document</Link>
       </p>
     </main>

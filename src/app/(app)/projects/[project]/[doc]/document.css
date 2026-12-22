@@ -18,11 +18,6 @@
     .writing [contenteditable] { min-height: 1lh; margin-inline: -8px; padding-inline: 8px; border-radius: 8px; outline: none; transition: background-color var(--state) ease; }
     .writing [contenteditable]:focus { background: var(--hover); }
     .writing [data-placeholder]:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
-    /* A draft's changes (DocDiff.tsx). */
-    .diff-fold { margin: 0; padding: 10px 22px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; }
-    .diff-cols + .diff-fold { border-top: 0; }
-    .diff-fold + .diff-row > div { padding-top: 14px; }
-    .diff .diff-h { font-weight: 600; font-size: 20px; }
     .review-note { max-width: 640px; margin-bottom: 20px; }
     .version-note { max-width: 560px; margin-bottom: 20px; }
     .format-bar { position: sticky; top: var(--sticky-top); z-index: 2; display: flex; align-items: center; gap: 4px; width: fit-content; margin-bottom: 12px; padding: 4px; border-radius: var(--radius-pill); background: var(--surface-strong); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); }
@@ -184,62 +179,57 @@
 @keyframes v-fade { from { opacity: 0; } }
 @keyframes drop-in { from { opacity: 0; transform: scale(0.98); } }
 
-/* Changes: removed reads in red, added in green, as on GitHub; a tint and a − / + badge say it
-   too, so colour is never the only sign. A paragraph added or removed whole
-   tints its side strongly, a changed one more lightly, so a glance down the page finds each change. */
+/* Changes as two document pages, like comparing in Google Docs: where your draft started on the
+   left, your draft on the right, each paragraph level with its match (the pages are drawn behind
+   the rows). Removed words are struck through in red, added words highlighted in green, and a bar
+   in the page margin marks each changed paragraph. Phones get one page. */
 @layer components {
   .app {
-    .diff { --diff-in: var(--add); --diff-out: var(--del); --pc: var(--diff-in); }
-    .diff del { color: var(--diff-out); text-decoration-color: color-mix(in oklab, var(--diff-out) 70%, transparent); background: color-mix(in oklab, var(--diff-out) 16%, transparent); border-radius: 3px; padding: 0 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-    .diff .author-ins { background: color-mix(in oklab, var(--diff-in) 20%, transparent); box-shadow: inset 0 -1.5px 0 var(--diff-in); }
-    .diff-row[data-kind="changed"] > div:first-child, .diff-row[data-kind="formatting"] > div:first-child { background: color-mix(in oklab, var(--diff-out) 7%, transparent); }
-    .diff-row[data-kind="changed"] > div:last-child, .diff-row[data-kind="formatting"] > div:last-child { background: color-mix(in oklab, var(--diff-in) 7%, transparent); }
-    .diff-row[data-kind="removed"] > div:first-child { background: color-mix(in oklab, var(--diff-out) 15%, transparent); }
-    .diff-row[data-kind="added"] > div:last-child { background: color-mix(in oklab, var(--diff-in) 14%, transparent); }
-    /* A whole paragraph in or out: the tint says it, so the words skip their own box. */
-    .diff-row[data-kind="removed"] del { background: none; padding: 0; }
-    .diff-row[data-kind="added"] .author-ins { background: none; box-shadow: none; padding: 0; }
-    /* The − and + as small tinted badges: told apart by shape as well as colour. */
-    .diff-row .sign:not(:empty) { display: grid; place-items: center; width: 16px; height: 16px; top: 10px; left: 18px; border-radius: 5px; font-size: 13px; font-weight: 700; line-height: 1; }
-    .diff-row > div:first-child .sign:not(:empty) { color: var(--diff-out); background: color-mix(in oklab, var(--diff-out) 18%, transparent); }
-    .diff-row > div:last-child .sign:not(:empty) { color: var(--diff-in); background: color-mix(in oklab, var(--diff-in) 18%, transparent); }
+    .diff { --diff-in: var(--add); --diff-out: var(--del); --page-gap: 24px; display: flex; flex-direction: column; }
+    .diff del { color: var(--diff-out); text-decoration-color: color-mix(in oklab, var(--diff-out) 70%, transparent); }
+    .diff ins { color: var(--ink); text-decoration: none; background: color-mix(in oklab, var(--diff-in) 22%, transparent); border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
-    /* The summary and the Split / Unified switch, above the columns. */
-    .diff-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px 12px 22px; border-bottom: 1px solid var(--line); }
-    .diff-sum { flex: 1 1 auto; margin: 0; font-weight: 600; }
-    .diff-words { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: .93em; }
-    .diff-words .n-add { color: var(--diff-in); }
-    .diff-words .n-del { color: var(--diff-out); }
-    .diff-words .blocks { display: inline-flex; gap: 2px; margin-left: 2px; }
-    .diff-words .blocks i { width: 8px; height: 8px; border-radius: 2px; background: var(--line-strong); }
-    .diff-words .blocks i.in { background: var(--diff-in); }
-    .diff-words .blocks i.out { background: var(--diff-out); }
-    .diff-tools { display: inline-flex; align-items: center; gap: 8px; }
+    /* What each page is; the arrows that jump between changes sit at the right. */
+    .diff-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--page-gap); align-items: center; min-height: 34px; margin-bottom: 8px; padding-inline: 4px; }
+    .diff-cols > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .diff-cols .meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .diff-cols .diff-tools { margin-left: auto; align-self: center; }
+    .diff-empty { margin: 0 0 12px; }
+
+    .diff-pages { position: relative; isolation: isolate; padding: 44px 0 52px; }
+    .diff-pages::before, .diff-pages::after { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; width: calc(50% - var(--page-gap) / 2); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-strong); }
+    .diff-pages::before { left: 0; }
+    .diff-pages::after { right: 0; }
+    .diff-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--page-gap); scroll-margin: 140px; }
+    .diff-row > div { padding: 2px 56px 12px; }
+    .diff-row .doc { margin: 0; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
+    .diff-row .diff-h { margin-top: 14px; font-size: 21px; font-weight: 600; line-height: 1.35; }
+    .diff-pages > :first-child .diff-h { margin-top: 0; }
+    /* The change bar, in the page's left margin. */
+    .diff-row[data-kind]:not([data-kind="same"]) > div > .doc { margin-left: -26px; padding-left: 23px; border-left: 3px solid var(--diff-out); }
+    .diff-row[data-kind]:not([data-kind="same"]) > div + div > .doc { border-left-color: var(--diff-in); }
+    /* A note on the draft's page, under its paragraph, like a comment. */
+    .diff-note > div { grid-column: 2; padding-top: 4px; padding-bottom: 16px; }
+
     .diff-nav { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--hover); }
     .diff-nav button { display: grid; place-items: center; width: 30px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease, transform 120ms var(--ease-out); }
     .diff-nav button:active { transform: scale(0.92); }
     @media (hover: hover) and (pointer: fine) { .diff-nav button:hover { background: var(--selected); color: var(--ink); } }
     /* The change you jumped to: a brief ring, so your eye lands on it. */
     .diff-row[data-flash] { animation: diff-flash 1100ms var(--ease-out); }
-    .diff-row { scroll-margin: 140px; }
-    .diff-view { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--hover); }
-    .diff-view button { padding: 5px 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: .93em; font-weight: 600; cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease; }
-    .diff-view button[aria-pressed="true"] { background: var(--selected); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
-    .diff-bar + .diff-cols { border-radius: 0; }
 
-    /* Unified: each change as the old paragraph just above the new one. */
-    .diff[data-view="unified"] .diff-cols { display: none; }
-    .diff[data-view="unified"] .diff-row { grid-template-columns: 1fr; }
-    .diff[data-view="unified"] .diff-row > div + div { border-left: 0; }
-    .diff[data-view="unified"] .diff-row.same > div + div { display: none; }
-    .diff[data-view="unified"] .diff-row[data-kind="changed"] > div:first-child,
-    .diff[data-view="unified"] .diff-row[data-kind="formatting"] > div:first-child { padding-bottom: 8px; }
-    .diff[data-view="unified"] .diff-row[data-kind="added"] > div:first-child,
-    .diff[data-view="unified"] .diff-row[data-kind="removed"] > div:last-child { display: none; }
     @media (max-width: 720px) {
-      .diff-view { display: none; }
-      .diff-sum { flex-basis: 100%; }
-      .diff-row[data-kind="added"] > div:first-child, .diff-row[data-kind="removed"] > div:last-child { display: none; }
+      .diff-cols { grid-template-columns: 1fr; }
+      .diff-cols > div:first-child, .diff-cols > div > :not(.diff-tools) { display: none; }
+      .diff-pages { padding: 28px 0 32px; }
+      .diff-pages::after { display: none; }
+      .diff-pages::before { width: auto; right: 0; }
+      .diff-row { grid-template-columns: 1fr; }
+      .diff-row > div { padding-inline: 26px 18px; }
+      .diff-row[data-kind="same"] > div + div, .diff-row[data-kind="added"] > div:first-child, .diff-row[data-kind="removed"] > div:last-child { display: none; }
+      .diff-row[data-kind="changed"] > div:first-child, .diff-row[data-kind="formatting"] > div:first-child { padding-bottom: 4px; }
+      .diff-row[data-kind]:not([data-kind="same"]) > div > .doc { margin-left: -14px; padding-left: 11px; }
+      .diff-note > div { grid-column: 1; }
     }
   }
 }

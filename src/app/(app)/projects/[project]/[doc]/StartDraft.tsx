@@ -32,8 +32,8 @@ export function StartDraft({ projectId, documentId, primary }: { projectId: stri
 
   if (!asking) {
     return (
-      <button className={`btn${primary ? ' primary' : ''}`} type="button" onClick={() => setAsking(true)}>
-        Start a draft
+      <button className={`btn${primary ? ' primary' : ' quiet'}`} type="button" onClick={() => setAsking(true)}>
+        {primary ? 'Start a draft' : 'New draft'}
       </button>
     );
   }
