@@ -9,6 +9,7 @@ import { type Busy, BusyScreen, size } from '@/components/app/BusyScreen';
 const HINT = 'Keep this tab open. A big file can take a minute on a slow connection.';
 import { DOCX_TYPE, MAX_DOCX, uploadDocx } from '@/lib/docx/upload';
 import { checkGoogleDoc, disconnectGoogle, updateFromGoogle, uploadDraftParts, uploadDraftVersion } from '../actions';
+import { keepWordFile } from '../../wordFile';
 import { changedFile } from './changedFile';
 import '../../document.css';
 
@@ -100,9 +101,13 @@ export function DraftUpload({
       setError(message);
     };
     startTransition(async () => {
+      // The new version's id, made here so the file is kept under it, and your
+      // changes open without downloading it back.
+      const version = crypto.randomUUID();
+      await keepWordFile(file, `${documentHref}/download?version=${version}`);
       // Quickest: send only what changed since the version you edited from.
       const from = draft.file?.download;
-      const changed = from && (await changedFile(file, `${documentHref}/download?version=${from}`, from));
+      const changed = from && (await changedFile(file, `${documentHref}/download?version=${from}`, from, version));
       if (changed) {
         // One request sends and saves them, so they're one step.
         setStage({ title, steps: ['Checking what changed', `Sending your changes (${size(changed.size)}) and saving them`], at: 1 });
@@ -116,7 +121,7 @@ export function DraftUpload({
       if (!path) return fail(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
       setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 2 });
       // On success the action opens your changes, so this only returns a problem.
-      const result = await uploadDraftVersion(ids.project, ids.document, draft.id, { name: file.name, path });
+      const result = await uploadDraftVersion(ids.project, ids.document, draft.id, { name: file.name, path, version });
       if (result) fail(result.error);
     });
   }

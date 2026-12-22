@@ -1,6 +1,6 @@
 'use client';
 
-import { assemble, plan, readIndex } from '@/lib/docx/parts';
+import { assemble, partsOf, plan, readIndex } from '@/lib/docx/parts';
 
 /**
  * Where a version's Word file's parts are kept in this browser between visits.
@@ -100,6 +100,31 @@ export async function knownParts(src: string): Promise<Set<string> | null> {
     return index && new Set(index.parts.map((p) => p.key));
   } catch {
     return null;
+  }
+}
+
+/**
+ * Keeps the parts of a Word file you're uploading, so the page that opens
+ * next (your changes, the new document) doesn't download them back. Given
+ * the version it will be (`src`), its index too, so nothing comes from
+ * storage. Never fails: it only saves time.
+ */
+export async function keepWordFile(file: File, src?: string): Promise<void> {
+  try {
+    if (typeof caches === 'undefined' || !/\.docx$/i.test(file.name)) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const parts = partsOf(bytes);
+    if (!parts) return;
+    const cache = await caches.open(WORD_CACHE);
+    // Its index too, under the version it's about to be (`src`): exactly the tail storage would send.
+    if (src && /[?&]version=/.test(src)) await cache.put(local(`index ${src}`), new Response(bytes.slice(-TAIL) as BlobPart));
+    await Promise.all(
+      [...parts].map(async ([key, bytes]) => {
+        if (!(await cache.match(local(`part ${key}`)))) await cache.put(local(`part ${key}`), new Response(bytes as BlobPart));
+      }),
+    );
+  } catch {
+    // Full storage, or not a plain zip: the next page downloads the parts as usual.
   }
 }
 

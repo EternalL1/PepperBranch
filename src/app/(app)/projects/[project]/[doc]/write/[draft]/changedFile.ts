@@ -12,7 +12,7 @@ const MAX_SENT = 900 * 1024;
  * index, and the whole file's SHA-256, so the server can put it back
  * together exactly, and how much that is. Null when that's not possible or not smaller.
  */
-export async function changedFile(file: File, src: string, from: string): Promise<{ form: FormData; size: number } | null> {
+export async function changedFile(file: File, src: string, from: string, version: string): Promise<{ form: FormData; size: number } | null> {
   try {
     const [bytes, known] = await Promise.all([file.arrayBuffer().then((b) => new Uint8Array(b)), knownParts(src)]);
     if (!known) return null;
@@ -24,6 +24,7 @@ export async function changedFile(file: File, src: string, from: string): Promis
     form.set('name', file.name);
     form.set('from', from);
     form.set('hash', hash);
+    form.set('version', version);
     form.set('index', new Blob([changed.index as BlobPart]));
     for (const [key, part] of changed.parts) {
       form.append('key', key);
