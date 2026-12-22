@@ -8,6 +8,26 @@
  */
 
 @layer components {
+    /* ── Something taking a while: an upload, a merge (BusyScreen) ── */
+    .upload-screen { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; background: color-mix(in oklab, var(--surface-strong) 78%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); animation: v-fade 200ms var(--ease-out) 300ms both; }
+    .upload-card { width: min(400px, 100%); padding: 24px 26px 22px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface-solid); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 24px 60px -24px rgb(0 0 0 / .4); animation: upload-in 240ms var(--ease-out) 300ms both; }
+    .upload-card h2 { margin: 0 0 16px; font-size: 1.1em; font-weight: 600; overflow-wrap: anywhere; }
+    .upload-card ol { display: flex; flex-direction: column; gap: 12px; margin: 0 0 18px; padding: 0; list-style: none; }
+    .upload-card li { display: flex; align-items: center; gap: 12px; color: var(--muted); transition: color var(--state) ease; }
+    .upload-card li[data-state='now'] { color: var(--ink); font-weight: 500; }
+    .upload-card .mark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); }
+    .upload-card li[data-state='done'] .mark { border-color: transparent; background: var(--ok-ink); color: var(--surface-solid); }
+    .upload-card li[data-state='now'] .mark { border-color: color-mix(in oklab, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: upload-spin 800ms linear infinite; }
+    .upload-card .meta { margin: 0; font-size: .9em; }
+    .upload-card ol:not(:has(+ .meta)) { margin-bottom: 0; }
+    /* A page's placeholder while it loads: the same card, in the page. */
+    .loading-page { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: min(60vh, 520px); }
+    .loading-page .upload-card { animation-delay: 300ms; }
+    @media (prefers-reduced-motion: reduce) {
+      .upload-card { animation-name: v-fade; }
+      .upload-card li[data-state='now'] .mark { animation: none; border-color: var(--accent); }
+    }
+
   .app {
     --sticky-top: calc(var(--bar-h) + 28px);
     padding-bottom: 64px;
@@ -241,3 +261,6 @@
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
 }
+@keyframes upload-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes upload-spin { to { transform: rotate(360deg); } }
+@keyframes v-fade { from { opacity: 0; } }

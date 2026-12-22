@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { PageSkeleton } from '@/components/app/Skeleton';
+import { LoadingCard } from '@/components/app/BusyScreen';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getMyDraft } from '@/lib/data';
 import { getGoogleAccount, hasGoogle } from '@/lib/google';
@@ -37,8 +37,8 @@ export default function WriteDraftPage({ params }: Props) {
       />
       <Suspense
         fallback={
-          <main className="wide">
-            <PageSkeleton />
+          <main className="wide loading-page">
+            <LoadingCard title="Opening your draft" steps={['Getting its newest version']} />
           </main>
         }
       >

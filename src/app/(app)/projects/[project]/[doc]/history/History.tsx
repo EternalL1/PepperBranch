@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from '@/components/app/Toaster';
+import { useBusy } from '@/components/app/BusyScreen';
 import { colour, surveySections, type HistoryEntry } from '@/lib/demo';
 import { lcs } from '@/lib/versioning/diff';
 import { Graph, layout } from '@/lib/versioning/graph';
@@ -46,7 +47,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   const [hovered, setHovered] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [comparing, setComparing] = useState(false);
-  const [restoring, startRestore] = useTransition();
+  const { busy: restoring, run, screen } = useBusy();
   const router = useRouter();
 
   function restore(e: HistoryEntry) {
@@ -55,7 +56,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
       toast(`Restored ${e.id} as the newest version`);
       return;
     }
-    startRestore(async () => {
+    run({ title: `Restoring ${e.label ?? 'this version'}`, steps: ['Making it the newest version of the main document'] }, async () => {
       const result = await restoreVersion(e.id);
       setAsking(false);
       if ('error' in result) {
@@ -83,7 +84,9 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   }
 
   return (
-    <ol className="timeline" style={{ '--rail': `${width}px` } as React.CSSProperties} onPointerLeave={() => setHovered(null)}>
+    <ol className="timeline" inert={restoring} style={{ '--rail': `${width}px` } as React.CSSProperties} onPointerLeave={() => setHovered(null)}>
+      {/* A portal: it draws over the page, not in this list. */}
+      {screen}
       {graph.rows.map((row, i) => {
         const e = byId.get(row.version.id)!;
         const selected = e.id === id;

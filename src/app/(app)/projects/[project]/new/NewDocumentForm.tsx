@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
 import { Check } from '@/components/app/Check';
+import { BusyScreen, size } from '@/components/app/BusyScreen';
 import { DOCX_TYPE, MAX_DOCX, uploadDocx } from '@/lib/docx/upload';
 import { createDocument } from './actions';
 import './new-document.css';
@@ -27,6 +28,8 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
   const [created, setCreated] = useState('');
   const [failed, setFailed] = useState('');
   const [creating, startCreating] = useTransition();
+  // The loading screen while a file uploads: which step is under way.
+  const [at, setAt] = useState<number | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -66,20 +69,25 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       return;
     }
     setFailed('');
+    if (how === 'upload' && file) setAt(0);
     startCreating(async () => {
       let upload: Parameters<typeof createDocument>[2] = null;
       if (how === 'upload' && file && isDocx(file)) {
         const path = await uploadDocx(project.id, file);
         if (!path) {
+          setAt(null);
           setFailed(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
           return;
         }
+        setAt(1);
         upload = { name: file.name, path };
       } else if (how === 'upload' && file) {
         upload = { name: file.name, text: await file.text() };
       }
       // On success the action opens the new document, so this only returns a problem.
       const result = await createDocument(project.id, title, upload);
+      if (!result) return;
+      setAt(null);
       if (result.error === 'title') {
         setTitleError(true);
         titleRef.current?.focus();
@@ -104,7 +112,15 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
   }
 
   return (
-    <form className="card card-b flex flex-col gap-6" noValidate onSubmit={submit}>
+    <form className="card card-b flex flex-col gap-6" noValidate onSubmit={submit} inert={creating && at !== null}>
+      {creating && at !== null && file && (
+        <BusyScreen
+          title={`Uploading ${file.name}`}
+          steps={isDocx(file) ? [`Sending the file (${size(file.size)})`, 'Reading it and creating the document'] : ['Reading it and creating the document']}
+          at={isDocx(file) ? at : 0}
+          hint="Keep this tab open. A big file can take a minute on a slow connection."
+        />
+      )}
       <fieldset className="how">
         <legend>How do you want to start?</legend>
         <label>

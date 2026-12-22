@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useBusy } from '@/components/app/BusyScreen';
 import { startDraft } from './write/actions';
 
 /** "Start a draft": name what you'll work on, then write in your own copy of the main document. */
@@ -8,7 +9,7 @@ export function StartDraft({ projectId, documentId, primary }: { projectId: stri
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
-  const [starting, start] = useTransition();
+  const { busy: starting, run, screen } = useBusy();
   const ref = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -22,9 +23,10 @@ export function StartDraft({ projectId, documentId, primary }: { projectId: stri
       ref.current?.focus();
       return;
     }
-    start(async () => {
+    run({ title: 'Starting your draft', steps: ['Making your own copy of the newest version'] }, async () => {
       // On success the action opens the new draft, so this only returns a problem.
       const result = await startDraft(projectId, documentId, name);
+      if (!result) return;
       setError(result.message);
       ref.current?.focus();
     });
@@ -39,7 +41,8 @@ export function StartDraft({ projectId, documentId, primary }: { projectId: stri
   }
 
   return (
-    <form className="card card-b field enter" onSubmit={submit} noValidate>
+    <form className="card card-b field enter" onSubmit={submit} noValidate inert={starting}>
+      {screen}
       <label htmlFor="draft-name">What will you work on?</label>
       <input
         ref={ref}

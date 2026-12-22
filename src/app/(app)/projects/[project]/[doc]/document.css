@@ -4,7 +4,7 @@
   .app {
     /* ── Editor ── */
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
-    .sheet { padding: 48px 56px 56px; background: var(--surface-strong); border-radius: var(--radius); }
+    .sheet { padding: 48px 56px 56px; background: var(--surface-strong); border-radius: var(--radius); overflow-wrap: anywhere; /* a long link in a reference list would widen the page on a phone */ }
     .sheet .doc-title { margin: 0 0 28px; font-family: var(--font-doc); font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
     .sheet h2 { margin: 28px 0 6px; font-family: var(--font-doc); font-size: 21px; font-weight: 600; }
     .sheet > div:first-of-type h2 { margin-top: 0; }

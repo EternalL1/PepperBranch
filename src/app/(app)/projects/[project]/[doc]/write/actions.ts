@@ -5,7 +5,9 @@ import { redirect } from 'next/navigation';
 import { storeMergedFile } from '@/lib/docx/merged';
 import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
 import { getDraftView, getMyDraft } from '@/lib/data';
-import { DOCX_TYPE } from '@/lib/docx/upload';
+import { createHash } from 'node:crypto';
+import { rebuild } from '@/lib/docx/parts';
+import { DOCX_TYPE, MAX_DOCX } from '@/lib/docx/upload';
 import { GoogleError, disconnect, exportGoogleDoc, googleMessage } from '@/lib/google';
 import { isSample } from '@/lib/sample';
 import { createClient } from '@/lib/supabase/server';
@@ -175,6 +177,53 @@ export async function uploadDraftVersion(projectId: string, documentId: string, 
     return { error: `${file.name} couldn’t be read. Try uploading it again.` };
   }
   const saved = await saveDraftFile(supabase, found, new Uint8Array(await data.arrayBuffer()), file.path, file.name, `Uploaded ${file.name}`);
+  if ('error' in saved) return saved;
+  revalidatePath(`/projects/${projectId}/${documentId}`);
+  redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
+}
+
+/**
+ * The quick way to upload a new version: the browser sends only the parts of
+ * the file that differ from the version you edited from (`from`), and its
+ * SHA-256. The file is put back together here, from that version's stored
+ * file and the parts sent, and saved only if it's the exact file you chose.
+ * `{ retry: true }` means: send the whole file the usual way instead.
+ */
+export async function uploadDraftParts(projectId: string, documentId: string, draftId: string, form: FormData): Promise<ReviewResult | { retry: true }> {
+  const found = await getMyDraft(projectId, documentId, draftId);
+  if (!found) return { error: 'This draft couldn’t be found.' };
+  const name = String(form.get('name') ?? 'Your file').slice(0, 200);
+  const from = String(form.get('from') ?? '');
+  const hash = String(form.get('hash') ?? '');
+  const index = form.get('index');
+  if (from !== found.draft.file?.download || !/^[0-9a-f]{64}$/.test(hash) || !(index instanceof Blob)) return { retry: true };
+
+  const supabase = await createClient();
+  const { data: version } = await supabase.from('versions').select('file').eq('id', from).eq('document_id', documentId).maybeSingle();
+  const earlierPath = version?.file as string | null | undefined;
+  if (!earlierPath) return { retry: true };
+  const { data: earlier, error: readError } = await supabase.storage.from('files').download(earlierPath);
+  if (readError || !earlier) return { retry: true };
+
+  // Each part's key, then its bytes, in the same order.
+  const keys = form.getAll('key');
+  const parts = form.getAll('part');
+  if (keys.length !== parts.length) return { retry: true };
+  const sent = new Map<string, Uint8Array>();
+  for (const [i, part] of parts.entries()) {
+    if (!(part instanceof Blob) || typeof keys[i] !== 'string') return { retry: true };
+    sent.set(keys[i] as string, new Uint8Array(await part.arrayBuffer()));
+  }
+  const bytes = rebuild(new Uint8Array(await index.arrayBuffer()), sent, new Uint8Array(await earlier.arrayBuffer()));
+  if (!bytes || bytes.length > MAX_DOCX || createHash('sha256').update(bytes).digest('hex') !== hash) return { retry: true };
+
+  const path = `${projectId}/${crypto.randomUUID()}.docx`;
+  const { error: upError } = await supabase.storage.from('files').upload(path, new Blob([bytes as BlobPart], { type: DOCX_TYPE }), { contentType: DOCX_TYPE, upsert: false });
+  if (upError) {
+    console.error('Saving the upload failed:', upError.message);
+    return { retry: true };
+  }
+  const saved = await saveDraftFile(supabase, found, bytes, path, name, `Uploaded ${name}`);
   if ('error' in saved) return saved;
   revalidatePath(`/projects/${projectId}/${documentId}`);
   redirect(`${draftHref(projectId, documentId, draftId)}/changes`);

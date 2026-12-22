@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { PageSkeleton } from '@/components/app/Skeleton';
+import { LoadingCard } from '@/components/app/BusyScreen';
+
 import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getDraftView } from '@/lib/data';
 import { colour } from '@/lib/demo';
@@ -34,8 +35,8 @@ export default function DraftChangesPage({ params }: Props) {
       />
       <Suspense
         fallback={
-          <main className="wide">
-            <PageSkeleton />
+          <main className="wide loading-page">
+            <LoadingCard title="Comparing your draft" steps={['Finding what you changed']} />
           </main>
         }
       >

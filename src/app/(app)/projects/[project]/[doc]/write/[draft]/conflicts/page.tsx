@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { PageSkeleton } from '@/components/app/Skeleton';
+import { LoadingCard } from '@/components/app/BusyScreen';
+
 import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getDraftView } from '@/lib/data';
 import { colour } from '@/lib/demo';
@@ -55,8 +56,8 @@ export default function SettleConflictsPage({ params }: Props) {
       />
       <Suspense
         fallback={
-          <main>
-            <PageSkeleton />
+          <main className="loading-page">
+            <LoadingCard title="Opening the conflicts" steps={['Lining up your changes with the main document']} />
           </main>
         }
       >

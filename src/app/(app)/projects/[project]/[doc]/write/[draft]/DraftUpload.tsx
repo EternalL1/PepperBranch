@@ -4,8 +4,12 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { LiveDraft } from '@/lib/data';
+import { type Busy, BusyScreen, size } from '@/components/app/BusyScreen';
+
+const HINT = 'Keep this tab open. A big file can take a minute on a slow connection.';
 import { DOCX_TYPE, MAX_DOCX, uploadDocx } from '@/lib/docx/upload';
-import { checkGoogleDoc, disconnectGoogle, updateFromGoogle, uploadDraftVersion } from '../actions';
+import { checkGoogleDoc, disconnectGoogle, updateFromGoogle, uploadDraftParts, uploadDraftVersion } from '../actions';
+import { changedFile } from './changedFile';
 import '../../document.css';
 
 /**
@@ -35,6 +39,8 @@ export function DraftUpload({
   // While the upload runs, and until the changes page has opened.
   const busy = pending ? file : '';
   const [error, setError] = useState('');
+  // The loading screen's steps, and the one under way.
+  const [stage, setStage] = useState<Busy | null>(null);
   const depth = useRef(0);
   const path = usePathname();
   const back = GOOGLE_RESULTS[useSearchParams().get('google') ?? ''];
@@ -72,8 +78,10 @@ export function DraftUpload({
   function update() {
     setError('');
     setFile('your Google Doc');
+    setStage({ title: 'Updating from Google Docs', steps: ['Getting your Google Doc', 'Saving it and opening your changes'], at: 0 });
     startTransition(async () => {
       const result = await updateFromGoogle(ids.project, ids.document, draft.id);
+      setStage(null);
       setError(result.error);
     });
   }
@@ -84,15 +92,32 @@ export function DraftUpload({
     if (!/\.docx$/i.test(file.name)) return setError(`${file.name} isn’t a Word file. Upload a .docx; from Google Docs, use File → Download → Microsoft Word.`);
     if (file.size > MAX_DOCX) return setError(`${file.name} is larger than 10 MB.`);
     setFile(file.name);
+    const title = `Uploading ${file.name}`;
+    const steps = (send: string) => ['Checking what changed', send, 'Saving it and opening your changes'];
+    setStage({ title, steps: steps('Sending your changes'), at: 0 });
+    const fail = (message: string) => {
+      setStage(null);
+      setError(message);
+    };
     startTransition(async () => {
-      const path = await uploadDocx(ids.project, file);
-      if (!path) {
-        setError(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
-        return;
+      // Quickest: send only what changed since the version you edited from.
+      const from = draft.file?.download;
+      const changed = from && (await changedFile(file, `${documentHref}/download?version=${from}`, from));
+      if (changed) {
+        // One request sends and saves them, so they're one step.
+        setStage({ title, steps: ['Checking what changed', `Sending your changes (${size(changed.size)}) and saving them`], at: 1 });
+        // On success the action opens your changes, so this only returns a problem, or "send it all".
+        const result = await uploadDraftParts(ids.project, ids.document, draft.id, changed.form);
+        if (!result) return; // Saved: your changes are opening.
+        if ('error' in result) return fail(result.error);
       }
+      setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 1 });
+      const path = await uploadDocx(ids.project, file);
+      if (!path) return fail(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
+      setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 2 });
       // On success the action opens your changes, so this only returns a problem.
       const result = await uploadDraftVersion(ids.project, ids.document, draft.id, { name: file.name, path });
-      setError(result.error);
+      if (result) fail(result.error);
     });
   }
 
@@ -151,7 +176,8 @@ export function DraftUpload({
   );
 
   return (
-    <main className="wide">
+    <main className="wide" inert={!!busy}>
+      {busy && stage && <BusyScreen hint={HINT} {...stage} />}
       <div className="page-head">
         <div>
           <h1>{draft.name}</h1>
