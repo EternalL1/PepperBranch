@@ -174,6 +174,15 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
         // Honest while the stand-in is in place (no Supabase in .env.local).
         <p className="mt-6 text-[0.9em] text-pretty text-muted">Sign-in isn’t connected yet, so for now any email signs you straight in.</p>
       )}
+      {mode === 'sign-up' && (
+        <p className="mt-3 text-[0.85em] text-pretty text-muted">
+          See what we keep and why in our{' '}
+          <Link href="/privacy" className="text-muted underline">
+            privacy policy
+          </Link>
+          .
+        </p>
+      )}
     </>
   );
 }
