@@ -166,7 +166,7 @@ export async function settleConflicts(projectId: string, documentId: string, dra
  * file in storage; here it's read back, its paragraphs are matched to your
  * draft's so the changes line up, and it's saved. Then your changes open.
  */
-export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string }): Promise<ReviewResult> {
+export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string; version?: string }): Promise<ReviewResult> {
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
   if (!file.path.startsWith(`${projectId}/`)) return { error: 'That file isn’t in this project.' };
@@ -176,7 +176,7 @@ export async function uploadDraftVersion(projectId: string, documentId: string, 
     console.error('Reading the upload failed:', downloadError?.message);
     return { error: `${file.name} couldn’t be read. Try uploading it again.` };
   }
-  const saved = await saveDraftFile(supabase, found, new Uint8Array(await data.arrayBuffer()), file.path, file.name, `Uploaded ${file.name}`);
+  const saved = await saveDraftFile(supabase, found, new Uint8Array(await data.arrayBuffer()), file.path, file.name, `Uploaded ${file.name}`, file.version);
   if ('error' in saved) return saved;
   revalidatePath(`/projects/${projectId}/${documentId}`);
   redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
@@ -223,7 +223,7 @@ export async function uploadDraftParts(projectId: string, documentId: string, dr
     console.error('Saving the upload failed:', upError.message);
     return { retry: true };
   }
-  const saved = await saveDraftFile(supabase, found, bytes, path, name, `Uploaded ${name}`);
+  const saved = await saveDraftFile(supabase, found, bytes, path, name, `Uploaded ${name}`, String(form.get('version') ?? ''));
   if ('error' in saved) return saved;
   revalidatePath(`/projects/${projectId}/${documentId}`);
   redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
@@ -287,6 +287,8 @@ export async function disconnectGoogle(path: string): Promise<void> {
 }
 
 /** Reads a Word file into the draft as its next version. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function saveDraftFile(
   supabase: Awaited<ReturnType<typeof createClient>>,
   found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>,
@@ -294,6 +296,8 @@ async function saveDraftFile(
   path: string,
   name: string,
   note: string,
+  /** The new version's id, made by the browser so it can keep the file under it. */
+  id?: string,
 ): Promise<{ error: string } | { version: string }> {
   if (found.draft.status !== 'open' && found.draft.status !== 'sent_back') return { error: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' };
   let doc;
@@ -306,7 +310,10 @@ async function saveDraftFile(
   if (sameText(found.draft.content, doc)) {
     return { error: `${name} has the same text as your draft, so there’s nothing new to save. Did you save it after editing?` };
   }
-  const { data, error } = await supabase.rpc('upload_draft_version', { p_draft: found.draft.id, p_content: doc, p_file: path, p_note: note.slice(0, 200) });
+  const args = { p_draft: found.draft.id, p_content: doc, p_file: path, p_note: note.slice(0, 200) };
+  const named = id && UUID.test(id) ? await supabase.rpc('upload_draft_version', { ...args, p_id: id }) : null;
+  // PGRST202: the database doesn't take a version id yet (its migration isn't in), so it makes one.
+  const { data, error } = named && named.error?.code !== 'PGRST202' ? named : await supabase.rpc('upload_draft_version', args);
   if (error) {
     console.error('Saving the upload failed:', error.message);
     return { error: error.code === '22023' ? error.message : 'Your file couldn’t be saved. Try again in a moment.' };

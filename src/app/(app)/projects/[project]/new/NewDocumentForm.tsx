@@ -5,6 +5,7 @@ import { useRef, useState, useTransition } from 'react';
 import { Check } from '@/components/app/Check';
 import { BusyScreen, size } from '@/components/app/BusyScreen';
 import { DOCX_TYPE, MAX_DOCX, uploadDocx } from '@/lib/docx/upload';
+import { keepWordFile } from '../[doc]/wordFile';
 import { createDocument } from './actions';
 import './new-document.css';
 
@@ -73,6 +74,8 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
     startCreating(async () => {
       let upload: Parameters<typeof createDocument>[2] = null;
       if (how === 'upload' && file && isDocx(file)) {
+        // Kept here while it uploads, so the new document opens without downloading it back.
+        void keepWordFile(file);
         const path = await uploadDocx(project.id, file);
         if (!path) {
           setAt(null);
