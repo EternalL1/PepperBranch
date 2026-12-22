@@ -32,6 +32,10 @@ export function parseDoc(input: unknown): Doc | null {
     ids.add(b.id);
     const block: Block = { id: b.id, type: b.type, runs: normalizeRuns(runs) };
     if (b.type === 'heading') block.level = b.level as 1 | 2 | 3;
+    if (b.image !== undefined) {
+      if (typeof b.image !== 'string' || !/^[0-9a-f]{8}(,[0-9a-f]{8}){0,49}$/.test(b.image)) return null;
+      block.image = b.image;
+    }
     doc.push(block);
   }
   return doc;

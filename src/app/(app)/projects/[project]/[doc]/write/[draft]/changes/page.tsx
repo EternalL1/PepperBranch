@@ -51,7 +51,8 @@ async function ChangesCrumbs({ load }: { load: ReturnType<typeof loadChanges> })
 }
 
 async function Body({ load }: { load: ReturnType<typeof loadChanges> }) {
-  const { project, document, draft, base, ours, main } = await load;
+  const { project, document, draft, base, ours, main, files } = await load;
+  const src = (version: string) => `/projects/${project.id}/${document.id}/download?version=${version}`;
   const preview = previewMerge(base.content, ours, main.content);
   const owner = project.members.find((m) => m.role === 'Owner');
   return (
@@ -69,6 +70,7 @@ async function Body({ load }: { load: ReturnType<typeof loadChanges> }) {
         before={{ title: 'Before', meta: `Version ${base.number}, where your draft started` }}
         after={{ title: draft.name, meta: draft.status === 'merged' ? `Merged, ${draft.when.replace(/^Today/, 'today')}` : 'Your draft' }}
         locked={draft.status === 'submitted'}
+        files={files ? { before: { src: src(files.before), doc: base.content }, after: { src: src(files.after), doc: ours } } : undefined}
       />
     </DraftChanges>
   );

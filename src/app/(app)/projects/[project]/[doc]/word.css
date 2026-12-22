@@ -1,0 +1,100 @@
+/*
+ * A Word file drawn as its pages (WordPages). The pages stay white paper, as in
+ * Word and Google Docs, in dark mode too. Not in a layer: docx-preview adds its
+ * own unlayered styles, which would win over any layer.
+ */
+.word-pages {
+  min-width: 0;
+}
+.word-pages .docx-wrapper {
+  background: none;
+  padding: 0;
+  gap: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  zoom: var(--word-zoom, 1);
+}
+.word-pages .docx-wrapper > section.docx {
+  margin: 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--line), 0 8px 24px -12px rgb(0 0 0 / 0.25);
+  color: #000;
+}
+/* Undo the app's base styles that would reshape Word's own layout: pictures sized to fit their (often 0-wide) anchor box. */
+.word-pages img,
+.word-pages svg {
+  display: inline;
+  max-width: none;
+}
+.word-loading {
+  margin: 0 0 12px;
+}
+
+/* Two versions' real pages side by side (WordDiff): each side scrolls on its own; the arrows line them up. */
+.word-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--page-gap, 24px);
+}
+.word-col {
+  height: max(420px, calc(100dvh - 200px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 4px 24px 22px;
+}
+@media (max-width: 720px) {
+  /* One page on a phone: the draft. */
+  .word-cols {
+    grid-template-columns: 1fr;
+  }
+  .word-col.before {
+    display: none;
+  }
+}
+
+/* The marks. Fixed colours: the pages are white paper in dark mode too. */
+.word-mark {
+  position: relative;
+  --word-bar: #cf222e;
+}
+.word-col.after .word-mark {
+  --word-bar: #1a7f37;
+}
+.word-mark::before {
+  content: '';
+  position: absolute;
+  left: -22px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--word-bar);
+}
+.word-mark[data-kind='removed'] {
+  background: rgb(255 129 130 / 0.22);
+}
+.word-mark[data-kind='added'] {
+  background: rgb(46 160 67 / 0.16);
+}
+.word-mark del {
+  background: rgb(255 129 130 / 0.45);
+  text-decoration: line-through;
+}
+.word-mark ins {
+  background: rgb(46 160 67 / 0.3);
+  text-decoration: none;
+}
+.word-mark[data-flash] {
+  animation: word-flash 900ms var(--ease-out, ease-out);
+}
+@keyframes word-flash {
+  from {
+    outline: 3px solid rgb(9 105 218 / 0.5);
+    outline-offset: 4px;
+  }
+  to {
+    outline: 3px solid rgb(9 105 218 / 0);
+    outline-offset: 4px;
+  }
+}

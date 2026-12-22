@@ -21,6 +21,12 @@ export interface Block {
   /** Heading level, 1–3. Only set on headings. */
   level?: 1 | 2 | 3;
   runs: Run[];
+  /**
+   * Fingerprints of the pictures in the paragraph, from a Word file, so a
+   * picture swapped for another counts as a change even when its text (the
+   * alt text) is the same.
+   */
+  image?: string;
 }
 
 export type Doc = Block[];
@@ -32,11 +38,11 @@ export function blockText(block: Block): string {
 
 /**
  * A string that changes when, and only when, the block's formatting changes:
- * its type, heading level, and where bold and italic start and end.
+ * its type, heading level, where bold and italic start and end, and its pictures.
  */
 export function formatKey(block: Block): string {
   const runs = normalizeRuns(block.runs).map((r) => `${r.text.length}:${r.bold ? 'b' : ''}${r.italic ? 'i' : ''}`);
-  return `${block.type}${block.level ?? ''}|${runs.join(',')}`;
+  return `${block.type}${block.level ?? ''}|${runs.join(',')}${block.image ? `|${block.image}` : ''}`;
 }
 
 /** True when two blocks have the same text, type and formatting. */

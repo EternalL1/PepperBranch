@@ -1,13 +1,18 @@
 import type { ReactNode } from 'react';
 import type { DiffRow, DocDiff as Diff } from '@/lib/versioning/diff';
-import type { Block, Run } from '@/lib/versioning/types';
+import type { Block, Doc, Run } from '@/lib/versioning/types';
 import { DiffTools } from './DiffTools';
+import { pageMarks } from './pageMarks';
+import { WordDiff } from './WordDiff';
 
 /**
  * A draft's changes as two pages side by side: where it started, and the
  * draft. Each paragraph sits level with its match; removed words are struck
  * through, added words highlighted. `notes` go under a paragraph on the
  * draft's page (a conflict, say), by the paragraph's id.
+ *
+ * With `files` (both versions' Word files, and the text each was read as), the
+ * two pages are the files' real pages, with the changes marked on them.
  */
 export function DocDiff({
   diff,
@@ -15,13 +20,23 @@ export function DocDiff({
   after,
   locked = false,
   notes = {},
+  files,
 }: {
   diff: Diff;
   before: { title: string; meta: string };
   after: { title: string; meta: string };
   locked?: boolean;
   notes?: Record<string, ReactNode>;
+  files?: { before: { src: string; doc: Doc }; after: { src: string; doc: Doc } };
 }) {
+  const rows = (
+    <div className="diff-pages">
+      {diff.rows.map((row) => (
+        <Row key={row.id} row={row} note={notes[row.id]} />
+      ))}
+    </div>
+  );
+  const marks = files && pageMarks(diff, files.before.doc, files.after.doc);
   return (
     <section className="diff" aria-label="Changes" data-locked={locked || undefined}>
       <div className="diff-cols">
@@ -36,17 +51,23 @@ export function DocDiff({
         </div>
       </div>
       {diff.changes === 0 && <p className="diff-empty meta">No changes yet.</p>}
-      <div className="diff-pages">
-        {diff.rows.map((row) => (
-          <Row key={row.id} row={row} note={notes[row.id]} />
-        ))}
-      </div>
+      {files && marks ? (
+        <WordDiff
+          before={{ src: files.before.src, label: `${before.title}: ${before.meta}`, marks: marks.before }}
+          after={{ src: files.after.src, label: `${after.title}: ${after.meta}`, marks: marks.after }}
+        >
+          {rows}
+        </WordDiff>
+      ) : (
+        rows
+      )}
     </section>
   );
 }
 
 function Row({ row, note }: { row: DiffRow; note?: ReactNode }) {
-  const label = { same: '', changed: 'Changed', formatting: 'Formatting changed', added: 'Added', removed: 'Removed' }[row.kind];
+  const picture = row.kind === 'formatting' && row.before.image !== row.after.image;
+  const label = picture ? 'Picture changed' : { same: '', changed: 'Changed', formatting: 'Formatting changed', added: 'Added', removed: 'Removed' }[row.kind];
   return (
     <>
       <div className="diff-row" data-kind={row.kind} aria-label={label || undefined}>
@@ -79,6 +100,7 @@ function Row({ row, note }: { row: DiffRow; note?: ReactNode }) {
           ) : (
             <Text block={row.after} />
           )}
+          {picture && <span className="meta block">New picture</span>}
           {'moved' in row && row.moved && <span className="meta block">Moved</span>}
         </div>
       </div>
