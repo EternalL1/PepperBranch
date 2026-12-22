@@ -1,11 +1,14 @@
 'use client';
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { LoadingCard } from '@/components/app/BusyScreen';
 import { loadWordFile } from './wordFile';
 import type { Mark } from './wordMarks';
 import './word.css';
 
-type State = 'loading' | 'ready' | 'failed';
+/** Where a Word file is on its way to the screen, in order. */
+export type State = 'getting' | 'drawing' | 'marking' | 'ready' | 'failed';
+export const STAGES: State[] = ['getting', 'drawing', 'marking', 'ready'];
 
 /** Files already loaded this visit, by address, so each loads once. */
 const files = new Map<string, Promise<Uint8Array>>();
@@ -20,19 +23,18 @@ function load(src: string): Promise<Uint8Array> {
 
 /**
  * A version's Word file drawn as its real pages: fonts, spacing, pictures,
- * tables, headers and footers, as Word lays them out. Until the file is
- * loaded, or if it can't be, `fallback` (the plain text) shows instead.
+ * tables, headers and footers, as Word lays them out. While it loads, a card
+ * says how far it's got: the plain text first, then the real pages, would
+ * jump. If it can't be shown, `fallback` (the plain text) shows instead.
  */
 export function WordPages({ src, label, fallback }: { src: string; label: string; fallback: ReactNode }) {
-  const [state, setState] = useState<State>('loading');
+  const [state, setState] = useState<State>('getting');
   return (
     <div className="min-w-0">
-      {state === 'loading' && (
-        <p className="meta word-loading" role="status">
-          Loading the Word file’s pages…
-        </p>
+      {state !== 'ready' && state !== 'failed' && (
+        <WordWait title="Opening the document" steps={['Getting the Word file', 'Laying out its pages']} at={STAGES.indexOf(state)} />
       )}
-      {state !== 'ready' && fallback}
+      {state === 'failed' && fallback}
       <WordRender src={src} label={label} hidden={state !== 'ready'} onState={setState} />
     </div>
   );
@@ -74,6 +76,7 @@ export function WordRender({
       try {
         const [{ renderAsync }, bytes] = await Promise.all([import('docx-preview'), load(src)]);
         if (stop) return;
+        report.current('drawing');
         el.replaceChildren();
         await renderAsync(new Blob([bytes as BlobPart]), el, el, {
           className: 'docx',
@@ -91,6 +94,7 @@ export function WordRender({
         if (stop) return;
         placeAnchoredPictures(el);
         if (marksRef.current?.length) {
+          report.current('marking');
           const { markPages } = await import('./wordMarks');
           try {
             markPages(el, bytes, marksRef.current, side);
@@ -127,6 +131,29 @@ export function WordRender({
   }, [ready, hidden]);
 
   return <div ref={box} className="word-pages" role="document" aria-label={label} hidden={hidden} />;
+}
+
+/**
+ * The card shown where the pages will be, while they load. Fades in after a
+ * moment (so a file kept in this browser never flashes it), and adds a note
+ * if the first visit to a big paper takes a while.
+ */
+export function WordWait({ title, steps, at }: { title: string; steps: string[]; at: number }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="word-wait">
+      <LoadingCard
+        title={title}
+        steps={steps}
+        at={Math.min(at, steps.length - 1)}
+        hint={slow ? 'A paper with many pictures takes a few seconds the first time. After that, it opens from this browser.' : undefined}
+      />
+    </div>
+  );
 }
 
 /**
