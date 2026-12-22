@@ -16,7 +16,7 @@
  *
  * Light by default. Dark only when you choose it: <html data-theme="dark">,
  * set by the app's switch and remembered in this browser. A page holding an
- * element with data-page-theme="light" stays light even then (the landing
+ * element with data-page-theme="light" on screen stays light even then (the landing
  * page does), straight from the server.
  * Every text colour here passes WCAG AA (4.5:1) on glass, measured over the
  * brightest (dark mode) or darkest (light mode) point of the backdrop.
@@ -95,7 +95,9 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"]:not(:has([data-page-theme="light"])) {
+/* Next keeps pages you left in the document, hidden with display: none, so going back is instant.
+   Only a light page that's on screen counts, or the app would stay light after leaving the landing page. */
+:root[data-theme="dark"]:not(:has([data-page-theme="light"]:not([style*="display: none"]))) {
   /* Neutral, cool dark after GitHub's: near-black canvas, panels a step lighter, hairline borders.
      A faint blue glow at the top keeps a little depth behind the glass without tinting the text. */
   --bg: #0d1117;
