@@ -139,16 +139,19 @@
     .done p { margin: 0; flex: 1 1 280px; }
     .done a { color: inherit; font-weight: 600; }
 
-    /* ── Toasts (Toaster.tsx): glass, bottom right; they rise in and drop out the same way ── */
-    .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
-    .toast { display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 40px)); padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); color: var(--ink); pointer-events: auto; transition: transform 400ms ease, opacity 400ms ease; }
-    .toast:not(:has(.btn)) { padding-right: 16px; }
-    .toast svg { flex: none; color: var(--ok-ink); }
+    /* ── Toasts (Toaster.tsx): glass capsules, bottom centre, like the top bar and the conflict pill; they rise in and drop out the same way ── */
+    .toasts { position: fixed; left: 50%; bottom: 20px; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 40px); transform: translateX(-50%); pointer-events: none; }
+    /* On the review page the conflict pill has the bottom centre; toasts sit just above it. */
+    &:has(.conflict-pill:not([data-hidden])) .toasts { bottom: 76px; }
+    .toast { display: flex; align-items: center; gap: 10px; max-width: min(480px, calc(100vw - 40px)); padding: 6px 6px 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); color: var(--ink); pointer-events: auto; transition: transform 400ms ease, opacity 400ms ease; }
+    .toast:not(:has(.btn)) { padding-right: 18px; }
+    /* The tick in a soft green circle: the meaning at a glance, the text confirms it. */
+    .toast svg { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 5px; border-radius: 50%; background: color-mix(in oklab, var(--ok-ink) 14%, transparent); color: var(--ok-ink); }
     .toast p { margin: 0; font-size: .93em; font-weight: 500; }
     .toast .btn { flex: none; }
     .toast[data-leaving] { opacity: 0; transform: translateY(12px) scale(.98); transition-duration: 200ms; }
     @media (max-width: 560px) {
-      .toasts { right: 12px; left: 12px; bottom: 12px; align-items: stretch; }
+      .toasts { left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; transform: none; align-items: stretch; }
       .toast { max-width: none; }
     }
 
