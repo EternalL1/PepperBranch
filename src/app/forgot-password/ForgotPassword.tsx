@@ -25,16 +25,15 @@ export function ForgotPassword() {
           <h1 ref={sentRef} tabIndex={-1} className="text-[28px] leading-tight font-bold tracking-[-0.03em] outline-none">
             Check your email
           </h1>
-          <p className="mt-2 text-pretty text-muted">
-            If there’s an account for
-            <strong className="my-0.5 block font-semibold text-ink [overflow-wrap:anywhere]">
-              <EmailAddress email={state.email} />
-            </strong>
-            we sent it a link to set a new password. It works once, for an hour.
+          <p className="mt-3 font-semibold [overflow-wrap:anywhere]">
+            <EmailAddress email={state.email} />
           </p>
-          <p className="mt-4 rounded-2xl bg-(--hover) px-5 py-3.5 text-[0.93em] text-pretty text-ink">
-            <strong className="font-semibold">No need to ask again.</strong> A new link cancels this one. Give it a minute, and look in your spam folder.
-          </p>
+          <p className="mt-1 text-balance text-muted">If this address has an account, a link to set a new password is on its way.</p>
+          {/* Set apart by a line, not a filled box: that would look like the button below it. */}
+          <div className="mt-6 border-t border-line pt-6 text-[0.93em]">
+            <p className="font-medium">No need to ask again</p>
+            <p className="mt-1 text-balance text-muted">A new link cancels this one. It works once, for an hour, and may land in your spam folder.</p>
+          </div>
         </div>
         <Link className={`${secondary} mt-8`} href="/sign-in">
           Back to sign in

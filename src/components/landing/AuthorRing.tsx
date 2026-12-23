@@ -44,6 +44,16 @@ export function AuthorRing({ className = '', children }: { className?: string; c
   );
 }
 
+/** A key for the middle of an AuthorRing, where someone chooses a new password. */
+export function RingKey() {
+  return (
+    <g fill="none" stroke="var(--ink)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+      <circle cy="-15" r="13" />
+      <path d="M0 -2V30M0 28H11M0 15H8" />
+    </g>
+  );
+}
+
 /** The orchid, in colour, sized to sit in the middle of an AuthorRing. */
 export function RingLogo() {
   return (
