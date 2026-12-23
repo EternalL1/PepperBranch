@@ -42,8 +42,8 @@ export function SignInScreen({ heading, mode }: { heading: string; mode: Mode })
   );
 }
 
-/** The centred card on its own page, with a link home. Also holds the password reset steps. */
-export function AuthCard({ children }: { children: ReactNode }) {
+/** The centred card on its own page, under the author-colour ring, with a link home. Also holds the password reset steps. */
+export function AuthCard({ mark = <RingLogo />, children }: { mark?: ReactNode; children: ReactNode }) {
   return (
     <>
       {/* The way out: the page has no bar, so home stays one click away. */}
@@ -57,7 +57,10 @@ export function AuthCard({ children }: { children: ReactNode }) {
         vDocs
       </Link>
       <main className="flex min-h-svh items-center justify-center sm:px-6 sm:py-20">
-        <div className={card}>{children}</div>
+        <div className={card}>
+          <AuthorRing className="mx-auto mb-7 w-[120px]">{mark}</AuthorRing>
+          {children}
+        </div>
       </main>
     </>
   );
@@ -85,9 +88,6 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
   if (state.status === 'confirm') {
     return (
       <>
-        <AuthorRing key="sent" className="mx-auto mb-7 w-[120px]">
-          <RingLogo />
-        </AuthorRing>
         <div role="status">
           <h1 ref={confirmRef} tabIndex={-1} className="text-[28px] leading-tight font-bold tracking-[-0.03em] outline-none">
             Confirm your email
@@ -109,9 +109,6 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
 
   return (
     <>
-      <AuthorRing key="start" className="mx-auto mb-7 w-[120px]">
-        <RingLogo />
-      </AuthorRing>
       <h1 className="text-[28px] leading-tight font-bold tracking-[-0.03em]">{heading}</h1>
       <p className="mt-2 text-pretty text-muted">Write papers together without overwriting each other.</p>
 

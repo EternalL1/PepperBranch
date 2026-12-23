@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
+import { RingKey } from '@/components/landing/AuthorRing';
 import { MIN_PASSWORD } from '@/lib/supabase/config';
 import { setPassword, type AuthState } from '../sign-in/actions';
 import { AuthCard, field, floating, primary } from '../sign-in/SignInScreen';
@@ -36,7 +37,7 @@ export function NewPassword({ email }: { email: string }) {
   }
 
   return (
-    <AuthCard>
+    <AuthCard mark={<RingKey />}>
       <h1 className="text-[28px] leading-tight font-bold tracking-[-0.03em]">Set a new password</h1>
       <p className="mt-2 text-pretty text-muted [overflow-wrap:anywhere]">For {email}</p>
       <form action={send} noValidate className="mt-8 flex flex-col gap-3 text-left" onInput={() => setEditedAfter(state)}>
