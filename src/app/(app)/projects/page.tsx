@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { ArrivalToast } from '@/components/app/ArrivalToast';
 import { EmptyState } from '@/components/app/EmptyState';
 import { ProjectsSkeleton } from '@/components/app/Skeleton';
 import { TopBar } from '@/components/app/TopBar';
@@ -31,6 +32,7 @@ export default function ProjectsPage() {
           }
         >
           <Projects />
+          <ArrivalToast param="deleted" text="Project deleted" />
         </Suspense>
       </main>
     </>
