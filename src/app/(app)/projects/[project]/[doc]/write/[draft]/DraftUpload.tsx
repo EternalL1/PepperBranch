@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import type { LiveDraft } from '@/lib/data';
 import { type Busy, BusyScreen, size } from '@/components/app/BusyScreen';
 
@@ -164,9 +164,9 @@ export function DraftUpload({
     };
   });
 
-  const choose = (
-    <label className={`btn primary${busy ? ' pointer-events-none opacity-60' : ''}`}>
-      {busy ? 'Uploading…' : 'Upload your version'}
+  const picker = (text: ReactNode, className: string) => (
+    <label className={`${className}${busy ? ' pointer-events-none opacity-60' : ''}`}>
+      {text}
       <input
         type="file"
         accept={`.docx,${DOCX_TYPE}`}
@@ -180,6 +180,7 @@ export function DraftUpload({
       />
     </label>
   );
+  const choose = picker(busy ? 'Uploading…' : 'Upload your version', 'btn primary');
 
   return (
     <main className="wide" inert={!!busy}>
@@ -281,7 +282,14 @@ export function DraftUpload({
               )}
             </section>
           )}
-          {writable && (
+          {/* With Google Docs connected, Word is the exception: one line, not a card of steps. */}
+          {writable && google?.account && (
+            <p className="meta m-0 px-1">
+              Prefer Word? <a href={`${documentHref}/download?version=${draft.file!.download}`}>Download .docx</a>, then drop the edited file on this page or{' '}
+              {picker('upload it', 'cursor-pointer text-[var(--accent)] rounded-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]')}.
+            </p>
+          )}
+          {writable && !google?.account && (
             <section className="card card-b">
               <h2 className="m-0 mb-3 text-[1em] font-semibold">{google ? 'Or use a Word file' : 'Update your draft'}</h2>
               <ol className="steps">
