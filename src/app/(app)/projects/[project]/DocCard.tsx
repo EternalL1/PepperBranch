@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DocumentPreview } from '@/lib/data';
 import type { DocumentSummary } from '@/lib/demo';
 import type { Block } from '@/lib/versioning/types';
+import { DeleteDocument } from './DeleteDocument';
 
 /**
  * A document as a card: a picture of its first page, then its name, what
@@ -16,6 +17,7 @@ export function DocCard({
   preview,
   members,
   colourClass,
+  deleteFrom,
 }: {
   doc: DocumentSummary;
   /** Null for sample documents with nothing to open. */
@@ -23,7 +25,10 @@ export function DocCard({
   preview: DocumentPreview | undefined;
   members: number;
   colourClass: string | undefined;
+  /** The project's id, if you may delete the document: you own the project, and it's a real one. */
+  deleteFrom?: string;
 }) {
+  const confirmDelete = useRef<HTMLDialogElement>(null);
   const page = (
     <div className={`doc-page${colourClass ? ` ${colourClass}` : ''}`}>
       {preview?.blocks.length ? (
@@ -72,9 +77,10 @@ export function DocCard({
           <span className="meta doc-when" title={doc.lastChange}>
             {doc.when}
           </span>
-          {href && <DocMenu title={doc.title} href={href} word={!!preview?.file} />}
+          {href && <DocMenu title={doc.title} href={href} word={!!preview?.file} onDelete={deleteFrom ? () => confirmDelete.current?.showModal() : undefined} />}
         </div>
       </div>
+      {deleteFrom && <DeleteDocument dialog={confirmDelete} projectId={deleteFrom} documentId={doc.id} title={doc.title} />}
     </li>
   );
 }
@@ -90,7 +96,7 @@ function MiniBlock({ block }: { block: Block }) {
 }
 
 /** The ⋮ menu. It opens from its button, and closes on a pick, a click outside or Escape. */
-function DocMenu({ title, href, word }: { title: string; href: string; word: boolean }) {
+function DocMenu({ title, href, word, onDelete }: { title: string; href: string; word: boolean; onDelete?: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -135,6 +141,11 @@ function DocMenu({ title, href, word }: { title: string; href: string; word: boo
             <a role="menuitem" href={`${href}/download`}>
               Download .docx
             </a>
+          )}
+          {onDelete && (
+            <button type="button" role="menuitem" className="danger" onClick={onDelete}>
+              Delete
+            </button>
           )}
         </div>
       )}

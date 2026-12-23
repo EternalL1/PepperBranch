@@ -65,9 +65,10 @@
     .doc-more[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
     @media (hover: hover) and (pointer: fine) { .doc-more:hover { background: var(--hover); color: var(--ink); } }
     .doc-menu .menu { position: absolute; right: 0; bottom: calc(100% + 4px); min-width: 176px; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--line); box-shadow: var(--shadow); transform-origin: 100% 100%; animation: menu-in 150ms var(--ease-out); }
-    .doc-menu .menu a { padding: 8px 12px; border-radius: 9px; color: var(--ink); text-decoration: none; outline: none; }
-    .doc-menu .menu a:focus-visible { background: var(--hover); box-shadow: inset 0 0 0 2px var(--ring); }
-    @media (hover: hover) and (pointer: fine) { .doc-menu .menu a:hover { background: var(--hover); } }
+    .doc-menu .menu :is(a, button) { padding: 8px 12px; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; border-radius: 9px; color: var(--ink); text-decoration: none; outline: none; }
+    .doc-menu .menu :is(a, button):focus-visible { background: var(--hover); box-shadow: inset 0 0 0 2px var(--ring); }
+    @media (hover: hover) and (pointer: fine) { .doc-menu .menu :is(a, button):hover { background: var(--hover); } }
+    .doc-menu .menu button.danger { color: var(--danger); }
     @media (prefers-reduced-motion: reduce) { .doc-menu .menu { animation-name: v-fade; } }
   }
 }
