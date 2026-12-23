@@ -192,7 +192,17 @@ export function DraftUpload({
       />
     </label>
   );
-  const choose = picker(busy ? 'Uploading…' : 'Upload your version', 'btn primary');
+  // The one black button: Google Docs once it's connected, else uploading a Word file.
+  const openInGoogle = (className: string) => (
+    <form method="post" action="/google/open" target="_blank">
+      <input type="hidden" name="project" value={ids.project} />
+      <input type="hidden" name="document" value={ids.document} />
+      <input type="hidden" name="draft" value={draft.id} />
+      <button type="submit" className={className}>
+        Open in Google Docs
+      </button>
+    </form>
+  );
 
   return (
     <main className="wide" inert={!!busy}>
@@ -211,8 +221,10 @@ export function DraftUpload({
               <button type="button" className="btn primary" disabled={!!busy} onClick={update}>
                 {busy === 'your Google Doc' ? 'Updating…' : 'Update from Google Docs'}
               </button>
+            ) : google?.account ? (
+              openInGoogle('btn primary')
             ) : (
-              choose
+              picker(busy ? 'Uploading…' : 'Upload your version', 'btn primary')
             )}
           </div>
         )}
@@ -265,20 +277,11 @@ export function DraftUpload({
                     {copy
                       ? 'Edit your copy in Google Docs; Google saves as you type. Then use Update from Google Docs, at the top.'
                       : draft.google
-                        ? 'Your draft changed since you last opened it in Google Docs, so it opens as a new copy with the newest text.'
-                        : 'Makes a copy of your draft in your Google Drive and opens it.'}
+                        ? 'Your draft changed since you last opened it in Google Docs, so the button at the top opens a new copy with the newest text.'
+                        : 'The button at the top makes a copy of your draft in your Google Drive and opens it.'}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    <form method="post" action="/google/open" target="_blank">
-                      <input type="hidden" name="project" value={ids.project} />
-                      <input type="hidden" name="document" value={ids.document} />
-                      <input type="hidden" name="draft" value={draft.id} />
-                      <button type="submit" className={`btn small${copy ? '' : ' primary'}`}>
-                        Open in Google Docs
-                      </button>
-                    </form>
-                  </div>
-                  <p className="meta m-0 mt-3">
+                  {copy && openInGoogle('btn small')}
+                  <p className={`meta m-0${copy ? ' mt-3' : ''}`}>
                     {google.account.email ? `Connected as ${google.account.email}. ` : 'Google Drive is connected. '}
                     <button type="button" className="link" onClick={() => void disconnectGoogle(path)}>
                       Disconnect
@@ -288,7 +291,7 @@ export function DraftUpload({
               ) : (
                 <>
                   <p className="meta m-0 mb-3">Connect once, then open your draft in Google Docs and bring it back with one click. vDocs can only see the files it makes in your Drive.</p>
-                  <a className="btn small primary" href={`/google/connect?next=${encodeURIComponent(path)}`}>
+                  <a className="btn small" href={`/google/connect?next=${encodeURIComponent(path)}`}>
                     Connect Google Drive
                   </a>
                 </>
@@ -360,7 +363,7 @@ export function DraftUpload({
 
 /** What to say when Google sends you back here. */
 const GOOGLE_RESULTS: Record<string, { ok?: boolean; text: string }> = {
-  // A toast: one short line. The next step is right beside it, in the Edit in Google Docs card.
+  // A toast: one short line. The next step is the black button at the top.
   connected: { ok: true, text: 'Google Drive connected' },
   cancelled: { text: 'Google Drive wasn’t connected, because you cancelled on Google’s page.' },
   'no-drive': { text: 'Google Drive wasn’t connected: on Google’s page, tick the box that lets vDocs see the files it makes.' },

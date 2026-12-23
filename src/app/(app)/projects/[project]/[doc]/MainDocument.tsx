@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/app/EmptyState';
 import { colour } from '@/lib/demo';
 import { getContent, type MainVersion, type MyDraft, type WaitingDraft } from '@/lib/data';
 import type { Block, Run } from '@/lib/versioning/types';
+import { MergedToast } from './MergedToast';
 import { StartDraft } from './StartDraft';
 import { OpeningDocument, WordPages } from './WordPages';
 import './document.css';
@@ -41,6 +42,7 @@ export function MainDocument({
   );
   return (
     <main className="wide opened">
+      <MergedToast />
       <div className="page-head">
         <div>
           <h1>{title}</h1>

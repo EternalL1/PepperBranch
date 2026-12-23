@@ -133,7 +133,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
             <path d="M14 3v5h5M12 12v6M9 15h6" />
           </svg>
           <strong>Start blank</strong>
-          <span>An empty page. You write the first version.</span>
+          <span>An empty page, open as your first draft.</span>
         </label>
         <label>
           <input type="radio" name="how" value="upload" checked={how === 'upload'} onChange={() => setHow('upload')} />
@@ -247,7 +247,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <p className="fine flex-[1_1_260px]">This becomes the first version of the main document, saved under your name.</p>
+        <p className="fine flex-[1_1_260px]">{how === 'blank' ? 'You write in your own draft. Your group sees it once it’s merged.' : 'This becomes the first version of the main document, saved under your name.'}</p>
         <div className="btn-row">
           <Link className="btn quiet" href={`/projects/${project.id}`}>
             Cancel

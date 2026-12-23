@@ -53,6 +53,7 @@
     .crumbs { flex: 1; display: flex; gap: 8px; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .crumbs a { color: var(--muted); text-decoration: none; }
     .crumbs b { color: var(--ink); font-weight: 500; }
+    .crumbs .crumb-up { display: none; }
     .av { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pc); color: var(--on-author); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
     /* The light/dark switch: a round button, quiet until hovered. */
     .mode { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--hover); color: var(--muted); cursor: pointer; transition: transform var(--press) var(--ease-out), color var(--state) ease, background-color var(--state) ease; }
@@ -223,8 +224,10 @@
     @media (max-width: 1080px) { .top { margin-inline: 24px; } }
     @media (max-width: 720px) {
       .top { margin-inline: 12px; padding: 0 8px 0 14px; gap: 10px; }
-      /* No room for the whole trail: just where you are, so it's never cut mid-word. */
+      /* No room for the whole trail: a way back up, and where you are, so it's never cut mid-word. */
+      .crumbs { align-items: center; gap: 2px; }
       .crumbs > :not(:last-child) { display: none; }
+      .crumbs .crumb-up { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -8px; }
       .crumbs > :last-child { overflow: hidden; text-overflow: ellipsis; }
       .tabs { max-width: calc(100% - 24px); }
       main > .tabs { width: 100%; }
