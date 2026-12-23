@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from '@/components/app/Toaster';
+import { toast, toastProblem } from '@/components/app/Toaster';
 import { saveName } from './actions';
 
 /**
@@ -30,7 +30,7 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
     const ok = await saveName(name);
     setSaving(false);
     if (!ok) {
-      toast('Your profile didn’t save. Try again.');
+      toastProblem('Your profile didn’t save. Try again.');
       return;
     }
     setStored({ name: name.trim(), pic });

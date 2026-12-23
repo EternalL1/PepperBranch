@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Fragment, Suspense, type ReactNode } from 'react';
 import { Orchid } from '@/components/Orchid';
+import { safeNext } from '@/lib/safeNext';
 import { getSignedInEmail } from '@/lib/session';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -41,10 +43,13 @@ export function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
   ));
 }
 
-/** Your initial and address, linking to your profile (where you sign out). Signed out, back to sign-in. */
+/** Your initial and address, linking to your profile (where you sign out). Signed out, to sign-in, then back here. */
 async function Account() {
   const email = await getSignedInEmail();
-  if (!email) redirect('/sign-in');
+  if (!email) {
+    const here = safeNext((await headers()).get('x-path'));
+    redirect(here === '/projects' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(here)}`);
+  }
   return (
     <Link className="who a1" href="/profile" aria-label={`Your profile, ${email}`}>
       <span className="av uppercase" aria-hidden="true">

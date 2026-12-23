@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { toast } from '@/components/app/Toaster';
+import { toast, toastProblem } from '@/components/app/Toaster';
 import { useBusy } from '@/components/app/BusyScreen';
 import { colour, surveySections, type HistoryEntry } from '@/lib/demo';
 import { lcs } from '@/lib/versioning/diff';
@@ -41,7 +41,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   const width = PAD * 2 + (graph.lanes - 1) * LANE;
   const counts = new Map(entries.map((e) => [e.id, wordCounts(e.changes)]));
   const biggest = Math.max(...[...counts.values()].map((c) => c.added + c.removed), 1);
-  const days = dayLabels(graph.rows.map((r) => r.version.createdAt));
+  const days = dayLabels(graph.rows.map((r) => byId.get(r.version.id)!.when));
 
   // The open card, if any: the current version's to start with.
   const [id, setId] = useState<string | null>(current);
@@ -61,7 +61,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
       const result = await restoreVersion(e.id);
       setAsking(false);
       if ('error' in result) {
-        toast(result.error);
+        toastProblem(result.error);
         return;
       }
       toast(`Restored ${e.label ?? 'that version'} as version ${result.number}`);
@@ -219,13 +219,10 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   );
 }
 
-/** "Today" over the newest day's first version, then the weekday over each earlier day's first. */
-function dayLabels(times: string[]): (string | null)[] {
-  const day = (t: string) => t.slice(0, 10);
-  return times.map((t, i) => {
-    if (i > 0 && day(times[i - 1]) === day(t)) return null;
-    return day(t) === day(times[0]) ? 'Today' : new Date(t).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' });
-  });
+/** The day over its first version: each version's own "Today, 2:10 PM" or "Yesterday", without the time. */
+function dayLabels(whens: string[]): (string | null)[] {
+  const days = whens.map((w) => w.replace(/^Today.*/, 'Today'));
+  return days.map((d, i) => (d === days[i - 1] ? null : d));
 }
 
 /**

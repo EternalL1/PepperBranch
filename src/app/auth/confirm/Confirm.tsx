@@ -1,12 +1,11 @@
 'use client';
 
+import { safeNext } from '@/lib/safeNext';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/browser';
 
-/** Only paths on this site, so a link can't send you somewhere else after signing in. */
-const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/projects');
 
 /**
  * Turns the link into a session cookie, then goes on to `next`. Handles each

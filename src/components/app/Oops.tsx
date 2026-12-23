@@ -33,7 +33,7 @@ const icons = {
   ),
 };
 
-export function OopsIcon({ name }: { name: keyof typeof icons }) {
+function OopsIcon({ name }: { name: keyof typeof icons }) {
   return (
     <span className="icon" aria-hidden="true">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

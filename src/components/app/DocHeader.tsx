@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { TabsSkeleton } from './Skeleton';
 import { Crumbs, TopBar } from './TopBar';
 
-/** `live` is set for a real document, which has no draft or history screens yet. */
+/** `live` is set for a real document, whose page links to its drafts and history itself; the tabs are the sample's. */
 type Found = { project: { id: string; name: string }; document: { title: string }; base: string; live?: unknown };
 
 /**

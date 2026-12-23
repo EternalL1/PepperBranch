@@ -97,7 +97,7 @@ export function MainDocument({
                     <Link href={`${base}/drafts/${d.id}`}>{d.name}</Link>
                     <div className="meta">
                       {d.by ? `${d.by.name}, ` : ''}
-                      {d.when.replace(/^Today/, 'today')}
+                      {d.when.replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}
                     </div>
                   </li>
                 ))}
@@ -114,7 +114,7 @@ export function MainDocument({
                   <li key={d.id}>
                     <Link href={`${base}/write/${d.id}`}>{d.name}</Link>
                     <div className="meta">
-                      {DRAFT_STATUS[d.status]}, {d.when.replace(/^Today/, 'today')}
+                      {DRAFT_STATUS[d.status]}, {d.when.replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}
                     </div>
                   </li>
                 ))}

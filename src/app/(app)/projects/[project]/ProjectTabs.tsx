@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/app/EmptyState';
-import { toast } from '@/components/app/Toaster';
+import { toast, toastProblem } from '@/components/app/Toaster';
 import { colour, hasContent, type Project } from '@/lib/demo';
 import type { DocumentPreview } from '@/lib/data';
 import { setMergePolicy } from '../actions';
@@ -45,11 +45,12 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
     if (await setMergePolicy(project.id, next)) toast(next === 'owner' ? 'Saved: only you merge, after a review' : 'Saved: anyone can merge');
     else {
       setPolicyState(before);
-      toast('That didn’t save. Try again.');
+      toastProblem('That didn’t save. Try again.');
     }
   }
   const owner = project.role === 'Owner';
-  const reviews = policy === 'owner' && owner ? project.reviews : [];
+  // Drafts submitted before reviews were turned off still wait for the owner.
+  const reviews = owner ? project.reviews : [];
   const tabs = TABS.filter(([id]) => id !== 'settings' || owner);
 
   // Arrow keys move between tabs, as in any tab list.
@@ -182,7 +183,9 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 ? policy === 'anyone'
                   ? 'Reviews are off, so anyone in the project can merge their own drafts.'
                   : 'When a member submits a draft, it waits here for you to merge or send back.'
-                : 'Anyone in this project can merge their own drafts, so there’s nothing to review.'}
+                : policy === 'anyone'
+                  ? 'Anyone in this project can merge their own drafts, so there’s nothing to review.'
+                  : 'The project owner reviews drafts here. Submit yours from its page when it’s ready.'}
             </EmptyState>
           )}
         </section>

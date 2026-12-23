@@ -8,6 +8,8 @@ import { hasSupabase, supabaseKey, supabaseUrl } from './config';
  * the page (via the request) and the browser (via the response).
  */
 export async function updateSession(request: NextRequest) {
+  // Pages can't see their own address; sending you to sign in needs it, to bring you back (TopBar.tsx).
+  request.headers.set('x-path', request.nextUrl.pathname + request.nextUrl.search);
   let response = NextResponse.next({ request });
   if (!hasSupabase) return response;
 

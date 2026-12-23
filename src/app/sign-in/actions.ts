@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { safeNext } from '@/lib/safeNext';
 import { endSession, startSession } from '@/lib/session';
 import { MIN_PASSWORD, hasSupabase } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
@@ -15,12 +16,6 @@ export type AuthState =
 
 // Same rule as the design: something@something.something, no spaces.
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
-/** Only paths on this site, so a link can't send you somewhere else after signing in. */
-function safeNext(next: FormDataEntryValue | string | null) {
-  const s = typeof next === 'string' ? next : '';
-  return s.startsWith('/') && !s.startsWith('//') ? s : '/projects';
-}
 
 async function origin() {
   const h = await headers();

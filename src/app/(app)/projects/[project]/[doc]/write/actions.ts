@@ -97,7 +97,6 @@ export async function deleteDraft(projectId: string, documentId: string, draftId
   const { data, error } = await supabase.rpc('delete_draft', { p_draft: draftId });
   if (error) {
     console.error('Delete draft failed:', error.message);
-    if (error.code === 'PGRST202') return { error: 'Deleting drafts isn’t set up yet. Ask the project owner to update the database.' };
     if (error.code === '22023') return { error: 'This draft is waiting for review. Withdraw it first, then delete it.' };
     return { error: 'The draft couldn’t be deleted. Reload the page and try again.' };
   }
@@ -310,10 +309,21 @@ export async function disconnectGoogle(path: string): Promise<void> {
   revalidatePath(path.startsWith('/') && !path.startsWith('//') ? path : '/projects');
 }
 
-/** Reads a Word file into the draft as its next version. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function saveDraftFile(
+/** Reads a stored Word file into the draft as its next version. A file that isn't saved is removed again. */
+async function saveDraftFile(...args: Parameters<typeof tryDraftFile>) {
+  const saved = await tryDraftFile(...args);
+  if ('error' in saved) {
+    const [supabase, , , path] = args;
+    // Storage refuses if a version does use it, so this can't take a file away from one.
+    const { error } = await supabase.storage.from('files').remove([path]);
+    if (error) console.error('Removing an unsaved upload failed:', error.message);
+  }
+  return saved;
+}
+
+async function tryDraftFile(
   supabase: Awaited<ReturnType<typeof createClient>>,
   found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>,
   bytes: Uint8Array,
@@ -334,10 +344,13 @@ async function saveDraftFile(
   if (sameText(found.draft.content, doc)) {
     return { error: `${name} has the same text as your draft, so there’s nothing new to save. Did you save it after editing?` };
   }
-  const args = { p_draft: found.draft.id, p_content: doc, p_file: path, p_note: note.slice(0, 200) };
-  const named = id && UUID.test(id) ? await supabase.rpc('upload_draft_version', { ...args, p_id: id }) : null;
-  // PGRST202: the database doesn't take a version id yet (its migration isn't in), so it makes one.
-  const { data, error } = named && named.error?.code !== 'PGRST202' ? named : await supabase.rpc('upload_draft_version', args);
+  const { data, error } = await supabase.rpc('upload_draft_version', {
+    p_draft: found.draft.id,
+    p_content: doc,
+    p_file: path,
+    p_note: note.slice(0, 200),
+    p_id: id && UUID.test(id) ? id : crypto.randomUUID(),
+  });
   if (error) {
     console.error('Saving the upload failed:', error.message);
     return { error: error.code === '22023' ? error.message : 'Your file couldn’t be saved. Try again in a moment.' };

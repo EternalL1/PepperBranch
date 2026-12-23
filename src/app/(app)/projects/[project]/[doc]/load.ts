@@ -20,8 +20,8 @@ export async function loadDocument(params: DocParams['params']) {
 
 /**
  * The document page's own load: a sample document (the demo editor) or a real
- * one from the database (read-only for now). The other document screens
- * (history, review, submit) still show samples only, so use loadDocument there.
+ * one from the database. The review, submit and conflict screens only exist
+ * for samples, so they use loadDocument.
  */
 export async function loadAnyDocument(params: DocParams['params']) {
   const { project: projectId, doc } = await params;
