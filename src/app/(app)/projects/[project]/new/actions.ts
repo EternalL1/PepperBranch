@@ -12,7 +12,8 @@ export type NewDocumentResult = { error: 'title' | 'file' | 'failed'; message: s
 const MAX_TEXT = 900 * 1024;
 
 /**
- * Creates the document with its first main version, then opens it. The file's
+ * Creates the document with its first main version, then opens it. A blank one
+ * opens as your first draft, ready to type in. The file's
  * text is converted here, on the server, so what's saved is always a
  * well-formed document whatever the browser sent.
  */
@@ -56,5 +57,10 @@ export async function createDocument(
     console.error('Create document failed:', error.message);
     return { error: 'failed', message: 'The document couldn’t be created. Try again in a moment.' };
   }
-  redirect(`/projects/${projectId}/${data as string}`);
+  const documentHref = `/projects/${projectId}/${data as string}`;
+  if (file) redirect(documentHref);
+  const { data: draft, error: draftError } = await supabase.rpc('start_draft', { p_document: data, p_name: 'First draft' });
+  // The document is there either way; its page has New draft.
+  if (draftError) console.error('Starting the first draft failed:', draftError.message);
+  redirect(draftError ? documentHref : `${documentHref}/write/${draft as string}`);
 }

@@ -33,14 +33,26 @@ export function TopBar({ crumbs }: { crumbs: Crumb[] | ReactNode }) {
   );
 }
 
-/** The trail itself: links back up, then where you are. Pass a list, or a suspended element that renders <Crumbs>. */
+/** The trail itself: links back up, then where you are. Phones show a back arrow and where you are. Pass a list, or a suspended element that renders <Crumbs>. */
 export function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
-  return crumbs.map((c, i) => (
-    <Fragment key={c.label}>
-      {i > 0 && <span aria-hidden="true">/</span>}
-      {c.href ? <Link href={c.href}>{c.label}</Link> : <b aria-current="page">{c.label}</b>}
-    </Fragment>
-  ));
+  const up = crumbs.findLast((c) => c.href);
+  return (
+    <>
+      {up && (
+        <Link className="crumb-up" href={up.href!} aria-label={`Back to ${up.label}`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+        </Link>
+      )}
+      {crumbs.map((c, i) => (
+        <Fragment key={c.label}>
+          {i > 0 && <span aria-hidden="true">/</span>}
+          {c.href ? <Link href={c.href}>{c.label}</Link> : <b aria-current="page">{c.label}</b>}
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 /** Your initial and address, linking to your profile (where you sign out). Signed out, to sign-in, then back here. */

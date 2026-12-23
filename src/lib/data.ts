@@ -47,9 +47,21 @@ export async function listProjects(): Promise<Project[]> {
   // Signed out, there's nothing to read (the page sends you to sign in).
   const user = await getClaimedUser(supabase);
   if (!user) return [];
-  const { data, error } = await supabase.from('projects').select(PROJECT).order('updated_at', { ascending: false });
+  const [{ data, error }, { data: drafts, error: draftsError }] = await Promise.all([
+    supabase.from('projects').select(PROJECT).order('updated_at', { ascending: false }),
+    supabase.from('drafts').select('document_id, author_id, status').in('status', ['submitted', 'sent_back']),
+  ]);
   if (error) throw new Error(`Couldn’t load your projects: ${error.message}`);
-  return (data as unknown as ProjectRow[]).map((row) => toProject(row, user.id, clock));
+  // The labels are a hint, so the projects still show without them.
+  if (draftsError) console.error('Loading drafts for the project cards failed:', draftsError.message);
+  return (data as unknown as ProjectRow[]).map((row) => {
+    const project = toProject(row, user.id, clock);
+    const here = (drafts ?? []).filter((d) => row.documents.some((x) => x.id === d.document_id));
+    const waiting = project.role === 'Owner' ? here.filter((d) => d.status === 'submitted').length : 0;
+    if (waiting) project.status = { label: `${waiting} to review`, due: true };
+    else if (here.some((d) => d.status === 'sent_back' && d.author_id === user.id)) project.status = { label: 'Sent back to you', due: true };
+    return project;
+  });
 }
 
 /**

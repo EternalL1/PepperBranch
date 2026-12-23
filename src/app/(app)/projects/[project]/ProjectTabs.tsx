@@ -20,14 +20,16 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 /**
- * The project's four tabs. Settings only shows to the owner. The merge rule
+ * The project's four tabs. Reviews and Settings only show to the owner. The merge rule
  * is kept on this page only (demo data); it decides whether Reviews has a
  * queue, as in the mockup.
  */
 export function ProjectTabs({ project, previews = {} }: { project: Project; previews?: Record<string, DocumentPreview> }) {
   // ?tab=reviews opens a tab directly (the owner's review links back to it).
   const asked = useSearchParams().get('tab');
-  const [tab, setTab] = useState<Tab>(TABS.some(([id]) => id === asked) ? (asked as Tab) : 'docs');
+  const owner = project.role === 'Owner';
+  const tabs = TABS.filter(([id]) => owner || (id !== 'reviews' && id !== 'settings'));
+  const [tab, setTab] = useState<Tab>(tabs.some(([id]) => id === asked) ? (asked as Tab) : 'docs');
   // Keep the open tab in the address, so Back from a draft and a refresh land on it again.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -48,10 +50,8 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
       toastProblem('That didn’t save. Try again.');
     }
   }
-  const owner = project.role === 'Owner';
   // Drafts submitted before reviews were turned off still wait for the owner.
-  const reviews = owner ? project.reviews : [];
-  const tabs = TABS.filter(([id]) => id !== 'settings' || owner);
+  const reviews = project.reviews;
 
   // Arrow keys move between tabs, as in any tab list.
   function onKeyDown(e: React.KeyboardEvent) {
@@ -132,10 +132,10 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
         </section>
       )}
 
-      {tab === 'reviews' && (
+      {tab === 'reviews' && owner && (
         <section className="card" role="tabpanel" id="panel-reviews" aria-labelledby="tab-reviews">
           <div className="card-h">
-            <h2>{owner ? 'Waiting for your review' : 'Reviews'}</h2>
+            <h2>Waiting for your review</h2>
           </div>
           {reviews.length > 0 ? (
             <ul className="rows">
@@ -165,7 +165,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
               icon="reviews"
               title="Nothing to review"
               actions={
-                owner && policy === 'anyone' ? (
+                policy === 'anyone' ? (
                   <button
                     className="btn"
                     type="button"
@@ -179,13 +179,9 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 ) : undefined
               }
             >
-              {owner
-                ? policy === 'anyone'
-                  ? 'Reviews are off, so anyone in the project can merge their own drafts.'
-                  : 'When a member submits a draft, it waits here for you to merge or send back.'
-                : policy === 'anyone'
-                  ? 'Anyone in this project can merge their own drafts, so there’s nothing to review.'
-                  : 'The project owner reviews drafts here. Submit yours from its page when it’s ready.'}
+              {policy === 'anyone'
+                ? 'Reviews are off, so anyone in the project can merge their own drafts.'
+                : 'When a member submits a draft, it waits here for you to merge or send back.'}
             </EmptyState>
           )}
         </section>

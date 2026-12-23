@@ -30,7 +30,10 @@ export function ForgotPassword() {
             <strong className="my-0.5 block font-semibold text-ink [overflow-wrap:anywhere]">
               <EmailAddress email={state.email} />
             </strong>
-            we sent it a link to set a new password. It works once, for an hour. If you don’t see it, look in your spam folder.
+            we sent it a link to set a new password. It works once, for an hour.
+          </p>
+          <p className="mt-4 rounded-2xl bg-(--hover) px-5 py-3.5 text-[0.93em] text-pretty text-ink">
+            <strong className="font-semibold">No need to ask again.</strong> A new link cancels this one. Give it a minute, and look in your spam folder.
           </p>
         </div>
         <Link className={`${secondary} mt-8`} href="/sign-in">

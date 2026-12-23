@@ -47,7 +47,7 @@ async function Invite({ params }: Props) {
           </Link>
         }
       >
-        Invite links to <strong className="text-ink">{project.name}</strong> last 7 days, and the owner can turn them off. Ask{' '}
+        Invite links to <strong className="text-ink">{project.name}</strong> last 7 days. Ask{' '}
         <span className={`person ${colour(from)}`}>
           <span className="av" aria-hidden="true">
             {from.name[0]}
