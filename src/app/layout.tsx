@@ -8,7 +8,7 @@ const sourceSerif = Source_Serif_4({ subsets: ['latin'], variable: '--font-sourc
 
 export const metadata: Metadata = {
   title: 'vDocs',
-  description: 'Write documents together without overwriting each other.',
+  description: 'vDocs brings your group’s changes together, like GitHub but for documents. Keep writing in Word or Google Docs.',
 };
 
 /*

@@ -7,8 +7,8 @@ import { Reveal } from '@/components/landing/Reveal';
 
 /*
  * The landing page, one message per section:
- *   1. Everyone in their own colour.   (who it's for: groups)
- *   2. Write together. Never overwrite. (what it does, with the product)
+ *   1. Drafts become one paper.         (what it is: GitHub's idea, for documents)
+ *   2. Write together. Never overwrite. (where it sits: between drafts and the paper)
  *   3. Git's good ideas, as a bento grid (how it works)
  *   4. A last call to start
  * Headlines carry the message; an italic phrase marks the part to remember.
@@ -34,7 +34,7 @@ export default function Landing() {
         <span className="inline-flex items-center gap-2">
           <Orchid size={16} /> vDocs
         </span>
-        <span>Write together without overwriting each other.</span>
+        <span>Version control for documents.</span>
         <span className="flex gap-4">
           <Link href="/privacy" className="text-muted no-underline hover:text-ink hover:underline">
             Privacy
@@ -67,7 +67,7 @@ function Nav() {
           href="/get-started"
           className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 font-medium whitespace-nowrap text-on-primary no-underline transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]"
         >
-          Start writing
+          Start a project
         </Link>
       </div>
     </header>
@@ -85,10 +85,10 @@ function Welcome() {
       </Reveal>
       <Reveal delay={120}>
         <h1 className={`text-[clamp(44px,9vw,92px)] leading-[0.98] font-bold tracking-[-0.045em] text-balance ${emphasis}`}>
-          Everyone in their <em>own colour.</em>
+          Many drafts. <em>One paper.</em>
         </h1>
-        <p className="mx-auto mt-7 max-w-md text-[clamp(17px,2.4vw,21px)] leading-relaxed text-balance text-muted sm:max-w-none sm:whitespace-nowrap">
-          Start a project, send your group an invite link, and write.
+        <p className="mx-auto mt-7 max-w-xl text-[clamp(17px,2.4vw,21px)] leading-relaxed text-balance text-muted">
+          vDocs brings your group’s changes together, like GitHub but for documents. Keep writing in Word or Google Docs.
         </p>
       </Reveal>
     </section>
@@ -104,10 +104,10 @@ function Hero() {
           Write together. <em>Never overwrite.</em>
         </h2>
         <p className="mx-auto mt-6 max-w-lg text-[clamp(17px,2.2vw,20px)] leading-relaxed text-pretty text-muted">
-          Everyone writes in a private draft. Changes come together paragraph by paragraph.
+          vDocs sits between everyone’s drafts and the final paper. Nothing reaches the main document until it’s merged.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
-          <Link href="/get-started" className={primary}>Start writing</Link>
+          <Link href="/get-started" className={primary}>Start a project</Link>
           <a href="#how" className={textLink}>
             See how it works
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
@@ -127,7 +127,7 @@ function HowItWorks() {
       <Reveal className="mb-14 max-w-2xl">
         <p className="mb-3 text-sm font-semibold tracking-wide text-accent uppercase">How it works</p>
         <h2 className={`text-[clamp(32px,5vw,52px)] leading-[1.05] font-bold tracking-[-0.035em] text-balance ${emphasis}`}>
-          Git’s good ideas. <em>None of its commands.</em>
+          Git’s good ideas. <em className="block">None of its commands.</em>
         </h2>
       </Reveal>
       <Bento />
@@ -142,8 +142,11 @@ function Start() {
         <h2 className={`text-[clamp(32px,5.5vw,56px)] leading-[1.05] font-bold tracking-[-0.035em] text-balance ${emphasis}`}>
           Your group’s next paper, <em>without the chaos.</em>
         </h2>
+        <p className="mx-auto mt-6 max-w-lg text-[clamp(17px,2.2vw,20px)] leading-relaxed text-balance text-muted">
+          Upload what you have, send your group the invite link, and start your drafts.
+        </p>
         <div className="mt-9">
-          <Link href="/get-started" className={primary}>Start writing</Link>
+          <Link href="/get-started" className={primary}>Start a project</Link>
         </div>
       </Reveal>
     </section>
