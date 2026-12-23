@@ -12,6 +12,7 @@ import { saveDraft, saveVersion } from '../actions';
 import { caretOffset, nodeToRuns, onEdgeLine, placeCaret, runsToHtml } from './blocks';
 import '../../document.css';
 import { SideColumn } from '@/components/app/SideColumn';
+import { DeleteDraft } from './DeleteDraft';
 
 type Style = 'paragraph' | 'h1' | 'h2' | 'h3';
 type Status = 'saved' | 'saving' | 'error';
@@ -426,6 +427,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
           <p className="meta m-0 px-1">
             When you’re ready, review your changes to send them to the main document. <Link href={documentHref}>Back to the main document</Link>
           </p>
+          {writable && <DeleteDraft documentHref={documentHref} draftId={draft.id} name={draft.name} versions={versions.length} />}
         </SideColumn>
       </div>
     </main>

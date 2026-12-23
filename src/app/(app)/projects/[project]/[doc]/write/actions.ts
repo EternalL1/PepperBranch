@@ -88,6 +88,30 @@ export async function withdrawDraft(projectId: string, documentId: string, draft
   redirect(draftHref(projectId, documentId, draftId));
 }
 
+/**
+ * Delete your draft, with its versions, while you can still change it.
+ * Then removes the Word files only it used, and opens the main document.
+ */
+export async function deleteDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('delete_draft', { p_draft: draftId });
+  if (error) {
+    console.error('Delete draft failed:', error.message);
+    if (error.code === 'PGRST202') return { error: 'Deleting drafts isn’t set up yet. Ask the project owner to update the database.' };
+    if (error.code === '22023') return { error: 'This draft is waiting for review. Withdraw it first, then delete it.' };
+    return { error: 'The draft couldn’t be deleted. Reload the page and try again.' };
+  }
+  const files = (data as string[] | null) ?? [];
+  if (files.length) {
+    // The draft is gone either way; a file left behind is only clutter, readable by you alone.
+    const { data: removed, error: removeError } = await supabase.storage.from('files').remove(files);
+    if (removeError) console.error('Removing a deleted draft’s files failed:', removeError.message);
+    else if ((removed?.length ?? 0) < files.length) console.error(`Only ${removed?.length ?? 0} of a deleted draft’s ${files.length} files were removed.`);
+  }
+  revalidatePath(`/projects/${projectId}/${documentId}`);
+  redirect(`/projects/${projectId}/${documentId}`);
+}
+
 /** The owner returns a submitted draft with a note on what to change. */
 export async function sendBackDraft(projectId: string, documentId: string, draftId: string, note: string): Promise<ReviewResult> {
   const n = note.trim();
