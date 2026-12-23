@@ -5,6 +5,8 @@
  */
 .word-pages {
   min-width: 0;
+  /* Keeps anything a file pins to the screen inside its own pages. */
+  contain: layout;
 }
 .word-pages .docx-wrapper {
   background: none;

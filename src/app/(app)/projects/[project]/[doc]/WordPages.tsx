@@ -10,6 +10,22 @@ import './word.css';
 export type State = 'getting' | 'drawing' | 'marking' | 'ready' | 'failed';
 export const STAGES: State[] = ['getting', 'drawing', 'marking', 'ready'];
 
+/** A file's links are whatever its author typed; a `javascript:` one would run as whoever clicks it. */
+function dropUnsafeLinks(root: HTMLElement) {
+  for (const a of root.querySelectorAll('a')) if (!['http:', 'https:', 'mailto:'].includes(a.protocol)) a.removeAttribute('href');
+}
+
+/** A file's style names, fonts and colours can smuggle in rules for the rest of the page: keep only fonts and rules for its own pages. */
+function dropForeignStyles(root: HTMLElement) {
+  for (const { sheet } of root.querySelectorAll('style')) {
+    for (let i = (sheet?.cssRules.length ?? 0) - 1; i >= 0; i--) {
+      const rule = sheet!.cssRules[i];
+      const own = rule instanceof CSSStyleRule ? rule.selectorText.split(',').every((s) => /^\s*[a-z]*\.docx/.test(s)) : rule instanceof CSSFontFaceRule;
+      if (!own) sheet!.deleteRule(i);
+    }
+  }
+}
+
 /** Files already loaded this visit, by address, so each loads once. */
 const files = new Map<string, Promise<Uint8Array>>();
 function load(src: string): Promise<Uint8Array> {
@@ -89,8 +105,12 @@ export function WordRender({
           renderEndnotes: true,
           renderComments: false,
           renderChanges: false,
+          // Web pages embedded in a file would run their scripts as whoever opens it.
+          renderAltChunks: false,
           useBase64URL: true,
         });
+        dropForeignStyles(el);
+        dropUnsafeLinks(el);
         if (stop) return;
         placeAnchoredPictures(el);
         if (marksRef.current?.length) {
