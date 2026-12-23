@@ -14,6 +14,7 @@ import { changedFile } from './changedFile';
 import '../../document.css';
 import { SideColumn } from '@/components/app/SideColumn';
 import { DeleteDraft } from './DeleteDraft';
+import { toast } from '@/components/app/Toaster';
 
 /**
  * Your draft of a Word document: download the file, edit it in Word or Google
@@ -47,6 +48,16 @@ export function DraftUpload({
   const depth = useRef(0);
   const path = usePathname();
   const back = GOOGLE_RESULTS[useSearchParams().get('google') ?? ''];
+  const toasted = useRef(false);
+
+  // Back from Google with good news: a toast, not a line that stays on the
+  // page. Then the address loses ?google=, so a reload doesn't say it again.
+  useEffect(() => {
+    if (!back?.ok || toasted.current) return;
+    toasted.current = true;
+    toast(back.text);
+    window.history.replaceState(null, '', path);
+  }, [back, path]);
   const copy = draft.google?.current ? draft.google : null;
   const router = useRouter();
   // Whether your Google Doc has text that isn't in the draft yet; null until asked.
@@ -235,8 +246,9 @@ export function DraftUpload({
       )}
 
       {/* "Connected, now open it" is stale once you have a copy. */}
-      {(busy || error || (back && !(copy && back.ok))) && (
-        <p className={busy || back?.ok ? 'meta m-0' : 'alert m-0'} role={busy || back?.ok ? 'status' : 'alert'}>
+      {/* Problems from Google stay on the page until you act; good news is a toast (above). */}
+      {(busy || error || (back && !back.ok)) && (
+        <p className={busy ? 'meta m-0' : 'alert m-0'} role={busy ? 'status' : 'alert'}>
           {busy ? `${busy === 'your Google Doc' ? 'Bringing back' : 'Uploading'} ${busy} and comparing it with your draft…` : error || back?.text}
         </p>
       )}
@@ -348,7 +360,8 @@ export function DraftUpload({
 
 /** What to say when Google sends you back here. */
 const GOOGLE_RESULTS: Record<string, { ok?: boolean; text: string }> = {
-  connected: { ok: true, text: 'Google Drive is connected. Open your draft in Google Docs to start.' },
+  // A toast: one short line. The next step is right beside it, in the Edit in Google Docs card.
+  connected: { ok: true, text: 'Google Drive connected' },
   cancelled: { text: 'Google Drive wasn’t connected, because you cancelled on Google’s page.' },
   'no-drive': { text: 'Google Drive wasn’t connected: on Google’s page, tick the box that lets vDocs see the files it makes.' },
   expired: { text: 'Connecting took too long. Try Connect Google Drive again.' },
