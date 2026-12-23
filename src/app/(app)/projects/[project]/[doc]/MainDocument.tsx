@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { EmptyState } from '@/components/app/EmptyState';
 import { colour } from '@/lib/demo';
-import type { MainVersion, MyDraft, WaitingDraft } from '@/lib/data';
+import { getContent, type MainVersion, type MyDraft, type WaitingDraft } from '@/lib/data';
 import type { Block, Run } from '@/lib/versioning/types';
 import { StartDraft } from './StartDraft';
-import { WordPages } from './WordPages';
+import { OpeningDocument, WordPages } from './WordPages';
 import './document.css';
 import { SideColumn } from '@/components/app/SideColumn';
 
@@ -32,16 +33,14 @@ export function MainDocument({
   projectHref: string;
 }) {
   const writing = drafts.filter((d) => d.status === 'open' || d.status === 'sent_back');
+  // The text comes after the rest of the page: a Word file only needs it if its pages can't be drawn.
   const sheet = (
-    <article className="sheet" aria-label={`${title}, main version ${main.number}`}>
-      <p className="doc-title">{title}</p>
-      {main.content.map((b) => (
-        <BlockView key={b.id} block={b} />
-      ))}
-    </article>
+    <Suspense fallback={<OpeningDocument />}>
+      <Sheet title={title} main={main} />
+    </Suspense>
   );
   return (
-    <main className="wide">
+    <main className="wide opened">
       <div className="page-head">
         <div>
           <h1>{title}</h1>
@@ -71,19 +70,7 @@ export function MainDocument({
       </div>
 
       <div className="layout">
-        {main.content.length > 0 ? (
-          main.file ? (
-            <WordPages src={`${base}/download?version=${main.id}`} label={`${title}, main version ${main.number}`} fallback={sheet} />
-          ) : (
-            sheet
-          )
-        ) : (
-          <section className="card">
-            <EmptyState icon="documents" title="A blank page">
-              Nothing has been written yet. Start a draft to write the first version.
-            </EmptyState>
-          </section>
-        )}
+        {main.file ? <WordPages src={`${base}/download?version=${main.id}`} label={`${title}, main version ${main.number}`} fallback={sheet} /> : sheet}
 
         <SideColumn>
           {waiting.length > 0 && (
@@ -146,6 +133,28 @@ export function MainDocument({
 }
 
 const DRAFT_STATUS = { open: 'Being written', submitted: 'Waiting for review', sent_back: 'Sent back to you', merged: 'Merged' } as const;
+
+/** The version's text on its sheet. */
+async function Sheet({ title, main }: { title: string; main: MainVersion }) {
+  const content = await getContent(main.id);
+  if (content.length === 0) {
+    return (
+      <section className="card">
+        <EmptyState icon="documents" title="A blank page">
+          Nothing has been written yet. Start a draft to write the first version.
+        </EmptyState>
+      </section>
+    );
+  }
+  return (
+    <article className="sheet" aria-label={`${title}, main version ${main.number}`}>
+      <p className="doc-title">{title}</p>
+      {content.map((b) => (
+        <BlockView key={b.id} block={b} />
+      ))}
+    </article>
+  );
+}
 
 /** One paragraph or heading, read-only. */
 export function BlockView({ block }: { block: Block }) {

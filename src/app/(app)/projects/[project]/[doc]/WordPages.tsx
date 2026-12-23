@@ -32,7 +32,7 @@ export function WordPages({ src, label, fallback }: { src: string; label: string
   return (
     <div className="min-w-0">
       {state !== 'ready' && state !== 'failed' && (
-        <WordWait title="Opening the document" steps={['Getting the Word file', 'Laying out its pages']} at={STAGES.indexOf(state)} />
+        <OpeningDocument at={STAGES.indexOf(state)} />
       )}
       {state === 'failed' && fallback}
       <WordRender src={src} label={label} hidden={state !== 'ready'} onState={setState} />
@@ -154,6 +154,11 @@ export function WordWait({ title, steps, at }: { title: string; steps: string[];
       />
     </div>
   );
+}
+
+/** The card from the click on a document until its pages are drawn: the page's placeholder, then WordPages, show the same one. */
+export function OpeningDocument({ at = 0 }: { at?: number }) {
+  return <WordWait title="Opening the document" steps={['Getting its newest version', 'Laying out its pages']} at={at} />;
 }
 
 /**

@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { TabsSkeleton } from './Skeleton';
 import { Crumbs, TopBar } from './TopBar';
 
 /** `live` is set for a real document, whose page links to its drafts and history itself; the tabs are the sample's. */
@@ -20,7 +19,8 @@ export function DocHeader({ load, current }: { load: Promise<Found>; current: 'd
           </Suspense>
         }
       />
-      <Suspense fallback={<TabsSkeleton />}>
+      {/* No placeholder: a real document has no tabs, so one would flash and push the page down. */}
+      <Suspense>
         <DocTabs load={load} current={current} />
       </Suspense>
     </>
