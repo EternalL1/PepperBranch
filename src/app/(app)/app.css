@@ -35,9 +35,6 @@
     code { font: .9em ui-monospace, "SF Mono", Menlo, monospace; padding: 1px 6px; border-radius: 6px; background: var(--hover); }
 
     /* Members: colour by join order (see theme.css) */
-    .by-ben { --pc: var(--author-1); }
-    .by-ana { --pc: var(--author-2); }
-    .by-carl { --pc: var(--author-3); }
     .a1 { --pc: var(--author-1); } .a2 { --pc: var(--author-2); } .a3 { --pc: var(--author-3); }
     .a4 { --pc: var(--author-4); } .a5 { --pc: var(--author-5); } .a6 { --pc: var(--author-6); }
 
@@ -147,6 +144,7 @@
     .toast:not(:has(.btn)) { padding-right: 18px; }
     /* The tick in a soft green circle: the meaning at a glance, the text confirms it. */
     .toast svg { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 5px; border-radius: 50%; background: color-mix(in oklab, var(--ok-ink) 14%, transparent); color: var(--ok-ink); }
+    .toast[data-problem] svg { background: color-mix(in oklab, var(--danger) 14%, transparent); color: var(--danger); }
     .toast p { margin: 0; font-size: .93em; font-weight: 500; }
     .toast .btn { flex: none; }
     .toast[data-leaving] { opacity: 0; transform: translateY(12px) scale(.98); transition-duration: 200ms; }
@@ -245,7 +243,7 @@
     dialog.sheet-dialog h2 { margin: 0; font-size: 1.3em; font-weight: 700; letter-spacing: -0.015em; }
     dialog.sheet-dialog .lede { margin: 4px 0 0; }
     dialog.sheet-dialog .btn-row { justify-content: flex-end; }
-    @media (prefers-reduced-motion: reduce) { dialog.sheet-dialog[open] { animation-name: sheet-fade; } }
+    @media (prefers-reduced-motion: reduce) { dialog.sheet-dialog[open] { animation-name: v-fade; } }
   }
 }
 
@@ -283,4 +281,3 @@
 @keyframes upload-spin { to { transform: rotate(360deg); } }
 @keyframes v-fade { from { opacity: 0; } }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
-@keyframes sheet-fade { from { opacity: 0; } }

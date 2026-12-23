@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { SCOPE, STATE_COOKIE, hasGoogle, redirectUri, safeNext } from '@/lib/google';
+import { SCOPE, STATE_COOKIE, hasGoogle, redirectUri } from '@/lib/google';
+import { safeNext } from '@/lib/safeNext';
 import { createClient } from '@/lib/supabase/server';
 import { getClaimedUser } from '@/lib/supabase/user';
 

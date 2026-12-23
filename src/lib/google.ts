@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  */
 
 export const SCOPE = 'https://www.googleapis.com/auth/drive.file';
-export const GOOGLE_DOC = 'application/vnd.google-apps.document';
+const GOOGLE_DOC = 'application/vnd.google-apps.document';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /** Google can export up to 10 MB, the same as our upload limit. */
 const MAX_EXPORT = 10 * 1024 * 1024;
@@ -20,11 +20,6 @@ const MAX_EXPORT = 10 * 1024 * 1024;
 export const hasGoogle = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_TOKEN_KEY);
 
 export const STATE_COOKIE = 'pb_google';
-
-/** A path on this site to come back to, never somewhere else. */
-export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/projects';
-}
 
 export function redirectUri(origin: string) {
   return `${origin}/google/callback`;
@@ -45,14 +40,14 @@ function key() {
   return createHash('sha256').update(process.env.GOOGLE_TOKEN_KEY ?? '').digest();
 }
 
-export function seal(text: string): string {
+function seal(text: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key(), iv);
   const data = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
   return ['v1', iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), data.toString('base64url')].join('.');
 }
 
-export function unseal(sealed: string): string | null {
+function unseal(sealed: string): string | null {
   const [v, iv, tag, data] = sealed.split('.');
   if (v !== 'v1' || !iv || !tag || !data) return null;
   try {

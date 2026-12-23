@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { GoogleError, STATE_COOKIE, connect, hasGoogle, safeNext } from '@/lib/google';
+import { GoogleError, STATE_COOKIE, connect, hasGoogle } from '@/lib/google';
+import { safeNext } from '@/lib/safeNext';
 import { createClient } from '@/lib/supabase/server';
 import { getClaimedUser } from '@/lib/supabase/user';
 

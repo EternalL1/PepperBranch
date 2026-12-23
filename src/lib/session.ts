@@ -15,9 +15,9 @@ import { getClaimedUser } from './supabase/user';
  */
 const COOKIE = 'pb-session';
 
-export type SignedIn = { id: string | null; email: string };
+type SignedIn = { id: string | null; email: string };
 
-export async function getSignedIn(): Promise<SignedIn | null> {
+async function getSignedIn(): Promise<SignedIn | null> {
   if (hasSupabase) {
     const supabase = await createClient();
     const user = await getClaimedUser(supabase);

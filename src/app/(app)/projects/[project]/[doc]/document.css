@@ -177,7 +177,6 @@
 
 @keyframes v-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes v-node { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
-@keyframes v-fade { from { opacity: 0; } }
 @keyframes drop-in { from { opacity: 0; transform: scale(0.98); } }
 
 /* Changes as two document pages, like comparing in Google Docs: where your draft started on the

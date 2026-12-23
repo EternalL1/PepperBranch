@@ -1,4 +1,5 @@
 import 'server-only';
+import { headers } from 'next/headers';
 import * as demo from './demo';
 import type { DocumentSummary, HistoryEntry, Person, Project, Slot } from './demo';
 import { buildHistory } from './history';
@@ -7,6 +8,7 @@ import { hasSupabase } from './supabase/config';
 import { isSample } from './sample';
 import { createClient } from './supabase/server';
 import { getClaimedUser } from './supabase/user';
+import { when } from './when';
 
 /*
  * What the pages read. With Supabase set up, your own projects come from the
@@ -41,12 +43,13 @@ const slot = (n: number) => ((((n - 1) % 6) + 6) % 6) + 1 as Slot;
 export async function listProjects(): Promise<Project[]> {
   if (!hasSupabase) return demo.listProjects();
   const supabase = await createClient();
+  const clock = await yourClock();
   // Signed out, there's nothing to read (the page sends you to sign in).
   const user = await getClaimedUser(supabase);
   if (!user) return [];
   const { data, error } = await supabase.from('projects').select(PROJECT).order('updated_at', { ascending: false });
   if (error) throw new Error(`Couldn’t load your projects: ${error.message}`);
-  return (data as unknown as ProjectRow[]).map((row) => toProject(row, user.id));
+  return (data as unknown as ProjectRow[]).map((row) => toProject(row, user.id, clock));
 }
 
 /**
@@ -62,7 +65,7 @@ export async function getProject(id: string, { invite = true }: { invite?: boole
   const { data, error } = await supabase.from('projects').select(PROJECT).eq('id', id).maybeSingle();
   if (error) throw new Error(`Couldn’t load the project: ${error.message}`);
   if (!data) return undefined;
-  const project = toProject(data as unknown as ProjectRow, user.id);
+  const project = toProject(data as unknown as ProjectRow, user.id, await yourClock());
   if (invite && project.role === 'Owner') {
     const { data: code } = await supabase.rpc('current_invite', { p_project: id });
     project.inviteCode = (code as string | null) ?? undefined;
@@ -116,6 +119,7 @@ export type MainVersion = {
 export async function getLiveDocument(projectId: string, documentId: string): Promise<{ project: Project; document: { id: string; title: string }; main: MainVersion } | undefined> {
   if (!hasSupabase || isSample(projectId) || isSample(documentId)) return undefined;
   const supabase = await createClient();
+  const clock = await yourClock();
   // The project and the newest version load together; the database only shows the version to members.
   const [project, { data, error }] = await Promise.all([
     getProject(projectId, { invite: false }),
@@ -136,7 +140,7 @@ export async function getLiveDocument(projectId: string, documentId: string): Pr
   return {
     project,
     document: { id: document.id, title: document.title },
-    main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: when(data.created_at as string), content: data.content as Doc, file: data.file as string | null },
+    main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: clock(data.created_at as string), content: data.content as Doc, file: data.file as string | null },
   };
 }
 
@@ -147,11 +151,12 @@ export type MyDraft = { id: string; name: string; status: DraftStatus; when: str
 export async function listMyDrafts(documentId: string): Promise<MyDraft[]> {
   if (!hasSupabase || isSample(documentId)) return [];
   const supabase = await createClient();
+  const clock = await yourClock();
   const user = await getClaimedUser(supabase);
   if (!user) return [];
   const { data, error } = await supabase.from('drafts').select('id, name, status, updated_at').eq('document_id', documentId).eq('author_id', user.id).order('updated_at', { ascending: false });
   if (error) throw new Error(`Couldn’t load your drafts: ${error.message}`);
-  return data.map((d) => ({ id: d.id as string, name: d.name as string, status: d.status as DraftStatus, when: when(d.updated_at as string) }));
+  return data.map((d) => ({ id: d.id as string, name: d.name as string, status: d.status as DraftStatus, when: clock(d.updated_at as string) }));
 }
 
 export type DraftVersionRow = { id: string; note: string; when: string };
@@ -187,6 +192,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
   const found = await getLiveDocument(projectId, documentId);
   if (!found) return undefined;
   const supabase = await createClient();
+  const clock = await yourClock();
   const user = await getClaimedUser(supabase);
   if (!user) return undefined;
   const { data: d, error } = await supabase
@@ -219,7 +225,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
       reviewNote: d.review_note as string,
       startedFrom: base.number as number,
       content,
-      versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: when(v.created_at as string) })),
+      versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: clock(v.created_at as string) })),
       file: download ? { download } : null,
       google: d.google_file ? { file: d.google_file as string, current: d.google_from === download } : null,
     },
@@ -251,6 +257,7 @@ export type DraftView = {
 export async function getDraftView(projectId: string, documentId: string, draftId: string): Promise<DraftView | undefined> {
   if (isSample(draftId)) return undefined;
   const supabase = await createClient();
+  const clock = await yourClock();
   // Each read is a trip to the database, so the independent ones go together.
   const [found, user, { data: d, error }] = await Promise.all([
     getLiveDocument(projectId, documentId),
@@ -280,7 +287,7 @@ export async function getDraftView(projectId: string, documentId: string, draftI
       name: d.name as string,
       status: d.status as DraftStatus,
       reviewNote: d.review_note as string,
-      when: when(d.updated_at as string),
+      when: clock(d.updated_at as string),
       author: found.project.members.find((m) => m.id === d.author_id),
       mine: d.author_id === user.id,
     },
@@ -301,6 +308,7 @@ export type WaitingDraft = { id: string; name: string; when: string; by: Project
 export async function listWaiting(project: Project, documentId: string): Promise<WaitingDraft[]> {
   if (!hasSupabase || isSample(documentId)) return [];
   const supabase = await createClient();
+  const clock = await yourClock();
   const { data, error } = await supabase
     .from('drafts')
     .select('id, name, author_id, updated_at')
@@ -308,13 +316,14 @@ export async function listWaiting(project: Project, documentId: string): Promise
     .eq('status', 'submitted')
     .order('updated_at', { ascending: true });
   if (error) throw new Error(`Couldn’t load the drafts waiting for review: ${error.message}`);
-  return data.map((d) => ({ id: d.id as string, name: d.name as string, when: when(d.updated_at as string), by: project.members.find((m) => m.id === d.author_id) }));
+  return data.map((d) => ({ id: d.id as string, name: d.name as string, when: clock(d.updated_at as string), by: project.members.find((m) => m.id === d.author_id) }));
 }
 
 /** Every draft waiting for review in a real project, oldest first, for its Reviews tab. */
 export async function listProjectWaiting(project: Project): Promise<Project['reviews']> {
   if (!hasSupabase || !project.live || !project.documents.length) return [];
   const supabase = await createClient();
+  const clock = await yourClock();
   const { data, error } = await supabase
     .from('drafts')
     .select('id, name, author_id, document_id, updated_at')
@@ -329,7 +338,7 @@ export async function listProjectWaiting(project: Project): Promise<Project['rev
     const by = project.members.find((m) => m.id === d.author_id);
     const doc = project.documents.find((x) => x.id === d.document_id);
     if (!by || !doc) return [];
-    return [{ title: d.name as string, by, document: doc.title, note: `Submitted ${when(d.updated_at as string).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}.`, href: `/projects/${project.id}/${doc.id}/drafts/${d.id}` }];
+    return [{ title: d.name as string, by, document: doc.title, note: `Submitted ${clock(d.updated_at as string).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}.`, href: `/projects/${project.id}/${doc.id}/drafts/${d.id}` }];
   });
 }
 
@@ -374,7 +383,7 @@ export async function getHistory(projectId: string, documentId: string): Promise
       content: r.content as Doc,
     })),
     (id) => (id && people.get(id)) || { name: 'A former member', slot: 6 },
-    when,
+    await yourClock(),
   );
   return { project, document: { id: document.id, title: document.title }, entries, canRestore: project.policy === 'anyone' || project.role === 'Owner' };
 }
@@ -402,7 +411,7 @@ export async function getProfile(): Promise<{ name: string; avatarUrl: string | 
   return data ? { name: data.name as string, avatarUrl: (data.avatar_url as string | null) ?? null } : null;
 }
 
-function toProject(row: ProjectRow, me: string | undefined): Project {
+function toProject(row: ProjectRow, me: string | undefined, clock: (iso: string) => string): Project {
   const members = [...row.project_members].sort((a, b) => a.slot - b.slot);
   const people = new Map(members.map((m) => [m.user_id, { name: m.profiles?.name ?? 'Former member', slot: slot(m.slot) }]));
   const mine = members.find((m) => m.user_id === me);
@@ -410,7 +419,7 @@ function toProject(row: ProjectRow, me: string | undefined): Project {
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .map((d) => {
       const by = d.created_by ? people.get(d.created_by) : undefined;
-      return { id: d.id, title: d.title, lastChange: by ? `${by.name} created the document` : 'Created', lastBy: by, drafts: 0, when: when(d.updated_at) };
+      return { id: d.id, title: d.title, lastChange: by ? `${by.name} created the document` : 'Created', lastBy: by, drafts: 0, when: clock(d.updated_at) };
     });
   // The card's page picture: a stable line and colour from the project's id.
   const seed = parseInt(row.id.slice(0, 2), 16);
@@ -423,23 +432,14 @@ function toProject(row: ProjectRow, me: string | undefined): Project {
     documents,
     reviews: [],
     policy: row.merge_policy,
-    updated: when(row.updated_at),
+    updated: clock(row.updated_at),
     thumb: { slot: slot((seed % members.length) + 1), mark: (seed % 4) + 1 },
     live: true,
   };
 }
 
-/**
- * "Today, 2:10 PM", "Yesterday", "Monday", then "Dec 3". In the server's time
- * zone for now; showing each reader's own zone needs the time formatted in
- * the browser instead.
- */
-export function when(iso: string, now = new Date()): string {
-  const d = new Date(iso);
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((day(now) - day(d)) / 86_400_000);
-  if (days <= 0) return `Today, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return d.toLocaleDateString('en-US', { weekday: 'long' });
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+/** Writes times in your own time zone, which Vercel works out from your address. */
+async function yourClock() {
+  const zone = (await headers()).get('x-vercel-ip-timezone') ?? undefined;
+  return (iso: string) => when(iso, zone);
 }

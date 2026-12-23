@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SavedCloud } from '@/components/SavedCloud';
-import { toast } from '@/components/app/Toaster';
+import { toast, toastProblem } from '@/components/app/Toaster';
 import type { DraftVersionRow, LiveDraft } from '@/lib/data';
 import { newId } from '@/lib/versioning/ids';
 import { type Block, type Doc, normalizeRuns } from '@/lib/versioning/types';
@@ -257,7 +257,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     await flush();
     if (dirty.current) {
       setLeaving(false);
-      toast('Your latest changes aren’t saved yet. Check your connection and try again.');
+      toastProblem('Your latest changes aren’t saved yet. Check your connection and try again.');
       return;
     }
     router.push(`${documentHref}/write/${draft.id}/changes`);

@@ -4,18 +4,27 @@ import { useEffect, useRef, useState } from 'react';
 import { Check } from './Check';
 
 type Action = { label: string; run: () => void };
-type Toast = { id: number; text: string; action?: Action };
+type Toast = { id: number; text: string; action?: Action; problem?: boolean };
 
 const listeners = new Set<(t: Toast) => void>();
 let lastId = 0;
 
 /** Show a short confirmation at the bottom of the screen. Call it from anywhere in the app. */
 export function toast(text: string, action?: Action) {
-  const t = { id: ++lastId, text, action };
+  show({ id: ++lastId, text, action });
+}
+
+/** The same, for something that didn't work: a red mark, and longer to read it. */
+export function toastProblem(text: string) {
+  show({ id: ++lastId, text, problem: true });
+}
+
+function show(t: Toast) {
   for (const listen of listeners) listen(t);
 }
 
 const SHOWN_FOR = 4000;
+const PROBLEM_SHOWN_FOR = 8000;
 const LEAVE = 200; // matches the leave transition in app.css
 
 /**
@@ -49,7 +58,7 @@ export function Toaster() {
 
 function ToastItem({ toast: t, leaving, onDone }: { toast: Toast; leaving: boolean; onDone: () => void }) {
   const [held, setHeld] = useState(false);
-  const left = useRef(SHOWN_FOR);
+  const left = useRef(t.problem ? PROBLEM_SHOWN_FOR : SHOWN_FOR);
   const done = useRef(onDone);
   useEffect(() => {
     done.current = onDone;
@@ -81,12 +90,13 @@ function ToastItem({ toast: t, leaving, onDone }: { toast: Toast; leaving: boole
     <div
       className="toast"
       data-leaving={leaving || undefined}
+      data-problem={t.problem || undefined}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <Check />
+      {t.problem ? <Mark /> : <Check />}
       <p>{t.text}</p>
       {t.action && (
         <button
@@ -101,5 +111,14 @@ function ToastItem({ toast: t, leaving, onDone }: { toast: Toast; leaving: boole
         </button>
       )}
     </div>
+  );
+}
+
+/** The "!" on a toast for something that didn't work. */
+function Mark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v9M12 19v.01" />
+    </svg>
   );
 }
