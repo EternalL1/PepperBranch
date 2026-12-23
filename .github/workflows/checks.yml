@@ -1,11 +1,11 @@
 name: Checks
 
-# Types, lint and tests on every pull request, and on main after a merge.
+# Types, lint and tests on every pull request, and on main and develop after a merge.
 # Vercel does the production build, so it isn't repeated here.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
