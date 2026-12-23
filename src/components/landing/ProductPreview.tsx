@@ -19,14 +19,14 @@ function Avatar({ who, letter, className = '' }: { who: CSSProperties; letter: s
 
 /**
  * A still of the review screen: Ben's draft against the main document, his
- * words in his colour, and a sentence Ana changed too. Decorative, so it is
+ * words in his colour, and a paragraph Ana changed too. Decorative, so it is
  * described once for screen readers instead of read out line by line.
  */
 export function ProductPreview() {
   return (
     <div
       role="img"
-      aria-label="The review screen: Ben's draft side by side with the main document, Ben’s added words highlighted in Ben’s colour, and a note that Ana changed the same sentence."
+      aria-label="The review screen: Ben's draft side by side with the main document, Ben’s added words highlighted in Ben’s colour, and a note that Ana changed the same paragraph."
       className="preview-drift relative mx-auto w-full max-w-4xl"
     >
       <div aria-hidden="true" className="glass overflow-hidden rounded-[28px] text-left">
@@ -122,7 +122,7 @@ function ConflictNotification() {
             <b className="flex-1 truncate text-[15px] font-semibold">Ana</b>
             <span className="text-[13px] text-muted">now</span>
           </span>
-          <span className="block text-[15px] text-pretty text-ink">Changed this sentence too. Keep yours, keep hers, or combine both.</span>
+          <span className="block text-[15px] text-pretty text-ink">Changed this paragraph too. Keep yours, keep hers, or combine both.</span>
         </span>
       </div>
     </Reveal>

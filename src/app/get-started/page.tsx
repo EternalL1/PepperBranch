@@ -3,9 +3,9 @@ import { Suspense } from 'react';
 import { RedirectIfSignedIn } from '../sign-in/RedirectIfSignedIn';
 import { SignInScreen } from '../sign-in/SignInScreen';
 
-export const metadata: Metadata = { title: 'Start writing · vDocs' };
+export const metadata: Metadata = { title: 'Start a project · vDocs' };
 
-// "Start writing" on the landing page: make an account.
+// "Start a project" on the landing page: make an account.
 export default function GetStartedPage() {
   return (
     <>
@@ -15,7 +15,7 @@ export default function GetStartedPage() {
       </Suspense>
       {/* Suspense: the screen reads ?next= (where to go after). */}
       <Suspense fallback={null}>
-        <SignInScreen heading="Start writing" mode="sign-up" />
+        <SignInScreen heading="Start a project" mode="sign-up" />
       </Suspense>
     </>
   );

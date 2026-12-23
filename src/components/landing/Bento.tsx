@@ -1,27 +1,26 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Reveal } from './Reveal';
-import { SavedCloud } from '@/components/SavedCloud';
 
 const who = (n: number) => ({ '--pc': `var(--author-${n})` }) as CSSProperties;
 
 /**
  * How it works, as a bento grid: one idea per tile, a short line of text,
  * and a small picture of the app doing it. Big tiles carry the two ideas
- * that matter most: your own draft, and nothing is ever lost.
+ * that matter most: your own draft, and every version kept.
  */
 export function Bento() {
   return (
     <div className="grid gap-4 xl:grid-cols-3">
-      <Tile className="xl:col-span-2" title={<>Your own <em>private draft.</em></>} text="Write freely. Nobody else can change it." delay={0}>
+      <Tile className="xl:col-span-2" title={<>Your own <em>private draft.</em></>} text="Start from the main document and edit your copy in Word or Google Docs. Nobody else can change it." delay={0}>
         <DraftPicture />
       </Tile>
-      <Tile title={<>See <em>what changed.</em></>} text="Everyone’s words in their own colour." delay={80}>
+      <Tile title={<>See <em>what changed.</em></>} text="Check every edit before it goes in, or have the project’s owner review it." delay={80}>
         <DiffPicture />
       </Tile>
-      <Tile title={<>Merge, <em>never overwrite.</em></>} text="You choose only when two people changed the same sentence." delay={0}>
+      <Tile title={<>Merge, <em>never overwrite.</em></>} text="Changes combine on their own. You choose only when two people changed the same paragraph." delay={0}>
         <MergePicture />
       </Tile>
-      <Tile className="xl:col-span-2" title={<>Nothing is <em>ever lost.</em></>} text="Every version is kept. Even a restore can be undone." delay={80}>
+      <Tile className="xl:col-span-2" title={<>Every version, <em>kept.</em></>} text="See who changed what and when, and bring back an earlier version if you need it." delay={80}>
         <HistoryPicture />
       </Tile>
     </div>
@@ -34,7 +33,7 @@ function Tile({ title, text, children, className = '', delay }: { title: ReactNo
       <article className="glass flex h-full flex-col overflow-hidden rounded-[28px]">
         <div className="px-8 pt-8">
           <h3 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] [&_em]:font-semibold [&_em]:text-muted">{title}</h3>
-          <p className="mt-2 text-muted">{text}</p>
+          <p className="mt-2 text-balance text-muted">{text}</p>
         </div>
         {/* A small tile stretches to its row's height; centring the picture splits the spare room
             above and below it, so text and picture never drift apart. */}
@@ -46,24 +45,20 @@ function Tile({ title, text, children, className = '', delay }: { title: ReactNo
   );
 }
 
-/** A draft sheet with Ben's cursor and the autosave dot. */
+/** Ben's draft: his alone, and one click from Google Docs, where he writes it. */
 function DraftPicture() {
   return (
     <div className="w-full rounded-2xl border border-line bg-surface-strong p-6 font-doc shadow-sm" style={who(1)}>
-      <div className="mb-4 flex items-center justify-between font-ui text-xs text-muted">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--hover) px-2.5 py-1">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-ui text-xs text-muted">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--hover) px-2.5 py-1 whitespace-nowrap">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
           Only you can edit this
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <SavedCloud />
-          Saved
-        </span>
+        <span className="rounded-full bg-primary px-3 py-1.5 font-medium whitespace-nowrap text-on-primary">Open in Google Docs</span>
       </div>
       <p className="text-xl font-semibold">Introduction</p>
       <p className="mt-2 text-[17px] leading-relaxed">
-        Many students write papers in groups. Most share one document and edit it at the same time
-        <span className="ml-0.5 inline-block h-5 w-0.5 translate-y-1 bg-(--pc) motion-safe:animate-pulse" />
+        Many students write papers in groups. <ins className="author-ins">Most share one document and edit it at the same time.</ins>
       </p>
     </div>
   );
