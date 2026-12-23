@@ -60,7 +60,31 @@ npm run lint
 npm test
 ```
 
-GitHub runs the same three on every pull request (`.github/workflows/checks.yml`). Merging to `main` deploys to Vercel.
+GitHub runs the same three on every pull request (`.github/workflows/checks.yml`). They must pass before anything can be merged.
+
+## Branches (Gitflow)
+
+| Branch | What it's for | Starts from | Merges into |
+| --- | --- | --- | --- |
+| `main` | The live site. Merging here deploys it | | |
+| `develop` | Finished work waiting for the next release | | |
+| `feature/<name>` | One new feature or fix | `develop` | `develop` |
+| `release/<version>` | Last fixes before a release | `develop` | `main`, then `develop` |
+| `hotfix/<name>` | An urgent fix to the live site | `main` | `main`, then `develop` (or the open release branch, if there is one) |
+
+`main` and `develop` only change through pull requests, merged with a merge commit. Feature, release and hotfix branches are deleted once they're merged. If a release needs no last fixes, open the pull request straight from `develop` to `main`.
+
+Tag `main` after every release and hotfix, so each live version can be found again:
+
+```bash
+git switch main && git pull
+git tag -a v0.2.0 -m "What changed"
+git push origin v0.2.0
+```
+
+The tag matches `version` in `package.json`; change that on `develop` or the release branch first. A hotfix raises the last number (`v0.1.1`), new features the middle one (`v0.2.0`).
+
+Every branch uses the same database, so a migration reaches the live site as soon as it's run, whichever branch it's on. Write migrations so the live version keeps working until the release.
 
 ## Where things are
 

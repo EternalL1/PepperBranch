@@ -15,3 +15,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+
+## Branches
+
+This repo uses Gitflow (see README.md, "Branches"). Start features from `develop` and open their pull requests against `develop`, not `main`. Merging into `main` updates the live site, so only releases and hotfixes go there.
