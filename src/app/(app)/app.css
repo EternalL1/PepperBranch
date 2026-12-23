@@ -97,6 +97,8 @@
     .btn:active { transform: scale(0.97); }
     .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
     .btn.quiet { border-color: transparent; background: transparent; color: var(--accent); }
+    /* For what can't be undone (Delete draft): the page's own red, with the primary button's text colour, which suits it in both themes. */
+    .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-primary); }
     .btn.small { min-height: 32px; padding: 0 14px; }
     .btn:disabled { opacity: .4; cursor: default; pointer-events: none; }
     @media (hover: hover) and (pointer: fine) {
