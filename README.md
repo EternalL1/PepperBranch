@@ -52,6 +52,24 @@ Add these to `.env.local`, and to your host's environment settings when you depl
 
 Without the three Google settings, the Google Docs card stays hidden.
 
+## Deleting and backups
+
+Deleting is permanent: there is no undo.
+
+| What | Who can delete it | Check first |
+| --- | --- | --- |
+| A draft | Its author, unless it's submitted or merged | A warning |
+| A document, with everyone's drafts of it | The project's owner | A warning |
+| A project, with everything in it | The project's owner | A warning, and typing the project's name |
+
+The database enforces who can delete, not only the buttons. Every merged version stays in History, and an earlier one can be brought back.
+
+Supabase's Free plan has no backups, and on any plan its backups leave out the uploaded Word files. So:
+
+- Keep your own copy of anything important.
+- Export the data before running a new migration. The export holds people's emails and password hashes: never commit it.
+- Don't delete a user in the Supabase dashboard without checking. Their drafts go too.
+
 ## Checks
 
 ```bash
