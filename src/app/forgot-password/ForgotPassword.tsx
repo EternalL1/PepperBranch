@@ -28,7 +28,9 @@ export function ForgotPassword() {
           <p className="mt-3 font-semibold [overflow-wrap:anywhere]">
             <EmailAddress email={state.email} />
           </p>
-          <p className="mt-1 text-balance text-muted">If this address has an account, a link to set a new password is on its way.</p>
+          <p className="mt-1 text-balance text-muted">
+            {state.sure ? 'A link to set a new password is on its way.' : 'If this address has an account, a link to set a new password is on its way.'}
+          </p>
           {/* Set apart by a line, not a filled box: that would look like the button below it. */}
           <div className="mt-6 border-t border-line pt-6 text-[0.93em]">
             <p className="font-medium">No need to ask again</p>
@@ -77,6 +79,10 @@ export function ForgotPassword() {
       <p className="mt-6 text-[0.93em] text-muted">
         <Link href="/sign-in" className="font-medium text-ink">
           Back to sign in
+        </Link>
+        {' · '}
+        <Link href="/get-started" className="font-medium text-ink">
+          Create an account
         </Link>
       </p>
     </AuthCard>

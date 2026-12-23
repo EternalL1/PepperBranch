@@ -22,7 +22,7 @@ async function load(params: Props['params']) {
   return project;
 }
 
-/** Start a document blank or from a file (design/new-document.html). */
+/** Start a document from a file (design/new-document.html). */
 export default function NewDocumentPage({ params }: Props) {
   return (
     <>

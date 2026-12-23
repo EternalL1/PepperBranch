@@ -113,7 +113,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 </Link>
               }
             >
-              Start one blank or upload something you’ve written. Everyone in {project.name} can then start their own draft of it.
+              Upload something you’ve written. Everyone in {project.name} can then start their own draft of it.
             </EmptyState>
           ) : (
             <ul className="doc-grid">

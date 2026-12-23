@@ -15,12 +15,11 @@ const isDocx = (f: File) => /\.docx$/i.test(f.name);
 const MAX_TEXT = 900 * 1024;
 
 /**
- * Blank or upload, then a title. A picked file fills in the title. In a real
+ * Pick a file, then a title, which the file fills in. In a real
  * project the document is created and opened; in a sample project nothing is
  * saved, and the page says so instead of pretending.
  */
 export function NewDocumentForm({ project }: { project: { id: string; name: string; live: boolean } }) {
-  const [how, setHow] = useState<'blank' | 'upload'>('blank');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
   const [over, setOver] = useState(false);
@@ -55,7 +54,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (how === 'upload' && !file) {
+    if (!file) {
       setFileError((err) => err || 'Choose a file to upload.');
       pickRef.current?.focus();
       return;
@@ -70,10 +69,10 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       return;
     }
     setFailed('');
-    if (how === 'upload' && file) setAt(0);
+    setAt(0);
     startCreating(async () => {
-      let upload: Parameters<typeof createDocument>[2] = null;
-      if (how === 'upload' && file && isDocx(file)) {
+      let upload: Parameters<typeof createDocument>[2];
+      if (isDocx(file)) {
         // Kept here while it uploads, so the new document opens without downloading it back.
         void keepWordFile(file);
         const path = await uploadDocx(project.id, file);
@@ -84,7 +83,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
         }
         setAt(1);
         upload = { name: file.name, path };
-      } else if (how === 'upload' && file) {
+      } else {
         upload = { name: file.name, text: await file.text() };
       }
       // On success the action opens the new document, so this only returns a problem.
@@ -124,98 +123,77 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
           hint="Keep this tab open. A big file can take a minute on a slow connection."
         />
       )}
-      <fieldset className="how">
-        <legend>How do you want to start?</legend>
-        <label>
-          <input type="radio" name="how" value="blank" checked={how === 'blank'} onChange={() => setHow('blank')} />
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-            <path d="M14 3v5h5M12 12v6M9 15h6" />
-          </svg>
-          <strong>Start blank</strong>
-          <span>An empty page, open as your first draft.</span>
-        </label>
-        <label>
-          <input type="radio" name="how" value="upload" checked={how === 'upload'} onChange={() => setHow('upload')} />
-          <UploadIcon size={24} />
-          <strong>Upload a file</strong>
-          <span>Bring in something you’ve already written.</span>
-        </label>
-      </fieldset>
-
-      {how === 'upload' && (
-        <div className="field">
-          <span className="font-semibold" id="file-label">
-            File
-          </span>
-          {file ? (
-            <div className="file">
-              <span className="ic" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-                  <path d="M14 3v5h5M9 13h6M9 17h4" />
-                </svg>
-              </span>
-              <div className="grow">
-                <span className="name">{file.name}</span>
-                <span className="meta">{Math.max(1, Math.round(file.size / 1024))} KB</span>
-              </div>
-              <button
-                className="btn quiet small"
-                type="button"
-                onClick={() => {
-                  setFile(null);
-                  requestAnimationFrame(() => pickRef.current?.focus());
-                }}
-              >
-                Remove
-              </button>
+      <div className="field">
+        <span className="font-semibold" id="file-label">
+          File
+        </span>
+        {file ? (
+          <div className="file">
+            <span className="ic" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                <path d="M14 3v5h5M9 13h6M9 17h4" />
+              </svg>
+            </span>
+            <div className="grow">
+              <span className="name">{file.name}</span>
+              <span className="meta">{Math.max(1, Math.round(file.size / 1024))} KB</span>
             </div>
-          ) : (
-            <div
-              className="drop"
-              data-over={over || undefined}
-              aria-invalid={!!fileError || undefined}
-              onDragEnter={(e) => (e.preventDefault(), setOver(true))}
-              onDragOver={(e) => (e.preventDefault(), setOver(true))}
-              onDragLeave={() => setOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOver(false);
-                const f = e.dataTransfer.files[0];
-                if (f) take(f);
+            <button
+              className="btn quiet small"
+              type="button"
+              onClick={() => {
+                setFile(null);
+                requestAnimationFrame(() => pickRef.current?.focus());
               }}
             >
-              <UploadIcon size={28} />
-              <span>
-                <strong>Drop a file here</strong> or{' '}
-                <label className="btn quiet small">
-                  choose one
-                  <input
-                    ref={pickRef}
-                    type="file"
-                    accept={`.docx,${DOCX_TYPE},.md,.txt`}
-                    className="sr-only"
-                    aria-describedby={fileError ? 'file-error' : undefined}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) take(f);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-              </span>
-              <span className="meta">Word (.docx) up to 10 MB, or Markdown (.md) and plain text (.txt). From Google Docs, use File → Download → Microsoft Word.</span>
-            </div>
-          )}
-          {fileError && (
-            <p className="alert" id="file-error" role="alert">
-              {fileError}
-            </p>
-          )}
-          <p className="fine">A Word file is kept exactly as it is, so everyone can download it. Its headings, paragraphs, bold and italic are what vDocs compares; tables and pictures show as one line each.</p>
-        </div>
-      )}
+              Remove
+            </button>
+          </div>
+        ) : (
+          <div
+            className="drop"
+            data-over={over || undefined}
+            aria-invalid={!!fileError || undefined}
+            onDragEnter={(e) => (e.preventDefault(), setOver(true))}
+            onDragOver={(e) => (e.preventDefault(), setOver(true))}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              const f = e.dataTransfer.files[0];
+              if (f) take(f);
+            }}
+          >
+            <UploadIcon size={28} />
+            <span>
+              <strong>Drop a file here</strong> or{' '}
+              <label className="btn quiet small">
+                choose one
+                <input
+                  ref={pickRef}
+                  type="file"
+                  accept={`.docx,${DOCX_TYPE},.md,.txt`}
+                  className="sr-only"
+                  aria-describedby={fileError ? 'file-error' : undefined}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) take(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </span>
+            <span className="meta">Word (.docx) up to 10 MB, or Markdown (.md) and plain text (.txt). From Google Docs, use File → Download → Microsoft Word.</span>
+          </div>
+        )}
+        {fileError && (
+          <p className="alert" id="file-error" role="alert">
+            {fileError}
+          </p>
+        )}
+        <p className="fine">A Word file is kept exactly as it is, so everyone can download it. Its headings, paragraphs, bold and italic are what vDocs compares; tables and pictures show as one line each.</p>
+      </div>
 
       <div className="field">
         <label htmlFor="title">Title</label>
@@ -247,7 +225,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <p className="fine flex-[1_1_260px]">{how === 'blank' ? 'You write in your own draft. Your group sees it once it’s merged.' : 'This becomes the first version of the main document, saved under your name.'}</p>
+        <p className="fine flex-[1_1_260px]">This becomes the first version of the main document, saved under your name.</p>
         <div className="btn-row">
           <Link className="btn quiet" href={`/projects/${project.id}`}>
             Cancel
