@@ -125,6 +125,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                   preview={previews[d.id]}
                   members={project.members.length}
                   colourClass={d.lastBy ? colour(d.lastBy) : undefined}
+                  deleteFrom={project.live && owner ? project.id : undefined}
                 />
               ))}
             </ul>
