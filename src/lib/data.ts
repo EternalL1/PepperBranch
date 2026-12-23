@@ -106,7 +106,6 @@ export type MainVersion = {
   note: string;
   by: Person | undefined;
   when: string;
-  content: Doc;
   /** The Word file this version was saved from, if any: its path in storage. */
   file?: string | null;
 };
@@ -114,7 +113,8 @@ export type MainVersion = {
 /**
  * A document and its newest main version, or undefined if it doesn't exist
  * or you're not in its project. Real projects only (sample documents come
- * from lib/demo).
+ * from lib/demo). Without its text, which is big and often isn't needed:
+ * getContent reads that.
  */
 export async function getLiveDocument(projectId: string, documentId: string): Promise<{ project: Project; document: { id: string; title: string }; main: MainVersion } | undefined> {
   if (!hasSupabase || isSample(projectId) || isSample(documentId)) return undefined;
@@ -125,7 +125,7 @@ export async function getLiveDocument(projectId: string, documentId: string): Pr
     getProject(projectId, { invite: false }),
     supabase
       .from('versions')
-      .select('id, number, note, author_id, created_at, content, file')
+      .select('id, number, note, author_id, created_at, file')
       .eq('document_id', documentId)
       .is('draft_id', null)
       .order('number', { ascending: false })
@@ -140,8 +140,16 @@ export async function getLiveDocument(projectId: string, documentId: string): Pr
   return {
     project,
     document: { id: document.id, title: document.title },
-    main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: clock(data.created_at as string), content: data.content as Doc, file: data.file as string | null },
+    main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: clock(data.created_at as string), file: data.file as string | null },
   };
+}
+
+/** A version's text. */
+export async function getContent(versionId: string): Promise<Doc> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('versions').select('content').eq('id', versionId).single();
+  if (error) throw new Error(`Couldn’t load the document’s text: ${error.message}`);
+  return data.content as Doc;
 }
 
 export type DraftStatus = 'open' | 'submitted' | 'sent_back' | 'merged';
@@ -241,7 +249,7 @@ export type DraftView = {
   /** What the draft says now: the autosave, else its newest version, else where it started. */
   ours: Doc;
   /** The main document now. */
-  main: MainVersion;
+  main: MainVersion & { content: Doc };
   /**
    * Version ids whose Word files show the comparison as real pages: where the
    * draft started, and the draft. Null unless both have a file and the draft
@@ -271,11 +279,13 @@ export async function getDraftView(projectId: string, documentId: string, draftI
   ]);
   if (error) throw new Error(`Couldn’t load the draft: ${error.message}`);
   if (!found || !user || !d) return undefined;
-  const ids = [d.base_version_id as string, ...(d.head_version_id ? [d.head_version_id as string] : [])];
+  const ids = [found.main.id, d.base_version_id as string, ...(d.head_version_id ? [d.head_version_id as string] : [])];
   const { data: rows, error: vError } = await supabase.from('versions').select('id, number, content, file').in('id', ids);
   if (vError) throw new Error(`Couldn’t load the draft: ${vError.message}`);
   const base = rows?.find((v) => v.id === d.base_version_id);
   if (!base) throw new Error('Couldn’t load the version this draft started from');
+  const main = rows?.find((v) => v.id === found.main.id);
+  if (!main) throw new Error('Couldn’t load the main document');
   const head = rows?.find((v) => v.id === d.head_version_id);
   const working = d.working as Doc | null;
   const asFile = head && (!working || sameDoc(working, head.content as Doc));
@@ -293,7 +303,7 @@ export async function getDraftView(projectId: string, documentId: string, draftI
     },
     base: { id: base.id as string, number: base.number as number, content: base.content as Doc },
     ours: (d.working as Doc | null) ?? (head?.content as Doc | undefined) ?? (base.content as Doc),
-    main: found.main,
+    main: { ...found.main, content: main.content as Doc },
     files: base.file && head?.file && asFile ? { before: base.id as string, after: head.id as string } : null,
   };
 }

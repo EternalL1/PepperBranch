@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
-import { PageSkeleton } from '@/components/app/Skeleton';
+import { HeadSkeleton } from '@/components/app/Skeleton';
 import { listMyDrafts, listWaiting } from '@/lib/data';
 import { surveyDraft, surveyHistory } from '@/lib/demo';
 import { documentParams, loadAnyDocument, type DocParams } from './load';
 import { MainDocument } from './MainDocument';
 import { Editor } from './Editor';
+import { OpeningDocument } from './WordPages';
 
 export const generateStaticParams = documentParams;
 
@@ -23,8 +24,11 @@ export default function DraftPage({ params }: DocParams) {
       <DocHeader load={load} current="draft" />
       <Suspense
         fallback={
-          <main className="wide">
-            <PageSkeleton />
+          <main className="wide opening">
+            <HeadSkeleton />
+            <div className="layout">
+              <OpeningDocument />
+            </div>
           </main>
         }
       >

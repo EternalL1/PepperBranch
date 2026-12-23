@@ -30,16 +30,6 @@ export function PageSkeleton() {
   );
 }
 
-/** The document tabs, without their links yet. */
-export function TabsSkeleton() {
-  return (
-    <div className="tabs" aria-hidden="true">
-      <span className="inline-flex h-[34px] items-center px-4 text-muted">My draft</span>
-      <span className="inline-flex h-[34px] items-center px-4 text-muted">History</span>
-    </div>
-  );
-}
-
 /** The grid of project cards (design/projects.html, "Loading"). */
 export function ProjectsSkeleton() {
   return (

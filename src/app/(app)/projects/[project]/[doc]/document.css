@@ -34,6 +34,9 @@
     .versions { margin: 0; padding: 0 20px 8px; list-style: none; }
     .versions li { padding: 10px 0; border-top: 1px solid var(--line); }
     .versions li:first-child { border-top: 0; }
+    /* Opening a document: its card answers the click at once, then stays put, without fading in again, until the pages are drawn. */
+    .opening .upload-card { animation-delay: 0ms; }
+    .opened .upload-card { animation: none; }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } aside { position: static; } .sheet { padding: 28px 20px; } }
 
     /* ── History: the graph down the left, a card per version (History.tsx) ── */
