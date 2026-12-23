@@ -23,7 +23,12 @@ Without Supabase the app runs on a stand-in: any email signs you straight in, an
 3. Open the SQL editor, paste all of `supabase/migrations/20261219000000_init.sql`, and run it once.
 4. Authentication → URL Configuration: set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/**` under **Redirect URLs** (add your deployed address too, later).
 5. Authentication → Sign In / Providers → **Email**: turn **Confirm email** off for now. Supabase's built-in email sender only sends a couple of emails an hour, and only to your Supabase team. Turn it back on once you've set up your own email provider.
-6. Restart `npm run dev`. People sign in with an email and password, and your projects come from the database.
+6. For **Forgot your password?** to reach everyone, set up your own email provider (Authentication → Emails → SMTP Settings). Then, in the **Reset password** template, point the link at the app, so it works on any device:
+
+   ```html
+   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/new-password">Set a new password</a>
+   ```
+7. Restart `npm run dev`. People sign in with an email and password, and your projects come from the database.
 
 ### Optional settings
 

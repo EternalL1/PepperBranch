@@ -2,15 +2,15 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useActionState, useEffect, useRef, useState } from 'react';
+import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
 import { MIN_PASSWORD, hasSupabase } from '@/lib/supabase/config';
 import { signIn, signUp, type AuthState } from './actions';
 
 const button =
   'inline-flex min-h-12 w-full items-center justify-center rounded-full border font-medium whitespace-nowrap no-underline transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60';
-const primary = `${button} border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover`;
-const secondary = `${button} border-line bg-(--hover) text-ink hover:border-line-strong hover:bg-selected`;
+export const primary = `${button} border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover`;
+export const secondary = `${button} border-line bg-(--hover) text-ink hover:border-line-strong hover:bg-selected`;
 
 /*
  * The card is the glass material from theme.css, written as utilities so it
@@ -21,9 +21,9 @@ const card =
   'w-full max-w-[440px] px-6 py-10 text-center sm:rounded-[32px] sm:border sm:border-glass-edge sm:bg-surface sm:px-11 sm:py-12 sm:shadow-[0_40px_80px_-36px_rgb(0_0_0/0.35),0_2px_8px_rgb(0_0_0/0.04)] sm:[-webkit-backdrop-filter:var(--blur)] sm:[backdrop-filter:var(--blur)]';
 
 /** The floating-label field: the label sits in the field and moves up once you focus or type, so it never disappears. */
-const field =
+export const field =
   'peer h-[54px] w-full rounded-full border border-line bg-(--field) px-5 pt-4 text-base text-ink transition-[border-color,box-shadow] duration-150 outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--ring)] aria-invalid:border-danger';
-const floating =
+export const floating =
   'pointer-events-none absolute inset-y-0 left-5 flex origin-left items-center text-base text-muted transition-transform duration-200 ease-(--ease-out) peer-focus:-translate-y-[11px] peer-focus:scale-[0.78] peer-[:not(:placeholder-shown)]:-translate-y-[11px] peer-[:not(:placeholder-shown)]:scale-[0.78] motion-reduce:transition-none';
 
 export type Mode = 'sign-in' | 'sign-up';
@@ -35,6 +35,15 @@ export type Mode = 'sign-in' | 'sign-up';
  * keep `?next=` (an invite, say) so you land where you were going.
  */
 export function SignInScreen({ heading, mode }: { heading: string; mode: Mode }) {
+  return (
+    <AuthCard>
+      <Flow heading={heading} mode={mode} />
+    </AuthCard>
+  );
+}
+
+/** The centred card on its own page, with a link home. Also holds the password reset steps. */
+export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <>
       {/* The way out: the page has no bar, so home stays one click away. */}
@@ -48,9 +57,7 @@ export function SignInScreen({ heading, mode }: { heading: string; mode: Mode })
         vDocs
       </Link>
       <main className="flex min-h-svh items-center justify-center sm:px-6 sm:py-20">
-        <div className={card}>
-          <Flow heading={heading} mode={mode} />
-        </div>
+        <div className={card}>{children}</div>
       </main>
     </>
   );
@@ -153,6 +160,11 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
             At least {MIN_PASSWORD} characters.
           </p>
         )}
+        {hasSupabase && mode === 'sign-in' && (
+          <Link href="/forgot-password" className="self-start px-5 text-[0.93em] text-muted">
+            Forgot your password?
+          </Link>
+        )}
         {error && (
           <p id="auth-error" role="alert" className="m-0 px-5 text-[0.93em] text-pretty text-danger">
             {error.message}
@@ -192,7 +204,7 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
 }
 
 /** An email address with a preferred line break just before the @. */
-function EmailAddress({ email }: { email: string }) {
+export function EmailAddress({ email }: { email: string }) {
   const at = email.lastIndexOf('@');
   if (at <= 0) return <>{email}</>;
   return (

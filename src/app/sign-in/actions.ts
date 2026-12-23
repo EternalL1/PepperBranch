@@ -12,7 +12,11 @@ export type AuthState =
   /** Something to fix in the form; `field` is where focus goes. */
   | { status: 'error'; field: 'email' | 'password' | null; message: string; email: string }
   /** Account made, but Supabase wants the address confirmed first (only if "Confirm email" is on). */
-  | { status: 'confirm'; email: string };
+  | { status: 'confirm'; email: string }
+  /** The reset link is on its way, if there's an account. */
+  | { status: 'sent'; email: string }
+  /** The new password is saved. */
+  | { status: 'saved' };
 
 // Same rule as the design: something@something.something, no spaces.
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -67,14 +71,43 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
   redirect(next);
 }
 
+/** Forgot password: emails a link that opens /new-password. Says the same whether or not there's an account. */
+export async function sendReset(_previous: AuthState, formData: FormData): Promise<AuthState> {
+  const { email } = read(formData);
+  if (!EMAIL.test(email)) return err('email', 'Enter a full email, like name@school.edu', email);
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${await origin()}/auth/confirm?next=/new-password` });
+  if (error) return failed(error, email);
+  return { status: 'sent', email };
+}
+
+/** Saves a new password for whoever the reset link signed in, and signs out their other devices. */
+export async function setPassword(_previous: AuthState, formData: FormData): Promise<AuthState> {
+  const { password } = read(formData);
+  if (password.length < MIN_PASSWORD) return err('password', `Use at least ${MIN_PASSWORD} characters.`, '');
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (error.code === 'same_password') return err('password', 'That’s already your password. Choose a new one.', '');
+    if (error.code === 'weak_password') return err('password', 'Choose a harder password to guess.', '');
+    if (error.name === 'AuthSessionMissingError' || error.code === 'session_not_found') redirect('/link-expired');
+    return failed(error, '');
+  }
+  const { error: others } = await supabase.auth.signOut({ scope: 'others' });
+  if (others) console.error('Signing out other devices failed:', others.message);
+  return { status: 'saved' };
+}
+
 function failed(error: { message: string; status?: number; code?: string }, email: string): AuthState {
-  console.error('Sign-in failed:', error.message);
+  // Supabase checks that the address can get email (a typo like @gmial.con can't).
+  if (error.code === 'email_address_invalid') return err('email', 'That address can’t get email. Check it for typos.', email);
+  console.error('Sign-in or password reset failed:', error.message);
   // Switched off in the Supabase dashboard (Authentication → Sign In / Providers).
   if (error.code === 'email_provider_disabled' || error.code === 'signup_disabled' || /signups? (are|is) disabled/i.test(error.message))
     return err(null, 'Creating accounts is turned off right now. Ask the project owner.', email);
-  // Supabase's built-in sender: only a couple of emails an hour (here, the "confirm your email" one).
+  // Supabase's built-in sender: only a couple of emails an hour (to confirm an address or reset a password).
   if (error.code === 'over_email_send_rate_limit' || /email rate limit/i.test(error.message))
-    return err(null, 'We couldn’t send the confirmation email: too many were sent in the last hour. Try again later.', email);
+    return err(null, 'We couldn’t send the email: too many were sent in the last hour. Try again later.', email);
   if (error.status === 429) return err(null, 'Too many tries in a short time. Wait a few minutes, then try again.', email);
   return err(null, 'Something went wrong. Try again in a moment.', email);
 }

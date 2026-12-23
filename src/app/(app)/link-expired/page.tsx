@@ -5,21 +5,21 @@ import { PlainBar } from '@/components/app/PlainBar';
 
 export const metadata: Metadata = { title: 'Link expired · vDocs' };
 
-/** A sign-in link that was already used, or is over an hour old (design/error.html). */
+/** A link from an email that was already used, or is over an hour old (design/error.html). */
 export default function LinkExpiredPage() {
   return (
     <>
       <PlainBar />
       <Oops
         icon="mail"
-        title="This sign-in link has expired"
+        title="This link has expired"
         actions={
-          <Link className="btn primary" href="/sign-in">
+          <Link className="btn primary" href="/forgot-password">
             Email me a new link
           </Link>
         }
       >
-        Each link works once, for one hour. We’ll send you a fresh one.
+        Each link works once, for one hour. We can send you a fresh one to set a new password.
       </Oops>
     </>
   );
