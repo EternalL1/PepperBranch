@@ -8,6 +8,7 @@ import { toast, toastProblem } from '@/components/app/Toaster';
 import { colour, hasContent, type Project } from '@/lib/demo';
 import type { DocumentPreview } from '@/lib/data';
 import { setMergePolicy } from '../actions';
+import { DeleteProject } from './DeleteProject';
 import { DocCard } from './DocCard';
 import './project.css';
 
@@ -227,6 +228,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
               </span>
             </label>
           </fieldset>
+          {project.live && <DeleteProject project={project} />}
         </section>
       )}
     </>
