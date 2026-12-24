@@ -1,5 +1,6 @@
 'use client';
 
+import { MergeLabel } from '@/components/app/MergeLabel';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Check } from '@/components/app/Check';
@@ -88,7 +89,7 @@ export function Conflict({ base }: { base: string }) {
       {merged ? (
         <div className="done" role="status">
           <Check />
-          <p>Merged into main as version 3. Nothing was lost: both earlier versions are in History.</p>
+          <p>Merged into the main document as version 3. Nothing was lost: both earlier versions are in History.</p>
           <Link href={`${base}/history`}>View history</Link>
         </div>
       ) : (
@@ -106,7 +107,7 @@ export function Conflict({ base }: { base: string }) {
             Back
           </Link>
           <button className="btn primary" type="button" onClick={merge}>
-            Merge into main
+            <MergeLabel />
           </button>
         </section>
       )}

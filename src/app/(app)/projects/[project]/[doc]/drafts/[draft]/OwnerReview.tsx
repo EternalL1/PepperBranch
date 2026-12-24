@@ -1,5 +1,6 @@
 'use client';
 
+import { MergeLabel } from '@/components/app/MergeLabel';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Check } from '@/components/app/Check';
@@ -51,7 +52,7 @@ export function OwnerReview({ base, projectHref }: { base: string; projectHref: 
               Send back
             </button>
             <button className="btn primary" type="button" onClick={() => go('merged')}>
-              Merge into main
+              <MergeLabel />
             </button>
           </div>
         )}
