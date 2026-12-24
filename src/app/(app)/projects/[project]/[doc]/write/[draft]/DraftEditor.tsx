@@ -30,7 +30,7 @@ const textLength = (b: Block) => b.runs.reduce((n, r) => n + r.text.length, 0);
 /**
  * Your own draft: the paper on its sheet, written block by block. Each
  * paragraph and heading keeps its permanent id, so later diffs and merges
- * line up. What you type is autosaved; "Save version" keeps a named copy.
+ * line up. What you type is autosaved; "Name this version" keeps a named copy.
  */
 export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']; documentHref: string }) {
   const writable = draft.status === 'open' || draft.status === 'sent_back';
@@ -63,7 +63,8 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     dirty.current = false;
     const snapshot = structuredClone(doc.current);
     queue.current = queue.current.then(async () => {
-      const ok = await saveDraft(draft.id, snapshot);
+      // A dropped connection throws. Uncaught, it would end the queue and no later save would run.
+      const ok = await saveDraft(draft.id, snapshot).catch(() => false);
       if (!dirty.current) setStatus(ok ? 'saved' : 'error');
       if (!ok) dirty.current = true;
     });
@@ -272,7 +273,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     setSavingVersion(true);
     clearTimeout(timer.current);
     await queue.current;
-    const result = await saveVersion(draft.id, structuredClone(doc.current), note);
+    const result = await saveVersion(draft.id, structuredClone(doc.current), note).catch(() => ({ error: 'The version couldn’t be saved. Check your connection and try again.' }));
     setSavingVersion(false);
     if ('error' in result) {
       setNoteError(result.error);
@@ -281,12 +282,12 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     dirty.current = false;
     setStatus('saved');
     setVersions((v) => [{ id: result.id, note: result.note, when: 'Just now' }, ...v]);
-    toast(`Saved “${result.note}” as a version`);
+    toast(`Named this version “${result.note}”`);
     setNote('');
     setAsking(false);
   }
 
-  const statusText = { saved: 'Saved', saving: 'Saving…', error: 'Not saved. Check your connection; it will try again as you type.' }[status];
+  const statusText = { saved: 'Saved', saving: 'Saving…', error: 'Not saved. Check your connection.' }[status];
 
   return (
     <main className="wide">
@@ -294,19 +295,13 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
         <div>
           <h1>{draft.name}</h1>
           <p className="lede">
-            Your private draft, started from version {draft.startedFrom}. Nobody else can see or change it.{' '}
-            {writable && (
-              <span className={`saved${status === 'error' ? ' text-danger' : ''}`} role="status">
-                <SavedCloud saving={status === 'saving'} size={18} />
-                {statusText}
-              </span>
-            )}
+            Your private draft, started from version {draft.startedFrom}. Nobody else can see or change it.
           </p>
         </div>
         {writable && (
           <div className="actions">
             <button className="btn" type="button" onClick={() => setAsking(true)} aria-expanded={asking}>
-              Save version
+              Name this version
             </button>
             <button className="btn primary" type="button" disabled={leaving} onClick={() => void reviewChanges()}>
               {leaving ? 'Saving…' : 'Review changes'}
@@ -364,24 +359,34 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
       <div className="layout">
         <div className="min-w-0">
           {writable && (
-            <div className="format-bar" role="toolbar" aria-label="Formatting">
-              <select
-                aria-label="Text style"
-                value={current?.style ?? 'paragraph'}
-                disabled={!current}
-                onChange={(e) => current && setStyle(current.id, e.target.value as Style)}
-              >
-                <option value="paragraph">Paragraph</option>
-                <option value="h1">Heading 1</option>
-                <option value="h2">Heading 2</option>
-                <option value="h3">Heading 3</option>
-              </select>
-              <button type="button" aria-label="Bold" title="Bold (⌘B)" aria-pressed={!!current?.bold} disabled={!current} onMouseDown={(e) => e.preventDefault()} onClick={() => format('bold')}>
-                <strong>B</strong>
-              </button>
-              <button type="button" aria-label="Italic" title="Italic (⌘I)" aria-pressed={!!current?.italic} disabled={!current} onMouseDown={(e) => e.preventDefault()} onClick={() => format('italic')}>
-                <em>I</em>
-              </button>
+            // Stays on screen as you scroll, so it also says whether your writing is saved.
+            <div className="format-bar">
+              <div className="contents" role="toolbar" aria-label="Formatting">
+                <select
+                  aria-label="Text style"
+                  value={current?.style ?? 'paragraph'}
+                  disabled={!current}
+                  onChange={(e) => current && setStyle(current.id, e.target.value as Style)}
+                >
+                  <option value="paragraph">Paragraph</option>
+                  <option value="h1">Heading 1</option>
+                  <option value="h2">Heading 2</option>
+                  <option value="h3">Heading 3</option>
+                </select>
+                <button type="button" aria-label="Bold" title="Bold (⌘B)" aria-pressed={!!current?.bold} disabled={!current} onMouseDown={(e) => e.preventDefault()} onClick={() => format('bold')}>
+                  <strong>B</strong>
+                </button>
+                <button type="button" aria-label="Italic" title="Italic (⌘I)" aria-pressed={!!current?.italic} disabled={!current} onMouseDown={(e) => e.preventDefault()} onClick={() => format('italic')}>
+                  <em>I</em>
+                </button>
+              </div>
+              <span className={`saved${status === 'error' ? ' text-danger' : ''}`} role="status">
+                {status !== 'error' && <SavedCloud saving={status === 'saving'} size={18} />}
+                <span>
+                  {statusText}
+                  {status === 'error' && <span className="wide-only"> It will try again as you type.</span>}
+                </span>
+              </span>
             </div>
           )}
           <article className="sheet writing" aria-label={`${draft.name}, your draft`}>
@@ -421,7 +426,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
                 ))}
               </ol>
             ) : (
-              <p className="meta m-0 px-5 pb-4">None yet. Save one when you reach a good point, with a note on what you changed.</p>
+              <p className="meta m-0 px-5 pb-4">None yet. Name one when you reach a good point, with a note on what you changed.</p>
             )}
           </section>
           <p className="meta m-0 px-1">

@@ -75,7 +75,7 @@ async function ReviewHead({ load, changed, conflicts }: { load: ReturnType<typeo
         </Link>
         {conflicts > 0 ? (
           <Link className="btn primary" href={`${base}/conflict`}>
-            Resolve {plural(conflicts, 'conflict')}
+            Settle {plural(conflicts, 'conflict')}
           </Link>
         ) : (
           <Link className="btn primary" href={`${base}/submit`}>

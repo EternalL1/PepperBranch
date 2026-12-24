@@ -1,5 +1,6 @@
 'use client';
 
+import { MergeLabel } from '@/components/app/MergeLabel';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Check } from '@/components/app/Check';
@@ -76,7 +77,7 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
                 </Link>
               ) : (
                 <button className="btn primary" type="button" disabled={busy || changes === 0} onClick={() => run(action === 'merge' ? mergeDraft : submitDraft)}>
-                  {busy ? (action === 'merge' ? 'Merging…' : 'Submitting…') : action === 'merge' ? 'Merge into main' : draft.status === 'sent_back' ? 'Resubmit for review' : 'Submit for review'}
+                  {busy ? (action === 'merge' ? 'Merging…' : 'Submitting…') : action === 'merge' ? <MergeLabel /> : draft.status === 'sent_back' ? 'Resubmit for review' : 'Submit for review'}
                 </button>
               )}
             </>

@@ -243,6 +243,7 @@
       main, main.wide { padding: 28px 12px; }
       h1, main.wide h1 { font-size: 27px; }
       .phone-only { display: block; }
+      .wide-only { display: none; }
     }
 
     /* ── A pop-up card over a blurred page: New project, Start a draft ── */
