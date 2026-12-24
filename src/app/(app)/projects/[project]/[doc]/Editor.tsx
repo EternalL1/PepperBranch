@@ -12,7 +12,7 @@ type Draft = { name: string; title: string; startedFrom: { version: number }; se
 
 /**
  * Ben's draft: the paper on a sheet, autosave, and "Save version" with a short
- * note. Demo data: edits and versions live on this page until the database.
+ * note. Demo data: edits and versions live on this page and aren't saved.
  */
 /**
  * `upstream` is what was merged into main after the draft started; `startText`
@@ -178,7 +178,7 @@ export function Editor({ draft, upstream, startText, documentTitle, base }: { dr
               ))}
             </ol>
           </section>
-          <p className="meta m-0 px-1">Sample draft: your edits stay on this page until the database arrives.</p>
+          <p className="meta m-0 px-1">This is a sample draft, so edits here aren’t saved.</p>
         </SideColumn>
       </div>
     </main>

@@ -77,6 +77,7 @@ export function DocCard({
           <span className="meta doc-when" title={doc.lastChange}>
             {doc.when}
           </span>
+          {!href && <span className="chip doc-example">Example</span>}
           {href && <DocMenu title={doc.title} href={href} word={!!preview?.file} onDelete={deleteFrom ? () => confirmDelete.current?.showModal() : undefined} />}
         </div>
       </div>

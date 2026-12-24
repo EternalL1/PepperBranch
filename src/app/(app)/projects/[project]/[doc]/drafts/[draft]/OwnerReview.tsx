@@ -101,7 +101,7 @@ export function OwnerReview({ base, projectHref }: { base: string; projectHref: 
         <div className="done" role="status">
           <Check />
           <p>
-            <strong>Sent back to Carl.</strong> He can edit the draft again and resubmit it. Your note: {note.trim()}
+            <strong>Sent back to Carl.</strong> Carl can edit the draft again and resubmit it. Your note: {note.trim()}
           </p>
           <Link href={`${base}/submit?step=back`}>See what Carl sees</Link>
         </div>

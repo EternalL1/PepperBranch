@@ -34,7 +34,7 @@
     .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
     .doc-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-strong); transition: border-color var(--state) ease, box-shadow var(--state) ease; }
     .doc-card:has(.doc-name:focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
-    @media (hover: hover) and (pointer: fine) { .doc-card:hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); box-shadow: var(--shadow); } }
+    @media (hover: hover) and (pointer: fine) { .doc-card:has(a.doc-name):hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); box-shadow: var(--shadow); } }
 
     /* A tall picture of the first page, cut off by the card's foot as in Docs. */
     .doc-thumb { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0; background: var(--hover); border-bottom: 1px solid var(--line-strong); container-type: inline-size; }
@@ -51,8 +51,8 @@
     .doc-page .sketch i.h { width: 58%; height: 4.2cqw; margin-bottom: 1.6cqw; background: rgb(29 29 31 / .7); }
     .doc-page .sketch i.s { width: 72%; }
     .doc-page .sketch i.mark { background: color-mix(in oklab, var(--pc, var(--accent)) 55%, transparent); }
-    @media (hover: hover) and (pointer: fine) { .doc-card:hover .doc-page { transform: translateY(-2cqw); } }
-    @media (prefers-reduced-motion: reduce) { .doc-page { transition: none; } .doc-card:hover .doc-page { transform: none; } }
+    @media (hover: hover) and (pointer: fine) { .doc-card:has(a.doc-name):hover .doc-page { transform: translateY(-2cqw); } }
+    @media (prefers-reduced-motion: reduce) { .doc-page { transition: none; } .doc-card:has(a.doc-name):hover .doc-page { transform: none; } }
 
     .doc-foot { display: flex; flex-direction: column; gap: 6px; padding: 12px 6px 8px 16px; min-width: 0; }
     .doc-name { overflow: hidden; padding-right: 10px; font-size: 16px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap; text-overflow: ellipsis; outline: none; }
@@ -63,6 +63,9 @@
     .doc-kind.word { fill: #185abd; }
     .doc-shared { display: inline-flex; color: var(--muted); }
     .doc-when { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9em; }
+
+    /* A sample document with nothing to open: labelled, and it doesn't lift when pointed at. */
+    .doc-example { margin: 4px 10px 4px auto; color: var(--muted); }
 
     .doc-menu { position: relative; z-index: 1; margin-left: auto; }
     .doc-more { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease, transform 120ms var(--ease-out); }
