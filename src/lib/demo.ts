@@ -40,6 +40,8 @@ export type Project = {
   thumb: { slot: Slot; mark: number };
   /** The working invite link's code, for owners. */
   inviteCode?: string;
+  /** The last day that link works, like "December 30". */
+  inviteUntil?: string;
   /** From the database (true), or one of the sample projects below. */
   live?: boolean;
 };

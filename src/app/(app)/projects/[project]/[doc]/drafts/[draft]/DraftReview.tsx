@@ -10,7 +10,7 @@ import '../../document.css';
 
 export type ReviewProps = {
   ids: { project: string; document: string; draft: string };
-  draft: { name: string; status: DraftStatus; reviewNote: string; when: string };
+  draft: { name: string; status: DraftStatus; when: string; version: string | null };
   author: { name: string; colour: string } | undefined;
   /** You own the project, so you decide. */
   owner: boolean;
@@ -22,7 +22,8 @@ export type ReviewProps = {
 /** Someone's submitted draft: as the owner, merge it or send it back with a note. Others can read it. */
 export function DraftReview({ ids, draft, author, owner, changes, conflicts, children }: ReviewProps) {
   const [writing, setWriting] = useState(false);
-  const [note, setNote] = useState('');
+  // With conflicts there's only one thing to ask for, so the note starts with it.
+  const [note, setNote] = useState(conflicts ? `Please settle the ${conflicts === 1 ? 'paragraph that conflicts' : 'paragraphs that conflict'} with the main document, then resubmit.` : '');
   const [error, setError] = useState('');
   const { busy, run, screen } = useBusy();
   const whyRef = useRef<HTMLTextAreaElement>(null);
@@ -33,7 +34,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
   function merge() {
     setError('');
     run({ title: 'Merging into the main document', steps: [`Combining ${name}’s changes with it`] }, async () => {
-      const result = await mergeDraft(ids.project, ids.document, ids.draft);
+      const result = await mergeDraft(ids.project, ids.document, ids.draft, draft.version ?? undefined);
       if (result) setError(result.error);
     });
   }
@@ -67,7 +68,6 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
           <p className="lede">
             <span className={`chip by ${author?.colour ?? ''}`}>{name}</span>{' '}
             {draft.status === 'submitted' ? `submitted this draft ${draft.when.replace(/^Today/, 'today')}. It changes ${changed}. ${merges}` : null}
-            {draft.status === 'sent_back' ? 'has this draft back to change it.' : null}
             {draft.status === 'merged' ? 'wrote this draft. It’s merged into the main document.' : null}
           </p>
         </div>
@@ -145,14 +145,6 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
             <p>The project owner merges this draft or sends it back to {name}.</p>
           </div>
         </section>
-      )}
-      {draft.status === 'sent_back' && (
-        <div className="done" role="status">
-          <Check />
-          <p>
-            <strong>Sent back to {name}.</strong> {draft.reviewNote ? `The note: “${draft.reviewNote}”` : ''}
-          </p>
-        </div>
       )}
       {draft.status === 'merged' && (
         <div className="done" role="status">

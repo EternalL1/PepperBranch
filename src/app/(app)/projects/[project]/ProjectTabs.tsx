@@ -193,11 +193,16 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
         <section className="card" role="tabpanel" id="panel-members" aria-labelledby="tab-members">
           <div className="card-h">
             <h2>Members</h2>
-            {project.inviteCode && <CopyInvite code={project.inviteCode} />}
+            {project.inviteCode && (
+              <div className="invite">
+                {project.inviteUntil && <span className="meta">Works until {project.inviteUntil}</span>}
+                <CopyInvite code={project.inviteCode} />
+              </div>
+            )}
           </div>
           <ul className="rows">
             {project.members.map((m) => (
-              <li key={m.name} className={colour(m)}>
+              <li key={m.id ?? m.name} className={colour(m)}>
                 <span className="av" aria-hidden="true">
                   {m.name[0]}
                 </span>

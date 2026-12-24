@@ -111,6 +111,9 @@ export async function deleteDraft(projectId: string, documentId: string, draftId
   redirect(`/projects/${projectId}/${documentId}`);
 }
 
+/** What a reviewer reads when the draft was withdrawn while they had it open. */
+const TAKEN_BACK = 'The author took this draft back to keep writing. You can review it again once they resubmit it.';
+
 /** The owner returns a submitted draft with a note on what to change. */
 export async function sendBackDraft(projectId: string, documentId: string, draftId: string, note: string): Promise<ReviewResult> {
   const n = note.trim();
@@ -120,29 +123,34 @@ export async function sendBackDraft(projectId: string, documentId: string, draft
   const { error } = await supabase.rpc('send_back_draft', { p_draft: draftId, p_note: n });
   if (error) {
     console.error('Send back failed:', error.message);
-    return { error: 'The draft couldn’t be sent back. Reload the page and try again.' };
+    return { error: error.code === '22023' ? TAKEN_BACK : 'The draft couldn’t be sent back. Reload the page and try again.' };
   }
+  // It's private to its author again, so there's no draft page to stay on.
   revalidatePath(`/projects/${projectId}/${documentId}`);
-  redirect(`/projects/${projectId}/${documentId}/drafts/${draftId}`);
+  redirect(`/projects/${projectId}/${documentId}?sentback=${draftId}`);
 }
 
 /**
  * Merge a draft into the main document: work out the merged text here, then
  * save it as the next main version. If someone merged in between, merge again.
+ * A reviewer passes `seen`, the draft's version on their screen: if the author
+ * has resubmitted since, nothing is merged that the reviewer hasn't read.
  */
-export async function mergeDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
+export async function mergeDraft(projectId: string, documentId: string, draftId: string, seen?: string): Promise<ReviewResult> {
   const supabase = await createClient();
   for (let attempt = 0; attempt < 3; attempt++) {
     const view = await getDraftView(projectId, documentId, draftId);
-    if (!view) return { error: 'This draft couldn’t be found.' };
+    if (!view) return { error: seen ? TAKEN_BACK : 'This draft couldn’t be found.' };
+    if (!view.draft.mine && view.draft.version !== seen) return { error: 'The author changed this draft after you opened it. Reload the page to read the newest text, then merge.' };
     const preview = previewMerge(view.base.content, view.ours, view.main.content);
     if (!preview.merged) {
       const n = preview.conflicts;
       return { error: `${n === 1 ? '1 paragraph conflicts' : `${n} paragraphs conflict`} with the main document. Settle them first.` };
     }
     // When the main document moved on, the merged text needs a file of its own. Otherwise the draft's file is it.
-    const file = view.main.id === view.base.id ? null : await storeMergedFile(supabase, projectId, view, preview.merged);
-    const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged, p_file: file });
+    const stored = view.main.id === view.base.id ? { file: null } : await storeMergedFile(supabase, projectId, view, preview.merged);
+    if ('failed' in stored) return { error: 'The merged Word file couldn’t be made, so nothing was merged. Try again in a moment. If it keeps happening, start a new draft from the newest version and upload your file there.' };
+    const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged, p_file: stored.file });
     if (!error) {
       revalidatePath(`/projects/${projectId}/${documentId}`);
       redirect(`/projects/${projectId}/${documentId}?merged=${draftId}`);
@@ -174,8 +182,9 @@ export async function settleConflicts(projectId: string, documentId: string, dra
     return { error: `Choose what ${n === 1 ? 'the last paragraph' : `the last ${n} paragraphs`} should say first.` };
   }
   const supabase = await createClient();
-  const file = await storeMergedFile(supabase, projectId, view, out.doc);
-  const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc, p_file: file });
+  const stored = await storeMergedFile(supabase, projectId, view, out.doc);
+  if ('failed' in stored) return { error: 'The Word file couldn’t be updated with your choices, so nothing was saved. Try again in a moment. If you combined a table or a text box, keep one side instead.' };
+  const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc, p_file: stored.file });
   if (error) {
     console.error('Settling conflicts failed:', error.message);
     if (error.code === '40001') return { error: 'Someone merged into the main document just now. Reload the page to see their changes, then settle again.' };
