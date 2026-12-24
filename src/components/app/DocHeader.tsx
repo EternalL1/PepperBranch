@@ -8,8 +8,9 @@ type Found = { project: { id: string; name: string }; document: { title: string 
 /**
  * A document's bar and its two tabs, as on every document screen in the
  * mockups. Both come from the address, so they're read inside <Suspense>.
+ * Without `current` there are no tabs: someone else's draft is under neither.
  */
-export function DocHeader({ load, current }: { load: Promise<Found>; current: 'draft' | 'history' }) {
+export function DocHeader({ load, current }: { load: Promise<Found>; current?: 'draft' | 'history' }) {
   return (
     <>
       <TopBar
@@ -20,9 +21,11 @@ export function DocHeader({ load, current }: { load: Promise<Found>; current: 'd
         }
       />
       {/* No placeholder: a real document has no tabs, so one would flash and push the page down. */}
-      <Suspense>
-        <DocTabs load={load} current={current} />
-      </Suspense>
+      {current && (
+        <Suspense>
+          <DocTabs load={load} current={current} />
+        </Suspense>
+      )}
     </>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { MergeLabel } from '@/components/app/MergeLabel';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Check } from '@/components/app/Check';
@@ -86,7 +87,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
               Send back
             </button>
             <button className="btn primary" type="button" disabled={busy || conflicts > 0} onClick={merge}>
-              {busy ? 'Merging…' : 'Merge into main'}
+              {busy ? 'Merging…' : <MergeLabel />}
             </button>
           </div>
         )}

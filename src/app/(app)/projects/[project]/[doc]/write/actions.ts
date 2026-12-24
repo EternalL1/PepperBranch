@@ -45,7 +45,7 @@ export async function saveDraft(draftId: string, content: unknown): Promise<bool
 
 export type SavedVersion = { id: string; note: string } | { error: string };
 
-/** "Save version": what's on the page now, with a short note. */
+/** "Name this version": what's on the page now, with a short note. */
 export async function saveVersion(draftId: string, content: unknown, note: string): Promise<SavedVersion> {
   const doc = parseDoc(content);
   const n = note.trim();

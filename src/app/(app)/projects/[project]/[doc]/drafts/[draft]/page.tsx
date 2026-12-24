@@ -41,7 +41,7 @@ export default function DraftReviewPage({ params }: Props) {
   const loaded = loadReview(params);
   return (
     <>
-      <DocHeader load={loaded} current="draft" />
+      <DocHeader load={loaded} />
       <Suspense
         fallback={
           <main className="wide loading-page">

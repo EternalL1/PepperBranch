@@ -11,8 +11,8 @@ import { SideColumn } from '@/components/app/SideColumn';
 type Draft = { name: string; title: string; startedFrom: { version: number }; sections: Section[]; versions: DraftVersion[] };
 
 /**
- * Ben's draft: the paper on a sheet, autosave, and "Save version" with a short
- * note. Demo data: edits and versions live on this page until the database.
+ * Ben's draft: the paper on a sheet, autosave, and "Name this version" with a short
+ * note. Demo data: edits and versions live on this page and aren't saved.
  */
 /**
  * `upstream` is what was merged into main after the draft started; `startText`
@@ -53,7 +53,7 @@ export function Editor({ draft, upstream, startText, documentTitle, base }: { dr
     }
     const saved = { note: note.trim(), when: 'Just now' };
     setVersions((v) => [saved, ...v]);
-    toast(`Saved “${saved.note}” as a version`, { label: 'Undo', run: () => setVersions((v) => v.filter((x) => x !== saved)) });
+    toast(`Named this version “${saved.note}”`, { label: 'Undo', run: () => setVersions((v) => v.filter((x) => x !== saved)) });
     setNote('');
     setAsking(false);
   }
@@ -78,7 +78,7 @@ export function Editor({ draft, upstream, startText, documentTitle, base }: { dr
         </div>
         <div className="actions">
           <button className="btn" type="button" onClick={() => setAsking(true)} aria-expanded={asking}>
-            Save version
+            Name this version
           </button>
           <Link className="btn primary" href={`${base}/review`}>
             Review changes
@@ -178,7 +178,7 @@ export function Editor({ draft, upstream, startText, documentTitle, base }: { dr
               ))}
             </ol>
           </section>
-          <p className="meta m-0 px-1">Sample draft: your edits stay on this page until the database arrives.</p>
+          <p className="meta m-0 px-1">This is a sample draft, so edits here aren’t saved.</p>
         </SideColumn>
       </div>
     </main>
