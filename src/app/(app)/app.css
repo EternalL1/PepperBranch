@@ -249,6 +249,10 @@
     /* margin: auto centres it (Tailwind's reset sets 0); the page colour under the glass keeps text behind it from showing through. */
     dialog.sheet-dialog { width: min(460px, calc(100% - 24px)); margin: auto; padding: 0; text-align: start; border: 1px solid var(--glass-edge); border-radius: var(--radius); background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: var(--ink); box-shadow: var(--shadow); }
     dialog.sheet-dialog[open] { animation: sheet-in 260ms var(--ease-out); }
+    /* Closing fades out, quicker than it opened. It lets clicks through at once, as it's already closed. */
+    dialog.sheet-dialog, dialog.sheet-dialog::backdrop { transition: opacity 150ms var(--ease-out), display 150ms allow-discrete, overlay 150ms allow-discrete; }
+    dialog.sheet-dialog:not([open]) { pointer-events: none; }
+    dialog.sheet-dialog:not([open]), dialog.sheet-dialog:not([open])::backdrop { opacity: 0; }
     dialog.sheet-dialog::backdrop { background: rgb(0 0 0 / .18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
     dialog.sheet-dialog form { display: flex; flex-direction: column; gap: 18px; padding: 24px; }
     dialog.sheet-dialog h2 { margin: 0; font-size: 1.3em; font-weight: 700; letter-spacing: -0.015em; }

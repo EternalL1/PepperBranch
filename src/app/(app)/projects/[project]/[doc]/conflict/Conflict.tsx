@@ -88,7 +88,7 @@ export function Conflict({ base }: { base: string }) {
       {merged ? (
         <div className="done" role="status">
           <Check />
-          <p>Merged into main as version 14. Nothing was lost: both earlier versions are in History.</p>
+          <p>Merged into main as version 3. Nothing was lost: both earlier versions are in History.</p>
           <Link href={`${base}/history`}>View history</Link>
         </div>
       ) : (
