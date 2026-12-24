@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
@@ -15,20 +16,27 @@ export const metadata: Metadata = { title: 'History · vDocs' };
 
 const lede = 'Every version, newest first. The dark line is the main document. Each draft branches off in its author’s colour and joins back where it was merged.';
 
+type HistoryProps = DocParams & { searchParams: Promise<{ show?: string | string[] }> };
+
+/** Versions shown at first, and added each time you ask for older ones. */
+const STEP = 20;
+const MOST = 300;
+const pageSize = (show: unknown) => Math.min(MOST, Math.max(STEP, Math.floor(Number(show)) || STEP));
+
 /**
  * Every version of the document as a graph, and what each one changed
  * (design/history.html). The sample's comes from lib/demo; a real
  * document's from the database.
  */
-export default function HistoryPage({ params }: DocParams) {
+export default function HistoryPage({ params, searchParams }: HistoryProps) {
   return (
     <Suspense fallback={<TopBar crumbs={null} />}>
-      <Screen params={params} />
+      <Screen params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Screen({ params }: DocParams) {
+async function Screen({ params, searchParams }: HistoryProps) {
   const { project, doc } = await params;
   if (isSample(project)) {
     return (
@@ -41,7 +49,8 @@ async function Screen({ params }: DocParams) {
       </>
     );
   }
-  const loaded = getHistory(project, doc);
+  const show = pageSize((await searchParams).show);
+  const loaded = getHistory(project, doc, show);
   return (
     <>
       <TopBar
@@ -54,7 +63,7 @@ async function Screen({ params }: DocParams) {
       <main className="wide">
         <Head />
         <Suspense fallback={<HeadSkeleton />}>
-          <LiveHistory load={loaded} />
+          <LiveHistory load={loaded} show={show} />
         </Suspense>
       </main>
     </>
@@ -79,8 +88,17 @@ async function LiveCrumbs({ load }: { load: ReturnType<typeof getHistory> }) {
   return <Crumbs crumbs={[{ label: project.name, href: `/projects/${project.id}` }, { label: document.title, href: `/projects/${project.id}/${document.id}` }, { label: 'History' }]} />;
 }
 
-async function LiveHistory({ load }: { load: ReturnType<typeof getHistory> }) {
+async function LiveHistory({ load, show }: { load: ReturnType<typeof getHistory>; show: number }) {
   const found = await load;
   if (!found) notFound();
-  return <History entries={found.entries} live={{ canRestore: found.canRestore }} />;
+  return (
+    <>
+      <History entries={found.entries} live={{ canRestore: found.canRestore }} />
+      {found.more && show < MOST && (
+        <Link className="btn self-center" href={`?show=${show + STEP}`} replace scroll={false} prefetch={false}>
+          Show older versions
+        </Link>
+      )}
+    </>
+  );
 }
