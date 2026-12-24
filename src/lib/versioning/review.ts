@@ -5,7 +5,7 @@
 
 import { type DocDiff, diffDocs } from './diff';
 import { type SavedChoice, carryOverChoices, merge, resolve } from './merge';
-import type { Doc } from './types';
+import { type Doc, sameBlock } from './types';
 
 export interface MergePreview {
   /** The draft's own changes, against the version it started from. */
@@ -54,4 +54,19 @@ export function settle(base: Doc, ours: Doc, main: Doc, saved: Map<string, Saved
   const result = merge(base, ours, main);
   const out = resolve(result, carryOverChoices(result, saved));
   return out.doc ? { doc: out.doc } : { unresolved: out.unresolved };
+}
+
+/**
+ * The version that last changed (or deleted) a paragraph, from versions in
+ * order, the first being where the draft started. So a conflict names who
+ * changed that paragraph, not whoever merged last.
+ */
+export function lastChange<V extends { content: Doc }>(versions: V[], id: string): V | undefined {
+  const at = (v: V) => v.content.find((b) => b.id === id);
+  for (let i = versions.length - 1; i > 0; i--) {
+    const now = at(versions[i]);
+    const was = at(versions[i - 1]);
+    if (now && was ? !sameBlock(now, was) : now !== was) return versions[i];
+  }
+  return undefined;
 }

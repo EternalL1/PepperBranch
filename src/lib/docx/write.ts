@@ -12,8 +12,8 @@
  *   look of the paragraph it replaces, with the new words in it.
  * - Empty paragraphs and page breaks in the main file stay where they were.
  *
- * Returns null if the files don't match their versions' text, so there's no
- * safe way to build one; the version is then saved without a file.
+ * Returns null when there's no safe way to build one: the files don't match
+ * their versions' text, or a table was given new words, which it can't take.
  */
 
 import { type Document, type Element, XMLSerializer } from '@xmldom/xmldom';
@@ -106,7 +106,12 @@ export function buildDocx(main: Source, others: Source[], merged: Doc): Uint8Arr
     }
   }
 
-  const laid = merged.map((block) => out.pieceFor(block, sources));
+  const laid: Element[] = [];
+  for (const block of merged) {
+    const el = out.pieceFor(block, sources);
+    if (!el) return null;
+    laid.push(el);
+  }
   for (const c of children(base.body)) base.body.removeChild(c);
   for (const el of after.get(null) ?? []) base.body.appendChild(el);
   merged.forEach((block, i) => {
@@ -134,7 +139,8 @@ class Writer {
     if (numbering) for (const num of each(parse(numbering), W, 'num')) this.numIds.add(attr(num, 'numId') ?? '');
   }
 
-  pieceFor(block: Block, sources: Opened[]): Element {
+  /** Null if the text is new and belongs in a table or content control, which can't take it. */
+  pieceFor(block: Block, sources: Opened[]): Element | null {
     const inMain = this.base.byId.get(block.id);
     if (inMain && sameBlock(inMain.block, block)) return inMain.el;
     for (const s of sources) {
@@ -152,9 +158,8 @@ class Writer {
         }
       }
     }
-    if (like?.localName === 'p') return this.rewrite(like, block);
-    // A table or content control can't take new words; it stays as it was.
-    return like ?? this.rewrite(this.base.dom.createElementNS(W, 'w:p'), block);
+    if (like && like.localName !== 'p') return null;
+    return this.rewrite(like ?? this.base.dom.createElementNS(W, 'w:p'), block);
   }
 
   /** A piece from another file, made to fit this one. */

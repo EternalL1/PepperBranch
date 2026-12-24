@@ -88,6 +88,18 @@ describe('buildDocx', () => {
     expect(xml.match(/w14:paraId/g)?.length).toBeLessThan(6);
   });
 
+  it('refuses new text for a table, instead of keeping the old table quietly', () => {
+    const table = (cell: string) => p(r('Intro')) + `<w:tbl><w:tr><w:tc>${p(r('Group'))}</w:tc><w:tc>${p(r(cell))}</w:tc></w:tr></w:tbl>`;
+    const base = version(file(table('one')));
+    const ours = version(file(table('two')), base.content);
+    const main = version(file(table('three')), base.content);
+    const result = merge(base.content, ours.content, main.content);
+    const id = result.conflicts[0].id;
+    const settled = (choice: Parameters<typeof resolve>[1] extends Map<string, infer C> ? C : never) => buildDocx(main, [ours, base], resolve(result, new Map([[id, choice]])).doc!);
+    expect(settled({ combined: 'Group | both' })).toBeNull();
+    expect(texts(settled({ take: 'ours' })!)).toEqual(['Intro', '[Table] Group | two']);
+  });
+
   it('writes combined text into the paragraph it replaces, keeping its look', () => {
     const ben = V1.replace('50 students in April', '120 students in April');
     const ana = V1.replace(r('We surveyed 50 students in April.'), r('We surveyed 50 students in May.', '<w:rFonts w:ascii="Georgia"/><w:sz w:val="28"/>'));
