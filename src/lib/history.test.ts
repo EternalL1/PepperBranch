@@ -51,6 +51,12 @@ describe('buildHistory', () => {
     expect(d.parents).toEqual([]);
   });
 
+  it('shows what the oldest version on the page changed, against one that isn’t on it', () => {
+    const [d] = buildHistory([rows[1]], () => ana, (iso) => iso, new Map([['v1', one]]));
+    expect(d.parents).toEqual([]);
+    expect(d.changes).toEqual([['We surveyed 50.', 'We surveyed 50 in April.']]);
+  });
+
   it('puts a merge after the draft version it merged, even when saved in the same instant', () => {
     const same = [v('v1', [], null, 1, 0, one), v('d1', ['v1'], 'draft', null, 5, drafted), v('v2', ['v1', 'd1'], null, 2, 5, drafted)];
     expect(buildHistory(same, () => ana, (iso) => iso).map((e) => e.id)).toEqual(['v2', 'd1', 'v1']);

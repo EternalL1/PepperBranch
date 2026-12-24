@@ -74,16 +74,23 @@ export async function getProject(id: string, { invite = true }: { invite?: boole
   const supabase = await createClient();
   const user = await getClaimedUser(supabase);
   if (!user) return undefined;
-  const { data, error } = await supabase.from('projects').select(PROJECT).eq('id', id).maybeSingle();
+  const [{ data, error }, { data: newest }] = await Promise.all([
+    supabase.from('projects').select(PROJECT).eq('id', id).maybeSingle(),
+    // Only owners get a row. Usually the link current_invite would give, without a second trip.
+    invite
+      ? supabase.from('invites').select('code, expires_at').eq('project_id', id).eq('revoked', false).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
   if (error) throw new Error(`Couldn’t load the project: ${error.message}`);
   if (!data) return undefined;
   const project = toProject(data as unknown as ProjectRow, user.id, await yourClock());
   if (invite && project.role === 'Owner') {
-    const { data: code } = await supabase.rpc('current_invite', { p_project: id });
+    const link = newest && Date.parse(newest.expires_at as string) > Date.now() + 86_400_000 ? newest : null;
+    // No link that works past tomorrow: this makes one, good for 7 days.
+    const code = link?.code ?? (await supabase.rpc('current_invite', { p_project: id })).data;
     if (code) {
       project.inviteCode = code as string;
-      const { data: row } = await supabase.from('invites').select('expires_at').eq('code', code).maybeSingle();
-      if (row) project.inviteUntil = await yourDay(row.expires_at as string);
+      project.inviteUntil = await yourDay((link?.expires_at as string | undefined) ?? new Date(Date.now() + 7 * 86_400_000).toISOString());
     }
   }
   return project;
@@ -97,22 +104,30 @@ const PREVIEW_BLOCKS = 12;
 
 /**
  * The newest main version of each of the project's documents, cut to what its
- * card shows. Sample projects have none; their cards show a sketch instead.
+ * card shows. The database does the cutting, in one request: a thesis is
+ * 200 KB, its first paragraphs 1 KB. Sample projects have none; their cards
+ * show a sketch instead.
  */
-export async function getDocumentPreviews(project: Project): Promise<Record<string, DocumentPreview>> {
-  if (!project.live || !project.documents.length) return {};
+export async function getDocumentPreviews(projectId: string): Promise<Record<string, DocumentPreview>> {
+  if (!hasSupabase || isSample(projectId)) return {};
   const supabase = await createClient();
-  const rows = await Promise.all(
-    project.documents.map((d) =>
-      supabase.from('versions').select('content, file').eq('document_id', d.id).is('draft_id', null).order('number', { ascending: false }).limit(1).maybeSingle(),
-    ),
-  );
+  const first = Array.from({ length: PREVIEW_BLOCKS }, (_, i) => `b${i}:content->${i}`).join(', ');
+  const { data, error } = await supabase
+    .from('documents')
+    .select(`id, versions!versions_document_id_fkey(file, ${first})`)
+    .eq('project_id', projectId)
+    .is('versions.draft_id', null)
+    .order('number', { referencedTable: 'versions', ascending: false })
+    .limit(1, { referencedTable: 'versions' });
+  // The cards still work without their little pages.
+  if (error) console.error('Loading the document cards’ pages failed:', error.message);
   const out: Record<string, DocumentPreview> = {};
-  rows.forEach(({ data }, i) => {
-    if (!data) return;
-    const blocks = (data.content as Doc).slice(0, PREVIEW_BLOCKS).map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, text: r.text.slice(0, 400) })) }));
-    out[project.documents[i].id] = { blocks, file: !!data.file };
-  });
+  for (const d of (data ?? []) as unknown as { id: string; versions: Record<string, unknown>[] }[]) {
+    const v = d.versions[0];
+    if (!v) continue;
+    const blocks = Array.from({ length: PREVIEW_BLOCKS }, (_, i) => v[`b${i}`] as Doc[number] | null).filter((b) => b !== null);
+    out[d.id] = { blocks: blocks.map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, text: r.text.slice(0, 400) })) })), file: !!v.file };
+  }
   return out;
 }
 
@@ -231,20 +246,20 @@ export type LiveDraft = {
  */
 export async function getMyDraft(projectId: string, documentId: string, draftId: string): Promise<LiveDraft | undefined> {
   if (isSample(draftId)) return undefined;
-  const found = await getLiveDocument(projectId, documentId);
-  if (!found) return undefined;
   const supabase = await createClient();
   const clock = await yourClock();
-  const user = await getClaimedUser(supabase);
-  if (!user) return undefined;
-  const { data: d, error } = await supabase
-    .from('drafts')
-    .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, google_file, google_from')
-    .eq('id', draftId)
-    .eq('document_id', documentId)
-    .maybeSingle();
+  const [found, user, { data: d, error }] = await Promise.all([
+    getLiveDocument(projectId, documentId),
+    getClaimedUser(supabase),
+    supabase
+      .from('drafts')
+      .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, google_file, google_from')
+      .eq('id', draftId)
+      .eq('document_id', documentId)
+      .maybeSingle(),
+  ]);
   if (error) throw new Error(`Couldn’t load the draft: ${error.message}`);
-  if (!d || d.author_id !== user.id) return undefined;
+  if (!found || !user || !d || d.author_id !== user.id) return undefined;
 
   // The text to open: the autosave if there is one, else the newest version, else where it started.
   const from = d.working ? null : ((d.head_version_id as string | null) ?? (d.base_version_id as string));
@@ -387,37 +402,51 @@ export async function listProjectWaiting(project: Project): Promise<Project['rev
   });
 }
 
+const HISTORY = 'id, parents, draft_id, number, author_id, note, created_at, content';
+
 export type LiveHistory = {
   project: Project;
   document: { id: string; title: string };
   entries: HistoryEntry[];
   /** You may restore older versions: anyone may merge, or you're the owner. */
   canRestore: boolean;
+  /** There are older versions than these. */
+  more: boolean;
 };
 
 /**
  * A real document's history: its main versions and the versions in drafts you
- * can see (yours, and others' once submitted). The newest 300, which is years
- * of writing for one paper.
+ * can see (yours, and others' once submitted). The newest `show` of them:
+ * each comes with its whole text, to work out what it changed.
  */
-export async function getHistory(projectId: string, documentId: string): Promise<LiveHistory | undefined> {
+export async function getHistory(projectId: string, documentId: string, show: number): Promise<LiveHistory | undefined> {
   if (!hasSupabase || isSample(projectId) || isSample(documentId)) return undefined;
   const supabase = await createClient();
   const [project, { data, error }] = await Promise.all([
     getProject(projectId, { invite: false }),
     supabase
       .from('versions')
-      .select('id, parents, draft_id, number, author_id, note, created_at, content')
+      .select(HISTORY)
       .eq('document_id', documentId)
       .order('created_at', { ascending: false })
-      .limit(300),
+      .limit(show),
   ]);
   const document = project?.documents.find((d) => d.id === documentId);
   if (!project || !document) return undefined;
   if (error) throw new Error(`Couldn’t load the history: ${error.message}`);
+  const rows = [...data];
+  // The page is built around the current main version, so it's always there, however many draft versions are newer.
+  if (rows.length === show && !rows.some((r) => r.draft_id === null)) {
+    const { data: current } = await supabase.from('versions').select(HISTORY).eq('document_id', documentId).is('draft_id', null).order('number', { ascending: false }).limit(1).maybeSingle();
+    if (current) rows.push(current);
+  }
+  // What the oldest ones changed is against versions that aren't on the page, so read just the text of those.
+  const here = new Set(rows.map((r) => r.id as string));
+  const before = [...new Set(rows.flatMap((r) => ((r.parents as string[] | null) ?? []).slice(0, 1)))].filter((id) => !here.has(id));
+  const { data: older } = before.length ? await supabase.from('versions').select('id, content').in('id', before) : { data: [] };
   const people = new Map(project.members.map((m) => [m.id, { name: m.name, slot: m.slot }]));
   const entries = buildHistory(
-    data.map((r) => ({
+    rows.map((r) => ({
       id: r.id as string,
       parents: (r.parents as string[] | null) ?? [],
       draftId: r.draft_id as string | null,
@@ -429,8 +458,9 @@ export async function getHistory(projectId: string, documentId: string): Promise
     })),
     (id) => (id && people.get(id)) || { name: 'A former member', slot: 6 },
     await yourClock(),
+    new Map((older ?? []).map((v) => [v.id as string, v.content as Doc])),
   );
-  return { project, document: { id: document.id, title: document.title }, entries, canRestore: project.policy === 'anyone' || project.role === 'Owner' };
+  return { project, document: { id: document.id, title: document.title }, entries, canRestore: project.policy === 'anyone' || project.role === 'Owner', more: data.length === show };
 }
 
 export type InvitePreview = { code: string; project: { id: string; name: string }; from: Person; expired: boolean };
