@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SavedCloud } from '@/components/SavedCloud';
 import { toast, toastProblem } from '@/components/app/Toaster';
 import type { DraftVersionRow, LiveDraft } from '@/lib/data';
@@ -22,6 +22,8 @@ type Status = 'saved' | 'saving' | 'error';
  */
 type Row = { id: string; type: Block['type']; level?: 1 | 2 | 3; runs: Block['runs']; rev: number };
 
+const never = () => () => {};
+
 const blank = (): Block => ({ id: newId(), type: 'paragraph', runs: [] });
 const rowOf = (b: Block, rev = 0): Row => ({ id: b.id, type: b.type, level: b.level, runs: b.runs, rev });
 const styleOf = (b: Pick<Block, 'type' | 'level'>): Style => (b.type === 'heading' ? (`h${b.level ?? 1}` as Style) : 'paragraph');
@@ -34,6 +36,8 @@ const textLength = (b: Block) => b.runs.reduce((n, r) => n + r.text.length, 0);
  */
 export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']; documentHref: string }) {
   const writable = draft.status === 'open' || draft.status === 'sent_back';
+  // The text shows before the page's script runs. Typing waits for it, or those words would never be saved.
+  const ready = useSyncExternalStore(never, () => true, () => false);
   // The document itself lives in a ref: typing updates it without re-rendering the block being typed in.
   const [initial] = useState<Doc>(() => (draft.content.length ? structuredClone(draft.content) : [blank()]));
   const doc = useRef<Doc>(initial);
@@ -394,7 +398,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
               <EditableBlock
                 key={`${row.id}:${row.rev}`}
                 row={row}
-                editable={writable}
+                editable={writable && ready}
                 placeholder={rows.length === 1 ? 'Start writing…' : undefined}
                 bind={(el) => {
                   els.current.set(row.id, el);
@@ -439,12 +443,9 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
   );
 }
 
-/** Block elements whose text has been filled in. */
-const built = new WeakSet<HTMLElement>();
-
 /**
- * One paragraph or heading. Its text is set once when it's built and then
- * left to the browser, so the caret never jumps while you type.
+ * One paragraph or heading. Its text comes with the page, and is then left
+ * to the browser: row.runs never changes for a key, so React never sets it again.
  */
 function EditableBlock({
   row,
@@ -463,33 +464,16 @@ function EditableBlock({
   onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
   onPaste: (e: React.ClipboardEvent<HTMLElement>) => void;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    // Once per element: React runs this twice in development, and a second fill would lose the caret.
-    const el = ref.current;
-    if (!el || built.has(el)) return;
-    built.add(el);
-    el.innerHTML = runsToHtml(row.runs);
-    // Built once per key: later edits belong to the browser.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const Tag = row.type === 'heading' ? (`h${(row.level ?? 1) + 1}` as 'h2' | 'h3' | 'h4') : 'p';
   return (
     <Tag
-      ref={(el: HTMLElement | null) => {
-        if (!el) return;
-        ref.current = el;
-        const unbind = bind(el);
-        return () => {
-          ref.current = null;
-          unbind();
-        };
-      }}
+      ref={(el: HTMLElement | null) => (el ? bind(el) : undefined)}
       className={row.type === 'heading' ? undefined : 'read'}
       data-block={row.id}
       data-placeholder={placeholder}
       contentEditable={editable}
       suppressContentEditableWarning
+      dangerouslySetInnerHTML={{ __html: runsToHtml(row.runs) }}
       spellCheck
       onInput={onInput}
       onKeyDown={onKeyDown}
