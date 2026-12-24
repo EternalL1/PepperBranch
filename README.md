@@ -67,6 +67,7 @@ The database enforces who can delete, not only the buttons. Every merged version
 Supabase's Free plan has no backups, and on any plan its backups leave out the uploaded Word files. So:
 
 - Keep your own copy of anything important.
+- Supabase's free plan pauses a project after a week without use. `vercel.json` calls `/keep-alive` once a day, which makes one small read. It only runs on the live site.
 - Export the data before running a new migration. The export holds people's emails and password hashes: never commit it.
 - Don't delete a user in the Supabase dashboard without checking. Their drafts go too.
 

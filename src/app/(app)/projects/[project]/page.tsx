@@ -16,7 +16,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const project = await getProject((await params).project);
+  const project = await getProject((await params).project, { invite: false });
   return { title: project ? `${project.name} · vDocs` : 'vDocs' };
 }
 
@@ -56,9 +56,9 @@ async function ProjectCrumbs({ params }: Props) {
 }
 
 async function ProjectBody({ params }: Props) {
-  const loaded = await load(params);
+  const [loaded, previews] = await Promise.all([load(params), params.then((p) => getDocumentPreviews(p.project))]);
   // Drafts waiting for review across the project's documents fill the Reviews tab.
-  const [previews, reviews] = await Promise.all([getDocumentPreviews(loaded), listProjectWaiting(loaded)]);
+  const reviews = await listProjectWaiting(loaded);
   const project = loaded.live ? { ...loaded, reviews } : loaded;
   return (
     <>

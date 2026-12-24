@@ -20,8 +20,12 @@ export type VersionRow = {
   content: Doc;
 };
 
-/** Newest first. Parents outside the list (versions you can't see) are dropped, so the graph still holds together. */
-export function buildHistory(rows: VersionRow[], person: (authorId: string | null) => Person, when: (iso: string) => string): HistoryEntry[] {
+/**
+ * Newest first. Parents outside the list (older ones, or ones you can't see)
+ * are dropped, so the graph still holds together. `older` has the text of
+ * those, where known, so the oldest versions here still show what they changed.
+ */
+export function buildHistory(rows: VersionRow[], person: (authorId: string | null) => Person, when: (iso: string) => string, older = new Map<string, Doc>()): HistoryEntry[] {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const order = orderTimes(rows, byId);
   const newestFirst = [...rows].sort((a, b) => order.get(b.id)!.localeCompare(order.get(a.id)!));
@@ -29,7 +33,7 @@ export function buildHistory(rows: VersionRow[], person: (authorId: string | nul
   return newestFirst.map((r) => {
     const parents = r.parents.filter((p) => byId.has(p));
     // A version's changes are against the version before it on its own line: for a merge, the main version it was merged into.
-    const previous = parents.length ? byId.get(parents[0])!.content : [];
+    const previous = byId.get(r.parents[0])?.content ?? older.get(r.parents[0]) ?? (parents.length ? byId.get(parents[0])!.content : []);
     const main = r.draftId === null;
     return {
       id: r.id,
