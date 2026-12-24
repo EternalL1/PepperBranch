@@ -5,7 +5,9 @@ import { useBusy } from '@/components/app/BusyScreen';
 import { useState } from 'react';
 import type { WordPart } from '@/lib/versioning/diff';
 import type { Choice } from '@/lib/versioning/merge';
+import type { Run } from '@/lib/versioning/types';
 import { MAX_COMBINED } from '@/lib/versioning/review';
+import { Runs } from '../../../DocDiff';
 import { settleConflicts } from '../../actions';
 import '../../../document.css';
 
@@ -18,9 +20,17 @@ export type ConflictView = {
   /** What it said when your draft started ('' if new). */
   was: string;
   /** Your draft's text and the main document's, with the words changed since; null where that side deleted it. */
-  ours: { text: string; parts: WordPart[] } | null;
-  theirs: { text: string; parts: WordPart[] } | null;
+  ours: SideText | null;
+  theirs: SideText | null;
+  /** What sets the two sides apart. */
+  differs: 'words' | 'formatting' | 'picture';
+  /** A table or a picture: you keep one side whole, as they can't be combined by typing. */
+  whole: boolean;
+  /** Who last changed this paragraph in the main document, and in which version. */
+  by: { name: string; number: number; colour: string };
 };
+
+type SideText = { text: string; parts: WordPart[]; runs: Run[]; style: string };
 
 type Pick = { side: '' | 'ours' | 'theirs' | 'edit'; text: string };
 
@@ -33,7 +43,7 @@ export function SettleConflicts({
   ids: { project: string; document: string; draft: string };
   conflicts: ConflictView[];
   you: { name: string; colour: string };
-  main: { by: string; colour: string; number: number };
+  main: { colour: string; number: number };
 }) {
   const [picks, setPicks] = useState<Record<string, Pick>>({});
   const [error, setError] = useState('');
@@ -93,44 +103,50 @@ export function SettleConflicts({
                 It used to say: <q>{c.was}</q>
               </p>
             ) : null}
+            {c.differs !== 'words' && <p className="meta">Both say the same. Only the {c.differs} differs.</p>}
             <div className="sides" role="group" aria-label="Versions">
-              <Side who={you.colour} title="Your draft" meta={you.name} picked={p.side === 'ours'} side={c.ours} keep="Keep mine" kept="Keeping yours" onPick={() => set(c.id, { side: 'ours' })} />
+              <Side who={you.colour} title="Your draft" meta={you.name} picked={p.side === 'ours'} side={c.ours} was={c.was} differs={c.differs} keep="Keep mine" kept="Keeping yours" onPick={() => set(c.id, { side: 'ours' })} />
               <Side
-                who={main.colour}
+                who={c.by.colour}
                 title="Main document"
-                meta={`Version ${main.number}, by ${main.by}`}
+                meta={`Version ${c.by.number}, by ${c.by.name}`}
                 picked={p.side === 'theirs'}
                 side={c.theirs}
+                was={c.was}
+                differs={c.differs}
                 keep="Keep the main document’s"
                 kept="Keeping the main document’s"
                 onPick={() => set(c.id, { side: 'theirs' })}
               />
             </div>
-            <div className="combine">
-              <label htmlFor={`combine-${c.id}`}>Or combine them yourself</label>
-              <textarea
-                id={`combine-${c.id}`}
-                rows={2}
-                maxLength={MAX_COMBINED}
-                placeholder="Type the paragraph you both want"
-                value={p.text}
-                data-picked={p.side === 'edit' || undefined}
-                onFocus={() => p.text.trim() && set(c.id, { side: 'edit' })}
-                onChange={(e) => set(c.id, { text: e.target.value, side: e.target.value.trim() ? 'edit' : '' })}
-              />
-              {(c.theirs || c.ours) && (
-                <button
-                  className="btn quiet"
-                  type="button"
-                  onClick={(e) => {
-                    set(c.id, { text: (c.theirs ?? c.ours)!.text, side: 'edit' });
-                    (e.currentTarget.previousElementSibling as HTMLTextAreaElement | null)?.focus();
-                  }}
-                >
-                  {c.theirs ? 'Start from the main document’s' : 'Start from yours'}
-                </button>
-              )}
-            </div>
+            {c.differs === 'words' && !c.whole && (
+              <div className="combine">
+                <label htmlFor={`combine-${c.id}`}>Or combine them yourself</label>
+                <textarea
+                  id={`combine-${c.id}`}
+                  rows={2}
+                  maxLength={MAX_COMBINED}
+                  placeholder="Type the paragraph you both want"
+                  value={p.text}
+                  data-picked={p.side === 'edit' || undefined}
+                  onFocus={() => p.text.trim() && set(c.id, { side: 'edit' })}
+                  onChange={(e) => set(c.id, { text: e.target.value, side: e.target.value.trim() ? 'edit' : '' })}
+                />
+                {(c.theirs || c.ours) && (
+                  <button
+                    className="btn quiet"
+                    type="button"
+                    onClick={(e) => {
+                      set(c.id, { text: (c.theirs ?? c.ours)!.text, side: 'edit' });
+                      (e.currentTarget.previousElementSibling as HTMLTextAreaElement | null)?.focus();
+                    }}
+                  >
+                    {c.theirs ? 'Start from the main document’s' : 'Start from yours'}
+                  </button>
+                )}
+              </div>
+            )}
+            {c.differs === 'words' && c.whole && <p className="meta">Tables and pictures can’t be combined here. Keep one side, then edit it in your own file.</p>}
           </section>
         );
       })}
@@ -164,10 +180,14 @@ function Side(props: {
   meta: string;
   picked: boolean;
   side: ConflictView['ours'];
+  was: string;
+  differs: ConflictView['differs'];
   keep: string;
   kept: string;
   onPick: () => void;
 }) {
+  // With no words changed on this side, its formatting is the change, so show that instead of marks.
+  const looks = props.side && (props.differs !== 'words' || props.side.text === props.was);
   return (
     <section className={`side ${props.who}`} data-picked={props.picked || undefined}>
       <div className="side-head">
@@ -176,7 +196,17 @@ function Side(props: {
           <div className="meta">{props.meta}</div>
         </div>
       </div>
-      {props.side ? (
+      {props.side && looks ? (
+        <div>
+          <p className="doc">
+            <Runs runs={props.side.runs} />
+          </p>
+          <p className="meta m-0">
+            {props.side.style}
+            {props.differs === 'words' ? '. The words are the same as before.' : ''}
+          </p>
+        </div>
+      ) : props.side ? (
         <p className="doc">
           {props.side.parts.map((part, i) =>
             part.op === 'ins' ? (

@@ -7,7 +7,7 @@ import { PlainBar } from '@/components/app/PlainBar';
 import { getInvite } from '@/lib/data';
 import { colour, listInvites } from '@/lib/demo';
 import { getSignedInEmail } from '@/lib/session';
-import { joinProject } from './actions';
+import { JoinButton } from './JoinButton';
 import { JoinForm } from './JoinForm';
 
 type Props = { params: Promise<{ code: string }> };
@@ -83,11 +83,7 @@ async function JoinAs({ code, projectName }: { code: string; projectName: string
   if (!email) return <JoinForm code={code} />;
   return (
     <>
-      <form action={joinProject.bind(null, code)}>
-        <button className="btn primary w-full" type="submit">
-          Join {projectName}
-        </button>
-      </form>
+      <JoinButton code={code} projectName={projectName} />
       <p className="fine">
         You’re signed in as <strong className="text-ink [overflow-wrap:anywhere]">{email}</strong>.
       </p>

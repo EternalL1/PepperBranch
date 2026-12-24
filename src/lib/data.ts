@@ -80,7 +80,11 @@ export async function getProject(id: string, { invite = true }: { invite?: boole
   const project = toProject(data as unknown as ProjectRow, user.id, await yourClock());
   if (invite && project.role === 'Owner') {
     const { data: code } = await supabase.rpc('current_invite', { p_project: id });
-    project.inviteCode = (code as string | null) ?? undefined;
+    if (code) {
+      project.inviteCode = code as string;
+      const { data: row } = await supabase.from('invites').select('expires_at').eq('code', code).maybeSingle();
+      if (row) project.inviteUntil = await yourDay(row.expires_at as string);
+    }
   }
   return project;
 }
@@ -154,6 +158,24 @@ export async function getLiveDocument(projectId: string, documentId: string): Pr
     document: { id: document.id, title: document.title },
     main: { id: data.id as string, number: data.number as number, note: data.note as string, by: author && { name: author.name, slot: author.slot }, when: clock(data.created_at as string), file: data.file as string | null },
   };
+}
+
+/** One main version, for finding who changed a paragraph (lastChange). */
+export type MainStep = { number: number; content: Doc; by: Person | undefined };
+
+/** The main versions since a draft started, from the one it started from to the newest, with who made each. */
+export async function getMainSteps(view: DraftView): Promise<MainStep[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('versions')
+    .select('number, author_id, content')
+    .eq('document_id', view.document.id)
+    .is('draft_id', null)
+    .gte('number', view.base.number)
+    .lte('number', view.main.number)
+    .order('number', { ascending: true });
+  if (error) throw new Error(`Couldn’t load the main document’s versions: ${error.message}`);
+  return data.map((v) => ({ number: v.number as number, content: v.content as Doc, by: view.project.members.find((m) => m.id === v.author_id) }));
 }
 
 /** A version's text. */
@@ -255,7 +277,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
 export type DraftView = {
   project: Project;
   document: { id: string; title: string };
-  draft: { id: string; name: string; status: DraftStatus; reviewNote: string; when: string; author: Project['members'][number] | undefined; mine: boolean };
+  draft: { id: string; name: string; status: DraftStatus; reviewNote: string; when: string; author: Project['members'][number] | undefined; mine: boolean; /** Its newest saved version: what a submitted draft says. */ version: string | null };
   /** The main version the draft started from. */
   base: { id: string; number: number; content: Doc };
   /** What the draft says now: the autosave, else its newest version, else where it started. */
@@ -272,7 +294,7 @@ export type DraftView = {
 
 /**
  * A draft as anyone allowed to see it: its author always, other members once
- * it's submitted, sent back or merged. Undefined otherwise.
+ * it's submitted or merged. Undefined otherwise.
  */
 export async function getDraftView(projectId: string, documentId: string, draftId: string): Promise<DraftView | undefined> {
   if (isSample(draftId)) return undefined;
@@ -312,6 +334,7 @@ export async function getDraftView(projectId: string, documentId: string, draftI
       when: clock(d.updated_at as string),
       author: found.project.members.find((m) => m.id === d.author_id),
       mine: d.author_id === user.id,
+      version: d.head_version_id as string | null,
     },
     base: { id: base.id as string, number: base.number as number, content: base.content as Doc },
     ours: (d.working as Doc | null) ?? (head?.content as Doc | undefined) ?? (base.content as Doc),
@@ -458,6 +481,12 @@ function toProject(row: ProjectRow, me: string | undefined, clock: (iso: string)
     thumb: { slot: slot((seed % members.length) + 1), mark: (seed % 4) + 1 },
     live: true,
   };
+}
+
+/** A day still to come, like "December 30", in your own time zone. */
+async function yourDay(iso: string) {
+  const timeZone = (await headers()).get('x-vercel-ip-timezone') ?? undefined;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone });
 }
 
 /** Writes times in your own time zone, which Vercel works out from your address. */

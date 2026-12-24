@@ -119,7 +119,7 @@ function Text({ block, children }: { block: Block; children?: ReactNode }) {
   return <p className={block.type === 'heading' ? 'doc diff-h' : 'doc'}>{content}</p>;
 }
 
-function Runs({ runs }: { runs: Run[] }) {
+export function Runs({ runs }: { runs: Run[] }) {
   return runs.map((r, i) => {
     let node: ReactNode = r.text;
     if (r.italic) node = <em>{node}</em>;

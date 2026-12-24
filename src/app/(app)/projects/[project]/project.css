@@ -1,6 +1,8 @@
 /* One project (design/project.html). Scoped like app.css. */
 @layer components {
   .app {
+    /* The invite link's button, and how long the link works. */
+    .invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
     .policy { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; }
     .policy legend { padding: 0 0 12px; font-size: 1.07em; font-weight: 600; }
     .policy label { display: flex; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; cursor: pointer; transition: border-color var(--state) ease, background-color var(--state) ease; }

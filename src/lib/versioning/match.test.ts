@@ -30,10 +30,27 @@ describe('matchIds', () => {
     expect(out[3].id).toMatch(/^made/);
   });
 
-  it('treats a paragraph rewritten past recognition as deleted and added', () => {
+  it('keeps the id of a paragraph rewritten past recognition in the same spot', () => {
     const out = match(v1, upload('Introduction', 'Many students write papers in groups.', 'Our method was an online questionnaire.', 'Most found shared documents confusing.'));
-    expect(out[2].id).toMatch(/^made/);
-    expect(diffDocs(v1, out).rows.map((r) => r.kind)).toEqual(expect.arrayContaining(['removed', 'added']));
+    expect(ids(out)).toEqual(['h1', 'p1', 'p2', 'p3']);
+    expect(diffDocs(v1, out).rows.map((r) => r.kind)).toEqual(['formatting', 'same', 'changed', 'same']);
+  });
+
+  it('shows two full rewrites of the same paragraph as a conflict, not as two paragraphs', () => {
+    const rewrite = (text: string) => match(v1, upload('Introduction', 'Many students write papers in groups.', text, 'Most found shared documents confusing.'));
+    expect(merge(v1, rewrite('Our method was an online questionnaire.'), rewrite('Fifty interviews, held by phone.')).conflicts.map((c) => c.id)).toEqual(['p2']);
+  });
+
+  it('shows a clash when both replace a placeholder with several paragraphs', () => {
+    const replace = (...texts: string[]) => match(v1, upload('Introduction', 'Many students write papers in groups.', ...texts, 'Most found shared documents confusing.'));
+    expect(merge(v1, replace('Alpha beta.', 'Gamma delta.'), replace('Epsilon zeta.', 'Eta theta.')).conflicts.map((c) => c.id)).toEqual(['p2']);
+  });
+
+  it('does not take a moved paragraph’s id for a rewrite, or swap a heading for a paragraph', () => {
+    const moved = match(v1, upload('Introduction', 'Something else entirely.', 'We surveyed 50 students in April.', 'Most found shared documents confusing.', 'Many students write papers in groups.'));
+    expect(moved[4].id).toBe('p1');
+    expect(moved[1].id).toMatch(/^made/);
+    expect(match([h('h', 'Results')], upload('Nothing alike.'))[0].id).toMatch(/^made/);
   });
 
   it('keeps the id of a moved paragraph', () => {

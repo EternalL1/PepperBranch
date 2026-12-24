@@ -7,7 +7,11 @@
  * 2. Between those, a paragraph with mostly the same words, in the same spot,
  *    is an edit of the one it replaces and keeps its id.
  * 3. A paragraph with the same text somewhere else was moved, and keeps its id.
- * 4. Anything left is new, and gets a new id. Old paragraphs left unmatched
+ * 4. In a gap that still has old and new paragraphs left, the new ones replace
+ *    the old ones in order and keep their ids, however different the words.
+ *    So when two people both rewrite a paragraph, it's a clash to settle,
+ *    never two paragraphs side by side.
+ * 5. Anything left is new, and gets a new id. Old paragraphs left unmatched
  *    were deleted.
  */
 
@@ -36,6 +40,7 @@ export function matchIds(before: Doc, after: Doc, makeId: () => string = newId):
 
   // 2. Edits: in each gap between anchors, pair up similar paragraphs in order.
   const bounds: [number, number][] = [[-1, -1], ...anchors, [before.length, after.length]];
+  const inOrder = [...anchors];
   const words = new Map<number, Set<string>>();
   const wordsOf = (i: number, side: 'o' | 'n') => {
     const key = side === 'o' ? i : -1 - i;
@@ -52,7 +57,10 @@ export function matchIds(before: Doc, after: Doc, makeId: () => string = newId):
       const s = similarity(wordsOf(o0 + 1 + o, 'o'), wordsOf(n0 + 1 + n, 'n'));
       return s >= SIMILAR ? s : 0;
     });
-    for (const [o, n] of pairs) take(n0 + 1 + n, o0 + 1 + o);
+    for (const [o, n] of pairs) {
+      take(n0 + 1 + n, o0 + 1 + o);
+      inOrder.push([o0 + 1 + o, n0 + 1 + n]);
+    }
   }
 
   // 3. Moves: the same text, anywhere among the paragraphs not matched yet.
@@ -67,9 +75,23 @@ export function matchIds(before: Doc, after: Doc, makeId: () => string = newId):
     if (o !== undefined) take(n, o);
   });
 
-  // 4. Everything else is new.
+  // 4. Rewrites: whatever is left in the same spot, a heading for a heading and a paragraph for a paragraph.
+  inOrder.sort((x, y) => x[0] - y[0]);
+  let [o0, n0] = [-1, -1];
+  for (const [o1, n1] of [...inOrder, [before.length, after.length]]) {
+    const os = range(o0 + 1, o1).filter((o) => !used.has(o));
+    const ns = range(n0 + 1, n1).filter((n) => !ids[n]);
+    if (os.length && ns.length && os.length * ns.length <= MAX_GAP) {
+      for (const [o, n] of align(os.length, ns.length, (o, n) => (before[os[o]].type === after[ns[n]].type ? 1 : 0))) take(ns[n], os[o]);
+    }
+    [o0, n0] = [o1, n1];
+  }
+
+  // 5. Everything else is new.
   return after.map((b, n): Block => ({ ...b, id: ids[n] ?? makeId() }));
 }
+
+const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
 /** Pairs of [old index, new index] with the same text, in order (a Myers diff, as Git uses). */
 function sameInOrder(a: string[], b: string[]): [number, number][] {

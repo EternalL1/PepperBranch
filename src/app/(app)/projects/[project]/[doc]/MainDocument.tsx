@@ -43,6 +43,7 @@ export function MainDocument({
   return (
     <main className="wide opened">
       <ArrivalToast param="merged" text="Merged into the main document" />
+      <ArrivalToast param="sentback" text="Draft sent back with your note" />
       <div className="page-head">
         <div>
           <h1>{title}</h1>

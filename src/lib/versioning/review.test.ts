@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { merge } from './merge';
-import { parseChoices, previewMerge, settle } from './review';
+import { lastChange, parseChoices, previewMerge, settle } from './review';
 import { blockText } from './types';
 import { p } from './test-helpers';
 
@@ -59,5 +59,23 @@ describe('settling conflicts', () => {
     expect(parsed.size).toBe(0);
     expect(parseChoices(null).size).toBe(0);
     expect(parseChoices([1]).size).toBe(0);
+  });
+});
+
+describe('lastChange', () => {
+  const v = (by: string, ...content: (typeof base)[number][]) => ({ by, content });
+  const start = v('Ben', ...base);
+  const ana = v('Ana', base[0], p('method', 'We surveyed 120 students.'));
+
+  it('names whoever changed the paragraph, not whoever merged last', () => {
+    const carl = v('Carl', p('intro', 'Most students write in groups.'), ana.content[1]);
+    expect(lastChange([start, ana, carl], 'method')?.by).toBe('Ana');
+    expect(lastChange([start, ana, carl], 'intro')?.by).toBe('Carl');
+  });
+
+  it('counts deleting it, and finds nothing for an untouched one', () => {
+    const carl = v('Carl', ana.content[0]);
+    expect(lastChange([start, ana, carl], 'method')?.by).toBe('Carl');
+    expect(lastChange([start, ana, carl], 'intro')).toBeUndefined();
   });
 });

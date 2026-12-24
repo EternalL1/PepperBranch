@@ -7,12 +7,13 @@ import { type Source, buildDocx } from './write';
 
 /**
  * Builds and stores the Word file for a draft's merged text: the main
- * document's file, with the draft's paragraphs from its own files. Returns its
- * path, or null when there's nothing to build from (the main document has no
- * file) or the files can't be matched up; the version is then saved without one.
+ * document's file, with the draft's paragraphs from its own files. `file` is
+ * its path, or null when the main document has none to build from. `failed`
+ * means it should have one but couldn't be made: don't save the version, or
+ * the paper would quietly lose its Word file.
  */
-export async function storeMergedFile(supabase: SupabaseClient, projectId: string, view: DraftView, merged: Doc): Promise<string | null> {
-  if (!view.main.file) return null;
+export async function storeMergedFile(supabase: SupabaseClient, projectId: string, view: DraftView, merged: Doc): Promise<{ file: string | null } | { failed: true }> {
+  if (!view.main.file) return { file: null };
   // The draft's own files, newest first, and the one it started from.
   const { data: rows, error } = await supabase
     .from('versions')
@@ -23,24 +24,28 @@ export async function storeMergedFile(supabase: SupabaseClient, projectId: strin
     .limit(6);
   if (error) {
     console.error('Loading the draft’s files failed:', error.message);
-    return null;
+    return { failed: true };
   }
   const load = async (file: string, content: Doc): Promise<Source | null> => {
     const { data } = await supabase.storage.from('files').download(file);
     return data ? { bytes: new Uint8Array(await data.arrayBuffer()), content } : null;
   };
   const [main, ...others] = await Promise.all([load(view.main.file, view.main.content), ...(rows ?? []).map((r) => load(r.file as string, r.content as Doc))]);
-  if (!main) return null;
-  const bytes = buildDocx(main, others.filter((s): s is Source => !!s), merged);
+  // Without one of the draft's files, its formatting and pictures would be missing from the result.
+  if (!main || others.some((s) => !s)) {
+    console.error('Building the merged file failed: a file couldn’t be downloaded.');
+    return { failed: true };
+  }
+  const bytes = buildDocx(main, others as Source[], merged);
   if (!bytes) {
-    console.error('The merged file couldn’t be built: a file doesn’t match its version.');
-    return null;
+    console.error('The merged file couldn’t be built: a file doesn’t match its version, or a table was given new text.');
+    return { failed: true };
   }
   const path = `${projectId}/${crypto.randomUUID()}.docx`;
   const { error: upError } = await supabase.storage.from('files').upload(path, new Blob([bytes as BlobPart], { type: DOCX_TYPE }), { contentType: DOCX_TYPE, upsert: false });
   if (upError) {
     console.error('Saving the merged file failed:', upError.message);
-    return null;
+    return { failed: true };
   }
-  return path;
+  return { file: path };
 }
