@@ -37,6 +37,8 @@
     /* Opening a document: its card answers the click at once, then stays put, without fading in again, until the pages are drawn. */
     .opening .upload-card { animation-delay: 0ms; }
     .opened .upload-card { animation: none; }
+    /* On a phone the likeliest next step comes first, on a line of its own. */
+    @media (max-width: 720px) { .opened .page-head .actions > .btn.primary { order: -1; flex: 1 0 100%; } }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } aside { position: static; } .sheet { padding: 28px 20px; } }
 
     /* ── History: the graph down the left, a card per version (History.tsx) ── */
@@ -217,6 +219,10 @@
     .diff-nav { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--hover); }
     .diff-nav button { display: grid; place-items: center; width: 30px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; transition: background-color var(--state) ease, color var(--state) ease, transform 120ms var(--ease-out); }
     .diff-nav button:active { transform: scale(0.92); }
+    /* A 40px target for a finger, growing outwards so the two never overlap. */
+    .diff-nav button { position: relative; }
+    .diff-nav button::after { content: ""; position: absolute; inset: -6px 0 -6px -10px; }
+    .diff-nav button:last-child::after { inset: -6px -10px -6px 0; }
     @media (hover: hover) and (pointer: fine) { .diff-nav button:hover { background: var(--selected); color: var(--ink); } }
     /* The change you jumped to: a brief ring, so your eye lands on it. */
     .diff-row[data-flash] { animation: diff-flash 1100ms var(--ease-out); }
