@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { merge } from './merge';
-import { lastChange, parseChoices, previewMerge, settle } from './review';
+import { comparedFiles, lastChange, parseChoices, previewMerge, settle } from './review';
 import { blockText } from './types';
 import { p } from './test-helpers';
 
@@ -77,5 +77,27 @@ describe('lastChange', () => {
     const carl = v('Carl', ana.content[0]);
     expect(lastChange([start, ana, carl], 'method')?.by).toBe('Carl');
     expect(lastChange([start, ana, carl], 'intro')).toBeUndefined();
+  });
+});
+
+describe('comparedFiles', () => {
+  const say = (text: string) => [{ id: 'a', type: 'paragraph' as const, runs: [{ text }] }];
+  const base = { id: 'v1', content: say('Start.'), file: 'v1.docx' };
+  const head = { id: 'd1', content: say('Edited.'), file: 'd1.docx' };
+
+  it('shows the starting file on both sides until something is uploaded', () => {
+    expect(comparedFiles(base, undefined, null)).toEqual({ before: 'v1', after: 'v1' });
+    expect(comparedFiles(base, undefined, say('Start.'))).toEqual({ before: 'v1', after: 'v1' });
+  });
+
+  it('shows the draft’s own file once it has one', () => {
+    expect(comparedFiles(base, head, null)).toEqual({ before: 'v1', after: 'd1' });
+  });
+
+  it('shows text when a file is missing or doesn’t have the draft’s edits', () => {
+    expect(comparedFiles({ ...base, file: null }, undefined, null)).toBeNull();
+    expect(comparedFiles(base, { ...head, file: null }, null)).toBeNull();
+    expect(comparedFiles(base, undefined, say('Typed here.'))).toBeNull();
+    expect(comparedFiles(base, head, say('Typed since.'))).toBeNull();
   });
 });
