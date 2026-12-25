@@ -320,7 +320,9 @@ export function DraftUpload({
                   <span className="meta">In Google Docs, open it with File → Open → Upload; when you’re done, File → Download → Microsoft Word.</span>
                 </li>
                 <li>
-                  Drop the saved file anywhere on this page, or use <strong>Upload your version</strong>.
+                  <span>
+                    Drop the saved file anywhere on this page, or use <strong>Upload your version</strong>.
+                  </span>
                 </li>
               </ol>
             </section>

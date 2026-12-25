@@ -7,9 +7,9 @@ import { Check } from '@/components/app/Check';
 import '../document.css';
 
 type Pick = '' | 'mine' | 'theirs' | 'edit';
-const COMBINED = 'We surveyed 120 students in April.';
+const COMBINED = 'We will test the detector on 1,200 road photos taken in October.';
 
-/** Keep mine, keep Ana's, or write the sentence yourself; then merge. Demo data: the merge isn't saved. */
+/** Keep mine, keep Ana's, or write the sentence yourself; then merge. Practice: the merge isn't saved. */
 export function Conflict({ base }: { base: string }) {
   const [pick, setPick] = useState<Pick>('');
   const [text, setText] = useState('');
@@ -20,11 +20,11 @@ export function Conflict({ base }: { base: string }) {
   const preview =
     pick === 'mine' ? (
       <>
-        We surveyed 50 students <ins className="author-ins a1">in April</ins>.
+        We will test the detector on 500 road photos <ins className="author-ins a1">taken in October</ins>.
       </>
     ) : pick === 'theirs' ? (
       <>
-        We surveyed <ins className="author-ins a2">120</ins> students.
+        We will test the detector on <ins className="author-ins a2">1,200</ins> road photos.
       </>
     ) : pick === 'edit' && text.trim() ? (
       text.trim()
@@ -46,17 +46,17 @@ export function Conflict({ base }: { base: string }) {
         <h1>
           <span className="p a1">You</span> and <span className="p a2">Ana</span> changed the same sentence
         </h1>
-        <p className="lede">Conflict 1 of 1, in Methodology. Choose what the main document should say.</p>
+        <p className="lede">Conflict 1 of 1, in Research Design. Choose what the main document should say.</p>
       </div>
       <p className="was">
-        It used to say: <q>We surveyed 50 students.</q>
+        It used to say: <q>We will test the detector on 500 road photos.</q>
       </p>
       <div className="sides" role="group" aria-label="Versions">
         <Side who="a1" letter="B" title="Your draft" meta="Ben · today, 3:25 PM" picked={pick === 'mine'} off="Keep mine" on="Keeping yours" onPick={() => choose('mine')}>
-          We surveyed 50 students <ins className="author-ins">in April</ins>.
+          We will test the detector on 500 road photos <ins className="author-ins">taken in October</ins>.
         </Side>
         <Side who="a2" letter="A" title="Main document" meta="Ana · today, 2:10 PM" picked={pick === 'theirs'} off="Keep Ana’s" on="Keeping Ana’s" onPick={() => choose('theirs')}>
-          We surveyed <del>50</del> <ins className="author-ins">120</ins> students.
+          We will test the detector on <del>500</del> <ins className="author-ins">1,200</ins> road photos.
         </Side>
       </div>
       <div className="combine">

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { PRACTICE_VERSIONS } from '@/lib/demo';
 import { isSample } from '@/lib/sample';
 import { createClient } from '@/lib/supabase/server';
 
@@ -12,9 +13,14 @@ import { createClient } from '@/lib/supabase/server';
  */
 export async function GET(request: NextRequest, ctx: RouteContext<'/projects/[project]/[doc]/download'>) {
   const { project, doc } = await ctx.params;
-  if (isSample(project) || isSample(doc)) return new NextResponse('Sample documents have no file to download.', { status: 404 });
-  const supabase = await createClient();
   const version = request.nextUrl.searchParams.get('version');
+  if (isSample(project) || isSample(doc)) {
+    // The practice thesis's files come with the app (public/practice).
+    if (!PRACTICE_VERSIONS.some((v) => v === version)) return new NextResponse('There’s no Word file for this version.', { status: 404 });
+    const url = `/practice/thesis-proposal-${version}.docx`;
+    return request.nextUrl.searchParams.has('link') ? NextResponse.json({ url }) : NextResponse.redirect(new URL(url, request.url), 303);
+  }
+  const supabase = await createClient();
   let query = supabase.from('versions').select('number, file, documents!inner(title, project_id)').eq('document_id', doc).eq('documents.project_id', project);
   query = version ? query.eq('id', version) : query.is('draft_id', null).order('number', { ascending: false }).limit(1);
   const { data } = await query.maybeSingle();

@@ -55,9 +55,10 @@ export function LoadingCard({ title, steps, at = 0, hint }: { title: string; ste
 /**
  * A button's slow action, with its BusyScreen: `run(what, work)` shows the
  * screen while `work` runs, until the next page opens or `work` returns. Put
- * `screen` in the page and `inert={busy}` on it.
+ * `screen` in the page and `inert={busy}` on it. `at` is the step under way,
+ * for work that has more than one.
  */
-export function useBusy(): { busy: boolean; run: (what: Busy, work: () => Promise<void>) => void; screen: ReactNode } {
+export function useBusy(at = 0): { busy: boolean; run: (what: Busy, work: () => Promise<void>) => void; screen: ReactNode } {
   const [pending, start] = useTransition();
   const [what, setWhat] = useState<Busy | null>(null);
   function run(next: Busy, work: () => Promise<void>) {
@@ -67,7 +68,7 @@ export function useBusy(): { busy: boolean; run: (what: Busy, work: () => Promis
       setWhat(null);
     });
   }
-  return { busy: pending, run, screen: pending && what ? <BusyScreen {...what} /> : null };
+  return { busy: pending, run, screen: pending && what ? <BusyScreen at={at} {...what} /> : null };
 }
 
 /** A file size for people: 840 KB, 3.3 MB. */

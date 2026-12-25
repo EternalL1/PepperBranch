@@ -8,8 +8,7 @@ import { WordDiff } from './WordDiff';
 /**
  * A draft's changes as two pages side by side: where it started, and the
  * draft. Each paragraph sits level with its match; removed words are struck
- * through, added words highlighted. `notes` go under a paragraph on the
- * draft's page (a conflict, say), by the paragraph's id.
+ * through, added words highlighted.
  *
  * With `files` (both versions' Word files, and the text each was read as), the
  * two pages are the files' real pages, with the changes marked on them.
@@ -19,20 +18,18 @@ export function DocDiff({
   before,
   after,
   locked = false,
-  notes = {},
   files,
 }: {
   diff: Diff;
   before: { title: string; meta: string };
   after: { title: string; meta: string };
   locked?: boolean;
-  notes?: Record<string, ReactNode>;
   files?: { before: { src: string; doc: Doc }; after: { src: string; doc: Doc } };
 }) {
   const rows = (
     <div className="diff-pages">
       {diff.rows.map((row) => (
-        <Row key={row.id} row={row} note={notes[row.id]} />
+        <Row key={row.id} row={row} />
       ))}
     </div>
   );
@@ -64,7 +61,7 @@ export function DocDiff({
   );
 }
 
-function Row({ row, note }: { row: DiffRow; note?: ReactNode }) {
+function Row({ row }: { row: DiffRow }) {
   const picture = row.kind === 'formatting' && row.before.image !== row.after.image;
   const label = picture ? 'Picture changed' : { same: '', changed: 'Changed', formatting: 'Formatting changed', added: 'Added', removed: 'Removed' }[row.kind];
   return (
@@ -103,11 +100,6 @@ function Row({ row, note }: { row: DiffRow; note?: ReactNode }) {
           {'moved' in row && row.moved && <span className="meta block">Moved</span>}
         </div>
       </div>
-      {note && (
-        <div className="diff-row diff-note">
-          <div>{note}</div>
-        </div>
-      )}
     </>
   );
 }

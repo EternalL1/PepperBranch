@@ -24,7 +24,7 @@ export async function createDocument(
   const name = title.trim();
   if (!name) return { error: 'title', message: 'Give the document a title.' };
   if (name.length > 200) return { error: 'title', message: 'Keep the title under 200 characters.' };
-  if (isSample(projectId)) return { error: 'failed', message: 'Sample projects can’t be changed.' };
+  if (isSample(projectId)) return { error: 'failed', message: 'The practice project can’t be changed.' };
 
   const supabase = await createClient();
   let content: ReturnType<typeof importText>;

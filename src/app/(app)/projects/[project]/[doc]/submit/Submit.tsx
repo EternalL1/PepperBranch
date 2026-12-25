@@ -79,7 +79,7 @@ export function Submit() {
           </span>
           <div>
             <h2>Ben sent this back</h2>
-            <p className="doc text-[17px] text-ink">“Please say how many of the groups lost work, then resubmit.”</p>
+            <p className="doc text-[17px] text-ink">“Please say how much better you expect them to be, then resubmit.”</p>
           </div>
         </section>
       )}
