@@ -20,6 +20,8 @@
     .thumb i.s { width: 72%; }
     .thumb i.mark { background: color-mix(in oklab, var(--pc) 55%, transparent); }
     @media (hover: hover) and (pointer: fine) { .proj:hover .page { transform: scale(1.04); transition-duration: 550ms; } }
+    /* The same glass as the project cards beside it. */
+    .grid-projects .new-card { background: var(--surface); }
     /* One column: a short row, so it doesn't push your projects down. */
     @media (max-width: 639px) {
       .grid-projects .new-card { flex-direction: row; justify-content: flex-start; padding: 12px; }
