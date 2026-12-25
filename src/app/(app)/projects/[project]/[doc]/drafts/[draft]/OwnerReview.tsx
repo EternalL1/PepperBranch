@@ -9,7 +9,7 @@ import '../../document.css';
 
 type Step = 'deciding' | 'writing' | 'merged' | 'sent';
 
-/** Merge Carl's draft, or say what to change. Demo data: neither is saved. */
+/** Merge Carl's draft, or say what to change. Practice: neither is saved. */
 export function OwnerReview({ base, projectHref }: { base: string; projectHref: string }) {
   const [step, setStep] = useState<Step>('deciding');
   const [note, setNote] = useState('');
@@ -34,7 +34,7 @@ export function OwnerReview({ base, projectHref }: { base: string; projectHref: 
     <>
       <div className="page-head">
         <div className="a3">
-          <h1>Add the first results</h1>
+          <h1>Add the expected results</h1>
           <p className="lede">
             <span className="chip by">Carl</span> submitted this draft today, 3:42 PM. It changes 1 paragraph and merges without conflicts.
           </p>
@@ -65,7 +65,7 @@ export function OwnerReview({ base, projectHref }: { base: string; projectHref: 
             ref={whyRef}
             id="why"
             rows={3}
-            placeholder="Please say how many of the groups lost work, then resubmit."
+            placeholder="Please say how much better you expect them to be, then resubmit."
             value={note}
             aria-invalid={error || undefined}
             aria-describedby={error ? 'why-error' : undefined}

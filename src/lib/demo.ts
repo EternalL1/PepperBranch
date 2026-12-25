@@ -1,11 +1,9 @@
 /*
- * DEMO DATA, until the database (Step 2).
- *
- * The sample projects from the design mockups, so every screen can be built
- * and clicked through now. You see them as Ben, the owner of Thesis Group 3.
- * The pages only read through the functions at the bottom; when Supabase
- * arrives, those become queries and the pages stay as they are.
+ * The practice project: a short made-up thesis the tutorial (lib/tutorial.ts)
+ * walks through. You see it as Ben, its owner. Its address always opens it;
+ * it's only listed with your projects when Supabase isn't set up.
  */
+import type { Block, Doc } from './versioning/types';
 
 /** A person's colour: their join order in the project (see theme.css, --author-1 to 6). */
 export type Slot = 1 | 2 | 3 | 4 | 5 | 6;
@@ -31,7 +29,7 @@ export type Project = {
   members: (Person & { role: 'Owner' | 'Member'; id?: string })[];
   documents: DocumentSummary[];
   /** Drafts waiting for the owner's review. */
-  /** `href` opens a real submitted draft; sample reviews leave it out. */
+  /** `href` opens a real submitted draft; the practice review leaves it out. */
   reviews: { title: string; by: Person; document: string; note: string; href?: string }[];
   /** Who can merge: anyone, or only the owner after a review. */
   policy: 'anyone' | 'owner';
@@ -42,7 +40,7 @@ export type Project = {
   inviteCode?: string;
   /** The last day that link works, like "December 30". */
   inviteUntil?: string;
-  /** From the database (true), or one of the sample projects below. */
+  /** From the database (true), or the practice project below. */
   live?: boolean;
 };
 
@@ -52,92 +50,100 @@ export const carl: Person = { name: 'Carl', slot: 3 };
 
 const projects: Project[] = [
   {
-    id: 'thesis-group-3',
-    name: 'Thesis Group 3',
-    about: 'Our survey on how students write papers together.',
+    id: 'practice-thesis',
+    name: 'Practice thesis',
+    about: 'A made-up thesis proposal to try vDocs on.',
     role: 'Owner',
-    status: { label: '1 waiting for your review', due: true },
+    status: { label: '1 to review', due: true },
     members: [
       { ...ben, role: 'Owner' },
       { ...ana, role: 'Member' },
       { ...carl, role: 'Member' },
     ],
-    documents: [
-      { id: 'survey-paper', title: 'Survey paper', lastChange: 'Ana merged the methodology', lastBy: ana, drafts: 2, when: 'Today, 2:10 PM' },
-      { id: 'interview-questions', title: 'Interview questions', lastChange: 'Carl restored an earlier version', drafts: 0, when: 'Yesterday' },
-      { id: 'consent-form', title: 'Consent form', lastChange: 'Ben created the document', drafts: 0, when: 'Monday' },
-    ],
-    reviews: [{ title: 'Add the first results', by: carl, document: 'Survey paper', note: 'Merges without conflicts.' }],
+    documents: [{ id: 'thesis-proposal', title: 'Thesis proposal', lastChange: 'Ana merged the research design', lastBy: ana, drafts: 2, when: 'Today, 2:10 PM' }],
+    reviews: [{ title: 'Add the expected results', by: carl, document: 'Thesis proposal', note: 'Merges without conflicts.' }],
     policy: 'owner',
     updated: 'Today, 2:10 PM',
     thumb: { slot: 2, mark: 2 },
   },
-  {
-    id: 'optics-lab-report',
-    name: 'Optics lab report',
-    about: 'Lab 4: measuring the speed of light with a rotating mirror.',
-    role: 'Member',
-    status: { label: 'Your draft is open' },
-    members: [
-      { name: 'Maya', slot: 1, role: 'Owner' },
-      { name: 'Ben', slot: 2, role: 'Member' },
-      { name: 'Leo', slot: 3, role: 'Member' },
-      { name: 'Priya', slot: 4, role: 'Member' },
-    ],
-    documents: [{ id: 'lab-report', title: 'Lab report', lastChange: 'Maya created the document', drafts: 1, when: 'Yesterday' }],
-    reviews: [],
-    policy: 'anyone',
-    updated: 'Yesterday',
-    thumb: { slot: 1, mark: 3 },
-  },
-  {
-    id: 'reading-group-notes',
-    name: 'Reading group notes',
-    about: 'Weekly summaries for the history of science seminar.',
-    role: 'Member',
-    members: [
-      { name: 'Sofia', slot: 1, role: 'Owner' },
-      { name: 'Ben', slot: 2, role: 'Member' },
-    ],
-    documents: [
-      { id: 'week-6', title: 'Week 6: Galileo', lastChange: 'Sofia merged the summary', drafts: 0, when: 'Last week' },
-      { id: 'week-5', title: 'Week 5: Kepler', lastChange: 'Ben merged the notes', drafts: 0, when: 'Last week' },
-      { id: 'week-4', title: 'Week 4: Copernicus', lastChange: 'Sofia merged the summary', drafts: 0, when: '2 weeks ago' },
-      { id: 'week-3', title: 'Week 3: Ptolemy', lastChange: 'Ben merged the notes', drafts: 0, when: '3 weeks ago' },
-      { id: 'week-2', title: 'Week 2: Aristotle', lastChange: 'Sofia merged the summary', drafts: 0, when: '4 weeks ago' },
-      { id: 'week-1', title: 'Week 1: Introductions', lastChange: 'Sofia created the document', drafts: 0, when: '5 weeks ago' },
-    ],
-    reviews: [],
-    policy: 'anyone',
-    updated: 'Last week',
-    thumb: { slot: 4, mark: 1 },
-  },
 ];
 
-/* ── The one document with content: Ben's draft of the survey paper ── */
+/* ── The practice thesis ── */
 
-export type Section = { id: string; heading: string; text: string };
-export type DraftVersion = { note: string; when: string };
+/** Its Word files, in public/practice: two main versions, and Ben's and Carl's drafts. */
+export const PRACTICE_VERSIONS = ['v1', 'v2', 'ben', 'carl'] as const;
+type PracticeVersion = (typeof PRACTICE_VERSIONS)[number];
 
-/** Ben's draft, as he left it. */
-export const surveyDraft = {
-  name: 'Write the introduction',
-  by: ben,
-  title: 'How students write papers together',
-  /** The main version the draft was started from (see surveyHistory). */
-  startedFrom: { version: 1 },
-  sections: [
-    { id: 'intro', heading: 'Introduction', text: 'Many students write papers in groups. Most share one online document and edit it at the same time.' },
-    { id: 'method', heading: 'Methodology', text: 'We surveyed 50 students in April.' },
-    { id: 'results', heading: 'Results', text: 'Results go here.' },
-  ] satisfies Section[],
-  versions: [
-    { note: 'Fix the survey details', when: 'Today, 3:25 PM' },
-    { note: 'Write the introduction', when: 'Today, 1:40 PM' },
-  ] satisfies DraftVersion[],
+/** Where a version's Word file is downloaded. Browsers keep it by this address, so a changed file needs a new version name. */
+export const practiceFile = (version: PracticeVersion) => `/projects/practice-thesis/thesis-proposal/download?version=${version}`;
+
+const BACKGROUND = ['Background goes here.', 'Potholes damage cars and hurt people. Finding them quickly is the first step to fixing them.'] as const;
+const PHOTOS = ['We will test the detector on 500 road photos.', 'We will test the detector on 500 road photos taken in October.', 'We will test the detector on 1,200 road photos.'] as const;
+const RESULTS = ['Expected results go here.', 'We expect the corrected scores to help most in dark and rainy photos.'] as const;
+
+/** The paragraphs that differ between versions: background, research design, expected results. */
+const PARTS: Record<PracticeVersion, [string, string, string]> = {
+  v1: [BACKGROUND[0], PHOTOS[0], RESULTS[0]],
+  ben: [BACKGROUND[1], PHOTOS[1], RESULTS[0]],
+  v2: [BACKGROUND[0], PHOTOS[2], RESULTS[0]],
+  carl: [BACKGROUND[0], PHOTOS[2], RESULTS[1]],
 };
 
-/** Every saved version of the survey paper, newest first, for History. */
+/** A version's text, as lib/docx/read.ts reads its Word file (demo.test.ts checks they match), with the same ids in every version. */
+export function practiceText(version: PracticeVersion): Doc {
+  const [background, photos, results] = PARTS[version];
+  const p = (text: string): Omit<Block, 'id'> => ({ type: 'paragraph', runs: [{ text }] });
+  const bold = (text: string): Omit<Block, 'id'> => ({ type: 'paragraph', runs: [{ text, bold: true }] });
+  const h = (level: 1 | 2, text: string): Omit<Block, 'id'> => ({ type: 'heading', level, runs: [{ text, bold: true }] });
+  const image = (print: string): Omit<Block, 'id'> => ({ type: 'paragraph', runs: [{ text: '[Image]' }], image: print });
+  const caption = (text: string): Omit<Block, 'id'> => ({ type: 'paragraph', runs: [{ text, bold: true, italic: true }] });
+  return [
+    bold('Finding Potholes in Dark and Rainy Photos:'),
+    bold('A Confidence Calibration Study'),
+    bold('      A Thesis Proposal'),
+    p('Presented to'),
+    p('THE THESIS PANEL'),
+    p('Faculty, Department of Computer Science'),
+    p('University of Science and Technology of Southern Philippines'),
+    p('Cagayan de Oro City'),
+    p('OKAFOR, BEN A.'),
+    p('REYES, ANA M.'),
+    p('SANTOS, CARL D.'),
+    h(1, 'I. Introduction'),
+    h(2, '1.1 Background of the Study'),
+    p(background),
+    h(2, '1.2 Statement of the Problem'),
+    p('A pothole detector gives each pothole it finds a confidence score. The score should mean what it says, but in dark or rainy photos it is often too high.'),
+    h(2, '1.3 Objectives of the Study'),
+    p('This study will correct the scores using three things measured from each photo: blur, light, and contrast. We call the method CCTS.'),
+    h(1, 'II. Methodology'),
+    h(2, '2.1 Research Design'),
+    p(photos),
+    h(2, '2.2 Conceptual Framework'),
+    p('The study has four stages, shown in Figure 1: build the detector, record what it finds, correct its scores, and decide what to do with each one.'),
+    image('ac5b6f33'),
+    caption('Figure 1. Conceptual framework of the study.'),
+    h(2, '2.3 The Proposed Method'),
+    p('Figure 2 shows the idea. The detector stays the same, and CCTS corrects its score for how clear the photo is.'),
+    image('38532a12'),
+    caption('Figure 2. The idea behind CCTS.'),
+    p('Equations (1) and (2) give the corrected score.'),
+    image('21572c28'),
+    p('Figure 3 shows how the method is fitted, and then used on new photos.'),
+    image('99bfc434'),
+    caption('Figure 3. Fitting the method and using it.'),
+    p('Figure 4 sets it beside an earlier method.'),
+    image('0f498358'),
+    caption('Figure 4. Küppers et al. (2020) beside CCTS.'),
+    h(2, '2.4 Expected Results'),
+    p(results),
+  ].map((block, i) => ({ id: `p${i}`, ...block }));
+}
+
+/** Ben's draft: its name, the main version it started from, and what he uploads (see practiceHistory). */
+export const practiceDraft = { name: 'Write the background', startedFrom: 1, version: 'b1' };
+
+/** One version of a document, for History. */
 export type HistoryEntry = {
   id: string;
   by: Person;
@@ -154,7 +160,7 @@ export type HistoryEntry = {
   tag?: string;
   /** Each paragraph it changed: the old text ('' if new) and the new text. */
   changes: [before: string, after: string][];
-  /** Main versions only: the whole document then, one paragraph per section, to compare with the current one. */
+  /** The practice thesis's main versions: the text of each of practiceSections, to compare with the current one. */
   text?: string[];
   /** Real documents: what the card's chip says ("v3"), as `id` is the database id. */
   label?: string;
@@ -162,29 +168,31 @@ export type HistoryEntry = {
   compare?: { then: string; now: string }[];
 };
 
-/** The survey paper's sections, in order, for reading a version's text. */
-export const surveySections = ['Introduction', 'Methodology', 'Results'];
+/** The sections that change between the practice thesis's versions, in order. */
+export const practiceSections = ['Background of the Study', 'Research Design', 'Expected Results'];
 
-export const surveyHistory: HistoryEntry[] = [
-  { id: 'v3', parents: ['v2', 'b2'], line: 'main', createdAt: '2026-12-16T15:50:00Z', by: ben, message: "Merge Ben's introduction", tag: 'Main', when: 'Today, 3:50 PM', main: true, changes: [['Introduction goes here.', 'Many students write papers in groups. Most share one online document and edit it at the same time.'], ['We surveyed 120 students.', 'We surveyed 120 students in April.']], text: ['Many students write papers in groups. Most share one online document and edit it at the same time.', 'We surveyed 120 students in April.', 'Results go here.'] },
-  { id: 'c1', parents: ['v2'], line: 'carl', createdAt: '2026-12-16T15:40:00Z', by: carl, message: 'Add the first results', tag: "Carl's draft", when: 'Today, 3:40 PM', main: false, changes: [['Results go here.', 'Most groups had lost work before.']] },
-  { id: 'b2', parents: ['b1'], line: 'ben', createdAt: '2026-12-16T15:25:00Z', by: ben, message: 'Fix the survey details', when: 'Today, 3:25 PM', main: false, changes: [['We surveyed 50 students.', 'We surveyed 50 students in April.']] },
-  { id: 'v2', parents: ['v1', 'a1'], line: 'main', createdAt: '2026-12-16T14:10:00Z', by: ana, message: "Merge Ana's methodology", when: 'Today, 2:10 PM', main: true, changes: [['We surveyed 50 students.', 'We surveyed 120 students.']], text: ['Introduction goes here.', 'We surveyed 120 students.', 'Results go here.'] },
-  { id: 'b1', parents: ['v1'], line: 'ben', createdAt: '2026-12-16T13:40:00Z', by: ben, message: 'Write the introduction', when: 'Today, 1:40 PM', main: false, changes: [['Introduction goes here.', 'Many students write papers in groups. Most share one online document and edit it at the same time.']] },
-  { id: 'a1', parents: ['v1'], line: 'ana', createdAt: '2026-12-16T13:15:00Z', by: ana, message: 'Update the survey size', when: 'Today, 1:15 PM', main: false, changes: [['We surveyed 50 students.', 'We surveyed 120 students.']] },
-  { id: 'v1', parents: [], line: 'main', createdAt: '2026-12-14T10:00:00Z', by: ana, message: 'Create the outline', when: 'Monday', main: true, changes: [['', 'Introduction goes here.'], ['', 'We surveyed 50 students.'], ['', 'Results go here.']], text: ['Introduction goes here.', 'We surveyed 50 students.', 'Results go here.'] },
+const BOTH = 'We will test the detector on 1,200 road photos taken in October.';
+
+/** Every saved version of the practice thesis, newest first. */
+export const practiceHistory: HistoryEntry[] = [
+  { id: 'v3', parents: ['v2', 'b1'], line: 'main', createdAt: '2026-12-16T15:50:00Z', by: ben, message: "Merge Ben's background", tag: 'Main', when: 'Today, 3:50 PM', main: true, changes: [[BACKGROUND[0], BACKGROUND[1]], [PHOTOS[2], BOTH]], text: [BACKGROUND[1], BOTH, RESULTS[0]] },
+  { id: 'c1', parents: ['v2'], line: 'carl', createdAt: '2026-12-16T15:40:00Z', by: carl, message: 'Add the expected results', tag: "Carl's draft", when: 'Today, 3:40 PM', main: false, changes: [[RESULTS[0], RESULTS[1]]] },
+  { id: 'b1', parents: ['v1'], line: 'ben', createdAt: '2026-12-16T15:25:00Z', by: ben, message: 'Write the background', when: 'Today, 3:25 PM', main: false, changes: [[BACKGROUND[0], BACKGROUND[1]], [PHOTOS[0], PHOTOS[1]]] },
+  { id: 'v2', parents: ['v1', 'a1'], line: 'main', createdAt: '2026-12-16T14:10:00Z', by: ana, message: "Merge Ana's research design", when: 'Today, 2:10 PM', main: true, changes: [[PHOTOS[0], PHOTOS[2]]], text: PARTS.v2 },
+  { id: 'a1', parents: ['v1'], line: 'ana', createdAt: '2026-12-16T13:15:00Z', by: ana, message: 'Use more photos', when: 'Today, 1:15 PM', main: false, changes: [[PHOTOS[0], PHOTOS[2]]] },
+  { id: 'v1', parents: [], line: 'main', createdAt: '2026-12-14T10:00:00Z', by: ana, message: 'Create the outline', when: 'Monday', main: true, changes: [['', BACKGROUND[0]], ['', PHOTOS[0]], ['', RESULTS[0]]], text: PARTS.v1 },
 ];
 
-/* ── Reads: these become database queries ── */
+/* ── Reads ── */
 
 /**
  * Invite links: /join/<code>. One that works and one that has expired, so
- * both screens can be seen. Codes become rows in the database later.
+ * both screens can be seen.
  */
 export type Invite = { code: string; project: string; from: Person; expired: boolean };
 const invites: Invite[] = [
-  { code: 'tg3-7k2p', project: 'thesis-group-3', from: ben, expired: false },
-  { code: 'tg3-old', project: 'thesis-group-3', from: ben, expired: true },
+  { code: 'practice-7k2p', project: 'practice-thesis', from: ben, expired: false },
+  { code: 'practice-old', project: 'practice-thesis', from: ben, expired: true },
 ];
 
 export function listInvites(): Invite[] {
@@ -214,9 +222,9 @@ function withInvite(p: Project): Project {
   return p.role === 'Owner' ? { ...p, inviteCode: inviteFor(p.id)?.code } : p;
 }
 
-/** Only the survey paper has a draft to open; the other documents are listed but not written yet. */
+/** Whether there's a practice document at this address. */
 export function hasContent(projectId: string, documentId: string): boolean {
-  return projectId === 'thesis-group-3' && documentId === 'survey-paper';
+  return projectId === 'practice-thesis' && documentId === 'thesis-proposal';
 }
 
 export function getDocument(projectId: string, documentId: string) {

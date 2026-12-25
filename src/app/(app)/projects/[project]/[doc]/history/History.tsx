@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast, toastProblem } from '@/components/app/Toaster';
 import { useBusy } from '@/components/app/BusyScreen';
-import { colour, surveySections, type HistoryEntry } from '@/lib/demo';
+import { colour, practiceSections, type HistoryEntry } from '@/lib/demo';
 import { lcs } from '@/lib/versioning/diff';
 import { Graph, layout } from '@/lib/versioning/graph';
 import { rails, type Rail } from '@/lib/versioning/rails';
@@ -284,7 +284,7 @@ function wordCounts(changes: HistoryEntry['changes']) {
 function Compare({ id, then, now }: { id: string; then: string[]; now: string[] }) {
   return (
     <dl className="compare" id={id}>
-      {surveySections.map((heading, i) => (
+      {practiceSections.map((heading, i) => (
         <div key={heading}>
           <dt>{heading}</dt>
           {then[i] === now[i] ? (

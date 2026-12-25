@@ -9,7 +9,7 @@ import { NewDocumentForm } from './NewDocumentForm';
 
 type Props = { params: Promise<{ project: string }> };
 
-/** The sample projects are prerendered; real ones render when asked for. */
+/** The practice project is prerendered; real ones render when asked for. */
 export function generateStaticParams() {
   return listProjects().map((p) => ({ project: p.id }));
 }

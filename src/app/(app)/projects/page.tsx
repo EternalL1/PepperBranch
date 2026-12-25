@@ -9,7 +9,6 @@ import { StartTutorial, TutorialInvite } from '@/components/app/Tutorial';
 import { listProjects } from '@/lib/data';
 import { colour, type Project } from '@/lib/demo';
 import { hasSupabase } from '@/lib/supabase/config';
-import { EmptyPreview } from './EmptyPreview';
 import { NewProject } from './NewProject';
 import './projects.css';
 
@@ -17,7 +16,7 @@ export const metadata: Metadata = { title: 'Your projects · vDocs' };
 
 /**
  * Where you land after signing in (design/projects.html): your projects from
- * the database, or the sample projects when Supabase isn't set up.
+ * the database, or the practice project when Supabase isn't set up.
  */
 export default function ProjectsPage() {
   return (
@@ -67,13 +66,6 @@ async function Projects() {
       ))}
     </ul>
   );
-  if (!hasSupabase)
-    return (
-      <>
-        <Head />
-        <EmptyPreview>{grid}</EmptyPreview>
-      </>
-    );
   if (projects.length > 0)
     return (
       <>

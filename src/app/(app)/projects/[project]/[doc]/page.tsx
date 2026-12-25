@@ -3,10 +3,10 @@ import { Suspense } from 'react';
 import { DocHeader } from '@/components/app/DocHeader';
 import { HeadSkeleton } from '@/components/app/Skeleton';
 import { listMyDrafts, listWaiting } from '@/lib/data';
-import { surveyDraft, surveyHistory } from '@/lib/demo';
+import { practiceDraft, practiceHistory } from '@/lib/demo';
 import { documentParams, loadAnyDocument, type DocParams } from './load';
 import { MainDocument } from './MainDocument';
-import { Editor } from './Editor';
+import { PracticeDraft } from './PracticeDraft';
 import { OpeningDocument } from './WordPages';
 
 export const generateStaticParams = documentParams;
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: DocParams): Promise<Metadata>
   return { title: `${document.title} · vDocs` };
 }
 
-/** Your private draft of a document (design/editor.html), or a real document's main version. */
+/** The practice draft, or a real document's main version. */
 export default function DraftPage({ params }: DocParams) {
   const load = loadAnyDocument(params);
   return (
@@ -56,7 +56,9 @@ async function DraftBody({ load }: { load: ReturnType<typeof loadAnyDocument> })
     );
   }
   // What changed on main since the draft started: Ana's merge (v2).
-  const upstream = surveyHistory.find((e) => e.id === 'v2')!;
-  const start = surveyHistory.find((e) => e.main && e.id === `v${surveyDraft.startedFrom.version}`)!;
-  return <Editor draft={surveyDraft} upstream={upstream} startText={start.text!} documentTitle={document.title} base={base} />;
+  const upstream = practiceHistory.find((e) => e.id === 'v2')!;
+  const mine = practiceHistory.find((e) => e.id === practiceDraft.version)!;
+  // A merged change clashes when the draft changed that same sentence too.
+  const clashes = upstream.changes.map(([before]) => mine.changes.some(([b]) => b === before));
+  return <PracticeDraft draft={practiceDraft} upstream={upstream} clashes={clashes} documentTitle={document.title} base={base} />;
 }

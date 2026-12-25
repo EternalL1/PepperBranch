@@ -23,7 +23,7 @@ type Tab = (typeof TABS)[number][0];
 
 /**
  * The project's four tabs. Reviews and Settings only show to the owner. The merge rule
- * is kept on this page only (demo data); it decides whether Reviews has a
+ * decides whether Reviews has a
  * queue, as in the mockup.
  */
 export function ProjectTabs({ project, previews = {} }: { project: Project; previews?: Record<string, DocumentPreview> }) {
@@ -41,7 +41,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
   }, [tab]);
   const [policy, setPolicyState] = useState(project.policy);
   const [byName, setByName] = useState(false);
-  // Your own projects save the choice; the sample ones only change on this page.
+  // Your own projects save the choice; the practice one only changes on this page.
   async function setPolicy(next: Project['policy']) {
     const before = policy;
     setPolicyState(next);
@@ -251,7 +251,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
   );
 }
 
-/** The owner's review of a submitted draft. Demo data: only the survey paper has one, by Carl. */
+/** The owner's review of a submitted draft. For the practice thesis: Carl's. */
 function ReviewLink({ project, documentTitle }: { project: Project; documentTitle: string }) {
   const doc = project.documents.find((d) => d.title === documentTitle);
   if (!doc || !hasContent(project.id, doc.id)) return null;

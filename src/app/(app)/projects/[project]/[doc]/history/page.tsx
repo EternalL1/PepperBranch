@@ -6,7 +6,7 @@ import { DocHeader } from '@/components/app/DocHeader';
 import { HeadSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getHistory } from '@/lib/data';
-import { surveyHistory } from '@/lib/demo';
+import { practiceHistory } from '@/lib/demo';
 import { isSample } from '@/lib/sample';
 import { documentParams, loadDocument, type DocParams } from '../load';
 import { History } from './History';
@@ -44,7 +44,7 @@ async function Screen({ params, searchParams }: HistoryProps) {
         <DocHeader load={loadDocument(params)} current="history" />
         <main className="wide">
           <Head />
-          <History entries={surveyHistory} />
+          <History entries={practiceHistory} />
         </main>
       </>
     );

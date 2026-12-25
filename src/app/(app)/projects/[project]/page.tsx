@@ -9,7 +9,7 @@ import { ProjectTabs } from './ProjectTabs';
 
 type Props = { params: Promise<{ project: string }> };
 
-// The sample projects are prerendered; your own are read for each visit.
+// The practice project is prerendered; your own are read for each visit.
 export function generateStaticParams() {
   return sampleProjects().map((p) => ({ project: p.id }));
 }
