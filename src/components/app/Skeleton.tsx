@@ -34,7 +34,11 @@ export function PageSkeleton() {
 export function ProjectsSkeleton() {
   return (
     <ul className="grid-projects" aria-busy="true" aria-label="Loading your projects">
-      {[0, 1, 2].map((n) => (
+      <li className="new-card proj" aria-hidden="true">
+        <span className="thumb" />
+        <span className="skel w-1/2" style={{ height: 20 }} />
+      </li>
+      {[0, 1].map((n) => (
         <li key={n} className="card proj" aria-hidden="true">
           <span className="skel" style={{ height: 112, borderRadius: 'var(--radius-sm)' }} />
           <span className="skel w-1/2" style={{ height: 20 }} />

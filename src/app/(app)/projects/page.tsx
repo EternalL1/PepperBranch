@@ -40,19 +40,13 @@ export default function ProjectsPage() {
   );
 }
 
-/** The heading, with New project beside it once you have projects (when you have none, it's in the empty card). */
-function Head({ newProject = false }: { newProject?: boolean }) {
+function Head() {
   return (
     <div className="page-head">
       <div>
         <h1>Your projects</h1>
         <p className="lede">Each project is a group of people and the documents they write together.</p>
       </div>
-      {newProject && (
-        <div className="actions">
-          <NewProject />
-        </div>
-      )}
     </div>
   );
 }
@@ -61,6 +55,11 @@ async function Projects() {
   const projects = await listProjects();
   const grid = (
     <ul className="grid-projects">
+      {hasSupabase && (
+        <li>
+          <NewProject card />
+        </li>
+      )}
       {projects.map((p) => (
         <li key={p.id}>
           <ProjectCard project={p} />
@@ -78,7 +77,7 @@ async function Projects() {
   if (projects.length > 0)
     return (
       <>
-        <Head newProject />
+        <Head />
         {grid}
         <TutorialInvite />
       </>
