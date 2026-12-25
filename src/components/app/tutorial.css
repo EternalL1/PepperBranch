@@ -1,0 +1,51 @@
+/* ── The tutorial (Tutorial.tsx): a guide card, a ring around what to press, and a petal per level ── */
+.app .quest { position: fixed; right: 20px; bottom: 20px; z-index: 45; display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: start; width: min(380px, calc(100vw - 24px)); padding: 18px 48px 18px 18px; border: 1px solid var(--glass-edge); border-radius: var(--radius); background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); animation: quest-in 260ms var(--ease-out); }
+.app .quest h2 { margin: 2px 0 4px; font-size: 1.1em; font-weight: 700; letter-spacing: -0.01em; }
+.app .quest p { margin: 0; text-wrap: pretty; }
+.app .quest > .btn, .app .quest > .btn-row { grid-column: 2; justify-self: start; }
+.app .quest-close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; transition: background-color var(--state) ease; }
+@media (hover: hover) and (pointer: fine) { .app .quest-close:hover { background: var(--hover); color: var(--ink); } }
+.app .quest[data-finished] { padding: 22px; }
+.app .quest[data-finished] > .btn-row { grid-column: 1 / -1; justify-self: end; }
+
+/* Room to scroll the last thing on a page clear of the card. */
+.app:has(.quest) main { padding-bottom: 260px; }
+
+.app [data-quest] { outline: 3px solid var(--accent); outline-offset: 4px; animation: quest-ring 1.6s ease-in-out infinite; }
+/* Plain links and groups have no corners of their own; buttons and fields keep theirs. */
+.app [data-quest]:is(.doc-name, .sides, .actions, .done a) { border-radius: 14px; }
+/* These sit in a box that cuts off what sticks out, so their ring goes inside. */
+.app :is(.crumbs, .tabs, .vcard) [data-quest] { outline-offset: -3px; animation-name: quest-ring-in; }
+.app .crumbs [data-quest] { padding-inline: 10px; border-radius: var(--radius-pill); }
+/* On phones it's the back arrow: a circle, clear of the edge that would cut it. */
+.app .crumbs .crumb-up[data-quest] { padding: 0; margin-left: 0; }
+.app .vcard [data-quest] { border-radius: var(--radius); }
+@keyframes quest-ring-in { 50% { outline-color: color-mix(in oklab, var(--accent) 45%, transparent); } }
+@keyframes quest-ring { 50% { outline-offset: 8px; outline-color: color-mix(in oklab, var(--accent) 45%, transparent); } }
+@keyframes quest-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* The petal you just earned opens from the flower's centre. */
+.petal-new { animation: petal-bloom 500ms var(--ease-out); }
+@keyframes petal-bloom { from { opacity: 0; transform: scale(.6); } }
+
+.app .quest-invite { display: flex; align-items: center; gap: 16px; }
+.app .quest-invite > svg { flex: none; }
+.app .quest-invite > div:first-of-type { flex: 1; min-width: 0; }
+.app .quest-invite h2 { margin: 0; font-size: 1em; font-weight: 600; }
+.app .quest-invite p { margin: 0; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .app .quest { right: 12px; left: 12px; bottom: 12px; width: auto; }
+  /* The card has the bottom of the screen: the conflict pill would sit under it, and toasts go above it. */
+  .app:has(.quest) .conflict-pill { display: none; }
+  .app:has(.quest) .toasts { top: 84px; bottom: auto; }
+}
+@media (max-width: 560px) {
+  .app .quest-invite { flex-wrap: wrap; }
+  .app .quest-invite .btn-row { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .quest, .petal-new { animation-name: quest-fade; }
+  .app [data-quest] { animation: none; }
+}
+@keyframes quest-fade { from { opacity: 0; } }
