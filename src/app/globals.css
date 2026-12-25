@@ -12,6 +12,15 @@
 
 /* Base styles sit in the base layer so Tailwind utilities can override them. */
 @layer base {
+  /*
+   * The room the floating bar takes. Next also reads this after a link: without
+   * it, the sticky bar counts as "the new page's top is in view", so the page
+   * keeps the old scroll position and its title opens hidden under the bar.
+   */
+  html {
+    scroll-padding-top: calc(var(--bar-h) + 28px);
+  }
+
   body {
     min-height: 100vh;
     background: var(--backdrop);

@@ -50,7 +50,6 @@ export function DocDiff({
           {diff.changes > 0 && <DiffTools />}
         </div>
       </div>
-      {diff.changes === 0 && <p className="diff-empty meta">No changes yet.</p>}
       {files && marks ? (
         <WordDiff
           before={{ src: files.before.src, label: `${before.title}: ${before.meta}`, marks: marks.before }}
