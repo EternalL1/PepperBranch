@@ -55,6 +55,20 @@
     @media (hover: hover) and (pointer: fine) { .doc-card:has(a.doc-name):hover .doc-page { transform: translateY(-2cqw); } }
     @media (prefers-reduced-motion: reduce) { .doc-page { transition: none; } .doc-card:has(a.doc-name):hover .doc-page { transform: none; } }
 
+    /* New document: the + sits in the middle of the page's visible part. */
+    .doc-grid .new-card { border-radius: var(--radius-sm); }
+    .new-card .doc-page { height: auto; bottom: -10cqw; display: grid; place-items: center; padding: 0 0 10cqw; }
+    @media (hover: hover) and (pointer: fine) { .new-card:hover .doc-page { transform: translateY(-2cqw); } }
+    @media (prefers-reduced-motion: reduce) { .new-card:hover .doc-page { transform: none; } }
+    /* One column: a short row, so it doesn't push your documents down. */
+    @media (max-width: 457px) {
+      .doc-grid .new-card { flex-direction: row; align-items: center; padding: 10px; }
+      .new-card .doc-thumb { flex: none; width: 52px; height: 52px; aspect-ratio: auto; border: 0; border-radius: 10px; }
+      .new-card .doc-page { inset: 0; padding: 0; background: none; box-shadow: none; }
+      .new-card .doc-page .plus { width: 24px; height: 24px; }
+      .new-card .doc-foot { padding-block: 0; }
+    }
+
     .doc-foot { display: flex; flex-direction: column; gap: 6px; padding: 12px 6px 8px 16px; min-width: 0; }
     .doc-name { overflow: hidden; padding-right: 10px; font-size: 16px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap; text-overflow: ellipsis; outline: none; }
     /* The whole card opens the document; the menu stays on top of it. */
