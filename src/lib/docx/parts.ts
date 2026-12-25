@@ -90,6 +90,31 @@ export function plan(missing: Part[], gap = 64 * 1024): { from: number; to: numb
   return runs;
 }
 
+/** The index of a smaller file, with only the parts whose name `keep` allows. */
+export function pick(index: ZipIndex, keep: (name: string) => boolean): ZipIndex {
+  const d = index.directory;
+  const length = (r: number) => 46 + u16(d, r + 28) + u16(d, r + 30) + u16(d, r + 32);
+  const chosen = index.parts.filter((p) => keep(nameOf(p)));
+  const directory = new Uint8Array(chosen.reduce((n, p) => n + length(p.record), 0));
+  let at = 0;
+  const parts = chosen.map((p) => {
+    const record = at;
+    directory.set(d.subarray(p.record, p.record + length(p.record)), at);
+    at += length(p.record);
+    return { ...p, record };
+  });
+  const end = index.end.slice();
+  for (const o of [8, 10]) {
+    end[o] = parts.length & 0xff;
+    end[o + 1] = parts.length >>> 8;
+  }
+  put32(end, 12, directory.length);
+  return { parts, directory, end };
+}
+
+/** A part's name in the zip. Its key ends in four numbers. */
+export const nameOf = (p: Part) => p.key.split('|').slice(0, -4).join('|');
+
 /** Puts the file back together from its parts (`bytes`, in `index.parts` order). */
 export function assemble(index: ZipIndex, bytes: Uint8Array[]): Uint8Array {
   const body = bytes.reduce((n, b) => n + b.length, 0);

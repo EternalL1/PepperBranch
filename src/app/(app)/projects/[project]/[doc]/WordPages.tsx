@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LoadingCard } from '@/components/app/BusyScreen';
-import { loadWordFile } from './wordFile';
+import { loadFirstPage, loadWordFile } from './wordFile';
 import type { Mark } from './wordMarks';
 import './word.css';
 
@@ -28,13 +28,14 @@ function dropForeignStyles(root: HTMLElement) {
 
 /** Files already loaded this visit, by address, so each loads once. */
 const files = new Map<string, Promise<Uint8Array>>();
-function load(src: string): Promise<Uint8Array> {
-  if (!files.has(src)) {
-    const p = loadWordFile(src);
-    p.catch(() => files.delete(src));
-    files.set(src, p);
+function load(src: string, firstPage: boolean): Promise<Uint8Array> {
+  const key = firstPage ? `page ${src}` : src;
+  if (!files.has(key)) {
+    const p = firstPage ? loadFirstPage(src) : loadWordFile(src);
+    p.catch(() => files.delete(key));
+    files.set(key, p);
   }
-  return files.get(src)!;
+  return files.get(key)!;
 }
 
 /**
@@ -58,7 +59,8 @@ export function WordPages({ src, label, fallback }: { src: string; label: string
 
 /**
  * Just the drawn pages, with the changed paragraphs marked (`marks`), for one
- * side of a comparison. Says when it's ready, or failed, through `onState`.
+ * side of a comparison; or only the first page, for a card. Says when it's
+ * ready, or failed, through `onState`.
  */
 export function WordRender({
   src,
@@ -67,6 +69,7 @@ export function WordRender({
   onState,
   marks,
   side = 'after',
+  firstPage = false,
 }: {
   src: string;
   label: string;
@@ -74,6 +77,7 @@ export function WordRender({
   onState: (s: State) => void;
   marks?: Mark[];
   side?: 'before' | 'after';
+  firstPage?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -90,7 +94,7 @@ export function WordRender({
     let stop = false;
     (async () => {
       try {
-        const [{ renderAsync }, bytes] = await Promise.all([import('docx-preview'), load(src)]);
+        const [{ renderAsync }, bytes] = await Promise.all([import('docx-preview'), load(src, firstPage)]);
         if (stop) return;
         report.current('drawing');
         el.replaceChildren();
@@ -99,6 +103,8 @@ export function WordRender({
           inWrapper: true,
           breakPages: true,
           ignoreLastRenderedPageBreak: true,
+          // A first page comes without the fonts in its file.
+          ignoreFonts: firstPage,
           renderHeaders: true,
           renderFooters: true,
           renderFootnotes: true,
@@ -146,7 +152,7 @@ export function WordRender({
     return () => {
       stop = true;
     };
-  }, [src, side]);
+  }, [src, side, firstPage]);
 
   // Fit the pages to the column: a Letter page is 816px wide, wider than a phone.
   useEffect(() => {
