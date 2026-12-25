@@ -120,9 +120,14 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
           ) : (
             <ul className="doc-grid">
               <li>
-                <Link className="new-card" href={`/projects/${project.id}/new`}>
-                  <Plus />
-                  New document
+                <Link className="doc-card new-card" href={`/projects/${project.id}/new`}>
+                  <span className="doc-thumb">
+                    <Plus />
+                  </span>
+                  <span className="doc-foot">
+                    <b>New document</b>
+                    <span className="meta">Upload a Word or text file</span>
+                  </span>
                 </Link>
               </li>
               {(byName ? [...project.documents].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })) : project.documents).map((d) => (
