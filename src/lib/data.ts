@@ -97,8 +97,8 @@ export async function getProject(id: string, { invite = true }: { invite?: boole
   return project;
 }
 
-/** A document card's first page: its opening paragraphs, and whether it's a Word file. */
-export type DocumentPreview = { blocks: Doc; file: boolean };
+/** A document card's first page: its opening paragraphs and, if it's a Word file, the version to draw it from. */
+export type DocumentPreview = { blocks: Doc; file?: string };
 
 /** How much of each document a card shows; the rest is off the bottom of its little page. */
 const PREVIEW_BLOCKS = 12;
@@ -106,16 +106,16 @@ const PREVIEW_BLOCKS = 12;
 /**
  * The newest main version of each of the project's documents, cut to what its
  * card shows. The database does the cutting, in one request: a thesis is
- * 200 KB, its first paragraphs 1 KB. The practice project has none; its card
- * shows a sketch instead.
+ * 200 KB, its first paragraphs 1 KB.
  */
 export async function getDocumentPreviews(projectId: string): Promise<Record<string, DocumentPreview>> {
-  if (!hasSupabase || isSample(projectId)) return {};
+  if (isSample(projectId)) return demo.practicePreviews(projectId);
+  if (!hasSupabase) return {};
   const supabase = await createClient();
   const first = Array.from({ length: PREVIEW_BLOCKS }, (_, i) => `b${i}:content->${i}`).join(', ');
   const { data, error } = await supabase
     .from('documents')
-    .select(`id, versions!versions_document_id_fkey(file, ${first})`)
+    .select(`id, versions!versions_document_id_fkey(id, file, ${first})`)
     .eq('project_id', projectId)
     .is('versions.draft_id', null)
     .order('number', { referencedTable: 'versions', ascending: false })
@@ -127,7 +127,7 @@ export async function getDocumentPreviews(projectId: string): Promise<Record<str
     const v = d.versions[0];
     if (!v) continue;
     const blocks = Array.from({ length: PREVIEW_BLOCKS }, (_, i) => v[`b${i}`] as Doc[number] | null).filter((b) => b !== null);
-    out[d.id] = { blocks: blocks.map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, text: r.text.slice(0, 400) })) })), file: !!v.file };
+    out[d.id] = { blocks: blocks.map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, text: r.text.slice(0, 400) })) })), file: v.file ? (v.id as string) : undefined };
   }
   return out;
 }

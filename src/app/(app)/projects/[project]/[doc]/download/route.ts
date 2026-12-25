@@ -16,8 +16,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/projects/[pr
   const version = request.nextUrl.searchParams.get('version');
   if (isSample(project) || isSample(doc)) {
     // The practice thesis's files come with the app (public/practice).
-    if (!PRACTICE_VERSIONS.some((v) => v === version)) return new NextResponse('There’s no Word file for this version.', { status: 404 });
-    const url = `/practice/thesis-proposal-${version}.docx`;
+    const file = version ?? 'v2';
+    if (!PRACTICE_VERSIONS.some((v) => v === file)) return new NextResponse('There’s no Word file for this version.', { status: 404 });
+    const url = `/practice/thesis-proposal-${file}.docx`;
     return request.nextUrl.searchParams.has('link') ? NextResponse.json({ url }) : NextResponse.redirect(new URL(url, request.url), 303);
   }
   const supabase = await createClient();

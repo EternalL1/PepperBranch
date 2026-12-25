@@ -1,6 +1,6 @@
 'use client';
 
-import { assemble, partsOf, plan, readIndex, wholePart } from '@/lib/docx/parts';
+import { assemble, type Part, partsOf, pick, plan, readIndex, wholePart } from '@/lib/docx/parts';
 
 /**
  * Where a version's Word file's parts are kept in this browser between visits.
@@ -21,7 +21,10 @@ const TAIL = 64 * 1024;
  */
 const KEEP_VERSIONS = 20;
 
-/** When an index was kept, so the oldest go first. */
+/** How many documents' first pages are kept, for their cards. */
+const KEEP_PAGES = 60;
+
+/** When an index or a first page was kept, so the oldest go first. */
 const KEPT_AT = 'x-kept-at';
 
 /**
@@ -48,16 +51,10 @@ async function whole(src: string): Promise<Uint8Array> {
 
 async function inParts(src: string): Promise<Uint8Array> {
   const cache = await caches.open(WORD_CACHE);
-  const keep = (key: string, bytes: Uint8Array) => cache.put(local(key), new Response(bytes as BlobPart)).catch(() => {}); // Full storage: just don't keep it.
-  const kept = async (key: string) => {
-    const res = await cache.match(local(key));
-    return res ? new Uint8Array(await res.arrayBuffer()) : undefined;
-  };
-
   const range = ranges(src);
 
   const indexKey = `index ${src}`;
-  let tail = await kept(indexKey);
+  let tail = await kept(cache, indexKey);
   if (!tail) {
     const got = await range(`bytes=-${TAIL}`);
     if (got.whole) return got.bytes; // A small file comes whole.
@@ -66,18 +63,69 @@ async function inParts(src: string): Promise<Uint8Array> {
   const index = readIndex(tail);
   if (!index) throw new Error('The file’s index couldn’t be read.');
 
+  const parts = await getParts(cache, range, index.parts);
+  // Only a set version's file never changes; the newest main version's does.
+  if (/[?&]version=/.test(src) && !(await cache.match(local(indexKey)))) void keepIndex(cache, indexKey, tail).then(() => prune(cache));
+  return assemble(index, parts);
+}
+
+/**
+ * Just a version's first page, as a small Word file, for its document's card:
+ * the text and that page's pictures are downloaded, not its fonts or the rest
+ * of its pictures. The page is kept in this browser; what it was cut from isn't.
+ */
+export async function loadFirstPage(src: string): Promise<Uint8Array> {
+  const { cutToFirstPage, firstPagePictures, isText } = await import('@/lib/docx/firstPage');
+  if (typeof caches === 'undefined') return cutToFirstPage(await whole(src));
+  const cache = await caches.open(WORD_CACHE);
+  const pageKey = `page ${src}`;
+  const had = await kept(cache, pageKey);
+  if (had) return had;
+
+  const range = ranges(src);
+  let file: Uint8Array;
+  let tail = await kept(cache, `index ${src}`);
+  const got = tail ? undefined : await range(`bytes=-${TAIL}`);
+  tail ??= got!.bytes;
+  if (got?.whole) file = tail;
+  else {
+    const index = readIndex(tail);
+    if (!index) throw new Error('The file’s index couldn’t be read.');
+    const text = pick(index, isText);
+    const textBytes = await getParts(cache, range, text.parts, false);
+    const pictures = firstPagePictures(assemble(text, textBytes));
+    const page = pick(index, (name) => isText(name) || pictures.has(name));
+    const have = new Map(text.parts.map((p, i) => [p.key, textBytes[i]]));
+    const rest = page.parts.filter((p) => !have.has(p.key));
+    (await getParts(cache, range, rest, false)).forEach((b, i) => have.set(rest[i].key, b));
+    file = assemble(page, page.parts.map((p) => have.get(p.key)!));
+  }
+  const page = cutToFirstPage(file);
+  void keepIndex(cache, pageKey, page).then(() => prunePages(cache));
+  return page;
+}
+
+type Range = ReturnType<typeof ranges>;
+
+async function kept(cache: Cache, key: string): Promise<Uint8Array | undefined> {
+  const res = await cache.match(local(key));
+  return res ? new Uint8Array(await res.arrayBuffer()) : undefined;
+}
+
+/** The bytes of `parts`, in order: from this browser, or downloaded (and then kept, unless `keep` is false). */
+async function getParts(cache: Cache, range: Range, parts: Part[], keep = true): Promise<Uint8Array[]> {
   // A kept part must be whole; one cut short (a write that didn't finish) is downloaded again.
   const have = await Promise.all(
-    index.parts.map(async (p) => {
-      const b = await kept(`part ${p.key}`);
+    parts.map(async (p) => {
+      const b = await kept(cache, `part ${p.key}`);
       if (b && wholePart(b, p.key)) return b;
       if (b) void cache.delete(local(`part ${p.key}`));
       return undefined;
     }),
   );
   // From here to the downloads starting, no waiting: so another file sees these parts as pending.
-  const bytes: (Uint8Array | Promise<Uint8Array>)[] = have.map((b, i) => b ?? pending.get(index.parts[i].key) ?? new Uint8Array(0));
-  const missing = index.parts.filter((p, i) => !have[i] && !pending.has(p.key));
+  const bytes: (Uint8Array | Promise<Uint8Array>)[] = have.map((b, i) => b ?? pending.get(parts[i].key) ?? new Uint8Array(0));
+  const missing = parts.filter((p, i) => !have[i] && !pending.has(p.key));
   const runs = plan(missing);
   for (const run of runs) {
     const got = range(`bytes=${run.from}-${run.to - 1}`).then((got) => {
@@ -87,17 +135,18 @@ async function inParts(src: string): Promise<Uint8Array> {
     for (const p of run.parts) {
       const part = got.then((all) => all.slice(p.start - run.from, p.end - run.from));
       pending.set(p.key, part);
-      bytes[index.parts.indexOf(p)] = part;
+      bytes[parts.indexOf(p)] = part;
       part.then(
-        (b) => void keep(`part ${p.key}`, b).finally(() => pending.delete(p.key)),
+        (b) => {
+          if (!keep) return pending.delete(p.key);
+          // Full storage: just don't keep it.
+          void cache.put(local(`part ${p.key}`), new Response(b as BlobPart)).catch(() => {}).finally(() => pending.delete(p.key));
+        },
         () => pending.delete(p.key),
       );
     }
   }
-  const parts = await Promise.all(bytes);
-  // Only a set version's file never changes; the newest main version's does.
-  if (/[?&]version=/.test(src) && !(await cache.match(local(indexKey)))) void keepIndex(cache, indexKey, tail).then(() => prune(cache));
-  return assemble(index, parts);
+  return Promise.all(bytes);
 }
 
 /**
@@ -181,6 +230,20 @@ async function prune(cache: Cache): Promise<void> {
         .filter((r) => !used.has(decodeURIComponent(new URL(r.url).pathname.slice(partPrefix.length))))
         .map((r) => cache.delete(r)),
     );
+  } catch {
+    // Pruning only saves space; next time.
+  }
+}
+
+/** Keeps only the newest KEEP_PAGES first pages. Never fails. */
+async function prunePages(cache: Cache): Promise<void> {
+  try {
+    const prefix = `/word-parts/${encodeURIComponent('page ')}`;
+    const pages = (await cache.keys()).filter((r) => new URL(r.url).pathname.startsWith(prefix));
+    if (pages.length <= KEEP_PAGES) return;
+    const aged = await Promise.all(pages.map(async (req) => ({ req, at: Number((await cache.match(req))?.headers.get(KEPT_AT) ?? 0) })));
+    aged.sort((a, b) => b.at - a.at);
+    await Promise.all(aged.slice(KEEP_PAGES).map((p) => cache.delete(p.req)));
   } catch {
     // Pruning only saves space; next time.
   }

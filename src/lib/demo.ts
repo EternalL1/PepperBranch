@@ -140,6 +140,9 @@ export function practiceText(version: PracticeVersion): Doc {
   ].map((block, i) => ({ id: `p${i}`, ...block }));
 }
 
+/** The practice project's card shows its newest main version, before you merge. */
+export const practicePreviews = (projectId: string): Record<string, { blocks: Doc; file: string }> => (projectId === 'practice-thesis' ? { 'thesis-proposal': { blocks: practiceText('v2').slice(0, 12), file: 'v2' } } : {});
+
 /** Ben's draft: its name, the main version it started from, and what he uploads (see practiceHistory). */
 export const practiceDraft = { name: 'Write the background', startedFrom: 1, version: 'b1' };
 
