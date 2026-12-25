@@ -7,7 +7,8 @@ export function Plus() {
   );
 }
 
-/** What's on the New project card; its placeholder (Skeleton.tsx) shows the same. */
+/* What's on the New project and New document cards; their placeholders (Skeleton.tsx) show the same. */
+
 export function NewProjectCard() {
   return (
     <>
@@ -17,6 +18,20 @@ export function NewProjectCard() {
       <span className="about">
         <b>New project</b>
         <span className="meta">Start one and invite your group</span>
+      </span>
+    </>
+  );
+}
+
+export function NewDocumentCard() {
+  return (
+    <>
+      <span className="doc-thumb">
+        <Plus />
+      </span>
+      <span className="doc-foot">
+        <b>New document</b>
+        <span className="meta">Upload a Word or text file</span>
       </span>
     </>
   );

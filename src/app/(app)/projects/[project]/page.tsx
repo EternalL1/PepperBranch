@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { PageSkeleton } from '@/components/app/Skeleton';
+import { ProjectSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getDocumentPreviews, listProjectWaiting, getProject } from '@/lib/data';
 import { listProjects as sampleProjects } from '@/lib/demo';
@@ -41,7 +41,7 @@ export default function ProjectPage({ params }: Props) {
         }
       />
       <main className="wide">
-        <Suspense fallback={<PageSkeleton />}>
+        <Suspense fallback={<ProjectSkeleton />}>
           <ProjectBody params={params} />
         </Suspense>
       </main>

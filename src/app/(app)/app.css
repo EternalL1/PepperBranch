@@ -213,6 +213,8 @@
     .oops .person .av { width: 22px; height: 22px; font-size: 10px; }
 
     /* ── Loading: shimmering placeholders the shape of the content ── */
+    /* A placeholder for words: it sits in a real line of text, so the line keeps its height. */
+    .skel.words { display: inline-block; max-width: 100%; vertical-align: -.1em; }
     .skel { display: block; height: .9em; border-radius: 6px; background: linear-gradient(90deg, var(--hover) 0 40%, var(--selected) 50%, var(--hover) 60% 100%) 0 0 / 300% 100%; animation: skel 1.4s ease-in-out infinite; }
 
     @media (prefers-reduced-motion: reduce) {
