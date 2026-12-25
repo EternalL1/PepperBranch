@@ -52,6 +52,62 @@ export function placePagePictures(root: HTMLElement, bytes: Uint8Array) {
   }
 }
 
+/** A picture in the text: its size in points and, if it floats at an offset across the page, that offset and where from. */
+export type TextPicture = { width: number; height: number; x: number | null; fromX: string };
+
+/** The text's pictures, in order. */
+export function textPictures(bytes: Uint8Array): TextPicture[] {
+  const xml = unzipSync(bytes, { filter: (f) => f.name === 'word/document.xml' })['word/document.xml'];
+  if (!xml) return [];
+  return Array.from(parse(xml).getElementsByTagNameNS(WP, 'extent')).map((size) => {
+    const picture = size.parentNode as typeof size;
+    const h = picture.getElementsByTagNameNS(WP, 'positionH')[0];
+    const offset = h?.getElementsByTagNameNS(WP, 'posOffset')[0]?.textContent;
+    return {
+      width: Number(size.getAttribute('cx')) / EMU_PER_PT,
+      height: Number(size.getAttribute('cy')) / EMU_PER_PT,
+      x: offset ? Number(offset) / EMU_PER_PT : null,
+      fromX: h?.getAttribute('relativeFrom') ?? '',
+    };
+  });
+}
+
+/**
+ * docx-preview starts every picture text wraps around at the margin, so a wide
+ * figure Word starts left of it runs off the page's right side. Start those
+ * where Word does. Pictures further right stay put: moving one would leave a
+ * gap where Word has text.
+ */
+export function placeWidePictures(root: HTMLElement, bytes: Uint8Array) {
+  const boxes = [...root.querySelectorAll('section.docx > article img')].flatMap((img) => {
+    const box = img.parentElement;
+    return box?.tagName === 'DIV' && box.style.height && box.style.width !== '0px' ? [box] : [];
+  });
+  if (!boxes.length) return;
+  const pictures = textPictures(bytes);
+  const near = (css: string, pt: number) => Math.abs(parseFloat(css) - pt) < 0.05;
+  let at = 0;
+  for (const box of boxes) {
+    // Both are in the file's order, but the file may have some that aren't drawn.
+    const found = pictures.findIndex((p, i) => i >= at && near(box.style.height, p.height) && (box.style.width === '100%' || near(box.style.width, p.width)));
+    if (found < 0) continue;
+    at = found + 1;
+    const { x, fromX } = pictures[found];
+    const line = box.closest('p');
+    const page = box.closest<HTMLElement>('section.docx');
+    if (x === null || !line || !page || (fromX !== 'column' && (!['margin', 'page'].includes(fromX) || box.closest('td')))) continue;
+    // From the margin, in points.
+    const start = fromX === 'page' ? x - (parseFloat(page.style.paddingLeft) || 0) : x;
+    if (start >= 0) continue;
+    // The line may start further in than the margin; a first-line indent doesn't move a picture text wraps beside.
+    const { marginLeft, textIndent } = getComputedStyle(line);
+    const indent = (parseFloat(marginLeft) || 0) + (box.style.float ? 0 : parseFloat(textIndent) || 0);
+    box.style.marginLeft = `calc(${start}pt - ${indent}px)`;
+    // As wide as before to its line, or a centred line would take half the move back.
+    if (!box.style.float) box.style.marginRight = `calc(${indent}px - ${start}pt)`;
+  }
+}
+
 /** docx-preview scales a cropped picture up around its middle; move what's left of it to where the picture starts. */
 export function placeCrops(root: HTMLElement) {
   for (const img of root.querySelectorAll<HTMLElement>('img')) {
