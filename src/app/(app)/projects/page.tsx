@@ -5,6 +5,7 @@ import { ArrivalToast } from '@/components/app/ArrivalToast';
 import { EmptyState } from '@/components/app/EmptyState';
 import { ProjectsSkeleton } from '@/components/app/Skeleton';
 import { TopBar } from '@/components/app/TopBar';
+import { StartTutorial, TutorialInvite } from '@/components/app/Tutorial';
 import { listProjects } from '@/lib/data';
 import { colour, type Project } from '@/lib/demo';
 import { hasSupabase } from '@/lib/supabase/config';
@@ -79,6 +80,7 @@ async function Projects() {
       <>
         <Head newProject />
         {grid}
+        <TutorialInvite />
       </>
     );
   return (
@@ -91,9 +93,7 @@ async function Projects() {
         actions={
           <>
             <NewProject />
-            <Link className="btn" href="/projects/thesis-group-3">
-              Look around the sample project
-            </Link>
+            <StartTutorial />
           </>
         }
       >

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { StartTutorial } from '@/components/app/Tutorial';
 import { TopBar } from '@/components/app/TopBar';
 import { signOut } from '@/app/sign-in/actions';
 import { getSignedInEmail } from '@/lib/session';
@@ -42,6 +43,13 @@ export default function ProfilePage() {
               · <Link href="/projects">See all</Link>
             </dd>
           </dl>
+        </section>
+        <section className="card card-b out">
+          <div>
+            <h2>Tutorial</h2>
+            <p>Learn vDocs by using it, in a practice project where nothing is saved.</p>
+          </div>
+          <StartTutorial />
         </section>
         <section className="card card-b out">
           <div>
