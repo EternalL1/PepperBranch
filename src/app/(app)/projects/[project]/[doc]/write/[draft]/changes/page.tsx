@@ -69,7 +69,7 @@ async function Body({ load }: { load: ReturnType<typeof loadChanges> }) {
       <DocDiff
         diff={preview.diff}
         before={{ title: 'Before', meta: `Version ${base.number}, where your draft started` }}
-        after={{ title: draft.name, meta: draft.status === 'merged' ? `Merged, ${draft.when.replace(/^Today/, 'today')}` : 'Your draft' }}
+        after={{ title: 'Your draft', meta: draft.status === 'merged' ? `${draft.name}, merged ${draft.when.replace(/^Today/, 'today')}` : draft.name }}
         locked={draft.status === 'submitted'}
         files={files ? { before: { src: src(files.before), doc: base.content }, after: { src: src(files.after), doc: ours } } : undefined}
       />
