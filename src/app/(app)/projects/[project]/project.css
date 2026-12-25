@@ -40,6 +40,11 @@
     /* A tall picture of the first page, cut off by the card's foot as in Docs. */
     .doc-thumb { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0; background: var(--hover); border-bottom: 1px solid var(--line-strong); container-type: inline-size; }
     .doc-page { position: absolute; top: 10cqw; left: 10cqw; right: 10cqw; height: 140cqw; padding: 9cqw 8cqw; border-radius: 1.2cqw; background: #fff; color: #1d1d1f; box-shadow: 0 0 0 1px rgb(0 0 0 / .06), 0 4px 14px -6px rgb(0 0 0 / .25); font-family: var(--font-doc); font-size: 3.4cqw; line-height: 1.45; transform-origin: 50% 0; transition: transform 300ms var(--ease-out); }
+    /* A Word file's real first page: blank paper until it's drawn, then it fades in. */
+    .doc-page.real { padding: 0; overflow: hidden; }
+    .doc-page.real .word-pages { opacity: 0; transition: opacity 200ms ease; }
+    .doc-page.real[data-ready] .word-pages { opacity: 1; }
+    .doc-page.real section.docx:not(:first-of-type) { display: none; }
     /* A paper stays paper in dark mode, as in Drive, so the picture matches the file. */
     .doc-page p { margin: 0 0 .7em; overflow-wrap: anywhere; }
     .doc-page .h1 { font-size: 1.7em; font-weight: 600; line-height: 1.2; margin-bottom: .5em; }
@@ -55,18 +60,11 @@
     @media (hover: hover) and (pointer: fine) { .doc-card:has(a.doc-name):hover .doc-page { transform: translateY(-2cqw); } }
     @media (prefers-reduced-motion: reduce) { .doc-page { transition: none; } .doc-card:has(a.doc-name):hover .doc-page { transform: none; } }
 
-    /* New document: the + sits in the middle of the page's visible part. */
     .doc-grid .new-card { border-radius: var(--radius-sm); }
-    .new-card .doc-page { height: auto; bottom: -10cqw; display: grid; place-items: center; padding: 0 0 10cqw; }
-    @media (hover: hover) and (pointer: fine) { .new-card:hover .doc-page { transform: translateY(-2cqw); } }
-    @media (prefers-reduced-motion: reduce) { .new-card:hover .doc-page { transform: none; } }
     /* One column: a short row, so it doesn't push your documents down. */
     @media (max-width: 457px) {
-      .doc-grid .new-card { flex-direction: row; align-items: center; padding: 10px; }
-      .new-card .doc-thumb { flex: none; width: 52px; height: 52px; aspect-ratio: auto; border: 0; border-radius: 10px; }
-      .new-card .doc-page { inset: 0; padding: 0; background: none; box-shadow: none; }
-      .new-card .doc-page .plus { width: 24px; height: 24px; }
-      .new-card .doc-foot { padding-block: 0; }
+      .doc-grid .new-card { flex-direction: row; justify-content: flex-start; padding: 12px; }
+      .new-card .plus { width: 44px; height: 44px; padding: 12px; }
     }
 
     .doc-foot { display: flex; flex-direction: column; gap: 6px; padding: 12px 6px 8px 16px; min-width: 0; }

@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DocumentPreview } from '@/lib/data';
 import type { DocumentSummary } from '@/lib/demo';
 import type { Block } from '@/lib/versioning/types';
+import { type State, WordRender } from './[doc]/WordPages';
 import { DeleteDocument } from './DeleteDocument';
 
 /**
@@ -29,7 +30,7 @@ export function DocCard({
   deleteFrom?: string;
 }) {
   const confirmDelete = useRef<HTMLDialogElement>(null);
-  const page = (
+  const text = (
     <div className={`doc-page${colourClass ? ` ${colourClass}` : ''}`}>
       {preview?.blocks.length ? (
         preview.blocks.map((b) => <MiniBlock key={b.id} block={b} />)
@@ -46,6 +47,7 @@ export function DocCard({
       )}
     </div>
   );
+  const page = href && preview?.file ? <FirstPage src={`${href}/download?version=${preview.file}`} fallback={text} /> : text;
   const shared = members === 1 ? 'Only you' : `Shared with the ${members} members`;
   return (
     <li className="doc-card">
@@ -83,6 +85,29 @@ export function DocCard({
       </div>
       {deleteFrom && <DeleteDocument dialog={confirmDelete} projectId={deleteFrom} documentId={doc.id} title={doc.title} />}
     </li>
+  );
+}
+
+/**
+ * A Word file's first page as it really looks: letterhead, logos, layout. Loads
+ * once the card is on screen, and fades in on its blank paper. If it can't be
+ * shown, its opening text is.
+ */
+function FirstPage({ src, fallback }: { src: string; fallback: ReactNode }) {
+  const paper = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  const [state, setState] = useState<State>('getting');
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: '200px' });
+    if (paper.current) io.observe(paper.current);
+    return () => io.disconnect();
+  }, []);
+  if (state === 'failed') return fallback;
+  return (
+    // Inert: a link on the page mustn't open, only the card.
+    <div ref={paper} className="doc-page real" data-ready={state === 'ready' || undefined} inert>
+      {seen && <WordRender src={src} label="First page" hidden={false} onState={setState} firstPage />}
+    </div>
   );
 }
 

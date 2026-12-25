@@ -22,15 +22,9 @@ export function NewProject({ card = false }: { card?: boolean }) {
 
   return (
     <>
-      <button className={card ? 'new-card proj' : 'btn primary'} type="button" onClick={() => dialog.current?.showModal()}>
-        {card && (
-          <span className="thumb">
-            <span className="page">
-              <Plus />
-            </span>
-          </span>
-        )}
-        <span>New project</span>
+      <button className={card ? 'new-card' : 'btn primary'} type="button" onClick={() => dialog.current?.showModal()}>
+        {card && <Plus />}
+        New project
       </button>
       <dialog ref={dialog} className="sheet-dialog" aria-labelledby={`${id}-title`} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
         <form action={send} noValidate>
