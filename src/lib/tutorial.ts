@@ -1,9 +1,9 @@
 /*
- * The tutorial: a walk through the sample project where you move on by doing
+ * The tutorial: a walk through the practice project where you move on by doing
  * the real thing. Five levels, one for each petal of the orchid.
  */
-export const HOME = '/projects/thesis-group-3';
-const PAPER = `${HOME}/survey-paper`;
+export const HOME = '/projects/practice-thesis';
+const PAPER = `${HOME}/thesis-proposal`;
 
 export const LEVELS = ['Write', 'Compare', 'Settle a conflict', 'Look back', 'Review'] as const;
 
@@ -14,45 +14,43 @@ export type Step = {
   body: string;
   /** The page it happens on. */
   at: string;
-  /** What to press or fill in, highlighted on the page. */
+  /** What to press, highlighted on the page. */
   target: string;
   /** Finished by arriving at an address that starts with this… */
   to?: string;
-  /** …or once this shows on the page… */
+  /** …or once this shows on the page. */
   shows?: string;
-  /** …or by typing in the target. */
-  typing?: true;
 };
 
 export const STEPS: Step[] = [
   {
     level: 0,
     title: 'Open the paper',
-    body: 'You’re Ben, and this is a practice project. Nothing you do here is saved. Open Survey paper.',
+    body: 'You’re Ben, and this is a practice project. Nothing you do here is saved. Open Thesis proposal.',
     at: HOME,
     target: '.doc-card a.doc-name',
     to: PAPER,
   },
   {
     level: 0,
-    title: 'Change a sentence',
-    body: 'This draft is yours. Nobody else can change it, and the main document stays the same. Type anything here.',
-    at: PAPER,
-    target: 'textarea.para',
-    typing: true,
-  },
-  {
-    level: 1,
-    title: 'Check what you changed',
-    body: 'Press Review changes. Practice typing isn’t kept, so you’ll see changes Ben made earlier.',
+    title: 'Edit it in Word or Google Docs',
+    body: 'This draft is yours alone. You’d download it, edit it outside vDocs, then upload it. Ben’s edited copy is ready, so just press Upload your version.',
     at: PAPER,
     target: '.page-head .btn.primary',
     to: `${PAPER}/review`,
   },
   {
-    level: 2,
+    level: 1,
+    title: 'Check what you changed',
+    body: 'These are the pages before and after your edit. Press the down arrow to jump to the first change.',
+    at: `${PAPER}/review`,
+    target: '.diff-nav [aria-label="Next change"]',
+    shows: '.diff [data-flash]',
+  },
+  {
+    level: 1,
     title: 'Ana changed it too',
-    body: 'Red was removed and green was added. Ana changed one of the same sentences, so vDocs asks you what to do. Press Settle 1 conflict.',
+    body: 'Red was removed and green was added. Ana changed one of the same sentences, so you choose what it says. Scroll up and press Settle 1 conflict.',
     at: `${PAPER}/review`,
     target: '.page-head .btn.primary',
     to: `${PAPER}/conflict`,

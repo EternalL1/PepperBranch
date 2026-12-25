@@ -4,7 +4,7 @@
  * supabase/migrations allow. The secret key never goes in this app.
  *
  * Until they're set (in .env.local, see the README), the app keeps running
- * on its stand-in sign-in and the sample projects.
+ * on its stand-in sign-in and the practice project.
  */
 export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 export const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';

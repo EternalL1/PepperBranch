@@ -36,8 +36,7 @@
 
 @media (max-width: 900px) {
   .app .quest { right: 12px; left: 12px; bottom: 12px; width: auto; }
-  /* The card has the bottom of the screen: the conflict pill would sit under it, and toasts go above it. */
-  .app:has(.quest) .conflict-pill { display: none; }
+  /* The card has the bottom of the screen: toasts go to the top. */
   .app:has(.quest) .toasts { top: 84px; bottom: auto; }
 }
 @media (max-width: 560px) {

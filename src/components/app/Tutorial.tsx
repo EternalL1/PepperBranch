@@ -113,16 +113,11 @@ export function Tutorial() {
         window.scrollBy({ top: top - Math.max(100, (floor - (bottom - top)) / 2), behavior: calm ? 'auto' : 'smooth' });
       }
     };
-    const typed = (e: Event) => {
-      if (step.typing && (e.target as Element).matches(step.target)) setStep(index + 1);
-    };
     look();
     const watch = new MutationObserver(look);
-    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'data-selected'] });
-    document.addEventListener('input', typed);
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'data-selected', 'data-flash'] });
     return () => {
       watch.disconnect();
-      document.removeEventListener('input', typed);
       marked?.removeAttribute('data-quest');
     };
   }, [path, index, step]);

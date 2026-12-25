@@ -15,7 +15,7 @@ import { OwnerReview } from './OwnerReview';
 
 type Props = { params: Promise<{ project: string; doc: string; draft: string }> };
 
-/** The sample drafts waiting for review: only Carl's, on the survey paper. Real drafts render when asked for. */
+/** The practice draft waiting for review: Carl's. Real drafts render when asked for. */
 export function generateStaticParams() {
   return documentParams().map((p) => ({ ...p, draft: 'carl' }));
 }

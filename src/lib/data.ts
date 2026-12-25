@@ -14,8 +14,8 @@ import { when } from './when';
 /*
  * What the pages read. With Supabase set up, your own projects come from the
  * database, through the access rules in supabase/migrations (you only ever
- * get projects you're a member of). The sample projects stay reachable by
- * their addresses, and are all there is without Supabase.
+ * get projects you're a member of). The practice project stays reachable by
+ * its address, and is all there is without Supabase.
  *
  * Every read here waits for the request (it needs your session), so render
  * the parts that use them inside <Suspense>.
@@ -40,7 +40,7 @@ const PROJECT = 'id, name, about, merge_policy, updated_at, project_members(user
 /** Colours cycle after six members (theme.css has --author-1 to 6). */
 const slot = (n: number) => ((((n - 1) % 6) + 6) % 6) + 1 as Slot;
 
-/** Your projects, most recently changed first. Without Supabase, the sample projects. */
+/** Your projects, most recently changed first. Without Supabase, the practice project. */
 export async function listProjects(): Promise<Project[]> {
   if (!hasSupabase) return demo.listProjects();
   const supabase = await createClient();
@@ -106,8 +106,8 @@ const PREVIEW_BLOCKS = 12;
 /**
  * The newest main version of each of the project's documents, cut to what its
  * card shows. The database does the cutting, in one request: a thesis is
- * 200 KB, its first paragraphs 1 KB. Sample projects have none; their cards
- * show a sketch instead.
+ * 200 KB, its first paragraphs 1 KB. The practice project has none; its card
+ * shows a sketch instead.
  */
 export async function getDocumentPreviews(projectId: string): Promise<Record<string, DocumentPreview>> {
   if (!hasSupabase || isSample(projectId)) return {};
@@ -460,7 +460,7 @@ export async function getHistory(projectId: string, documentId: string, show: nu
 
 export type InvitePreview = { code: string; project: { id: string; name: string }; from: Person; expired: boolean };
 
-/** What an invite link shows before you join. Sample codes (tg3-…) show the sample project. */
+/** What an invite link shows before you join. Practice codes (practice-…) show the practice project. */
 export async function getInvite(code: string): Promise<InvitePreview | undefined> {
   const sample = demo.getInvite(code);
   if (sample || !hasSupabase) return sample;

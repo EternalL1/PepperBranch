@@ -23,7 +23,7 @@ export async function startDraft(projectId: string, documentId: string, name: st
   const n = name.trim();
   if (!n) return { error: 'name', message: 'Say what you’ll work on, in a few words.' };
   if (n.length > 120) return { error: 'name', message: 'Keep it under 120 characters.' };
-  if (isSample(documentId)) return { error: 'failed', message: 'Sample documents can’t be changed.' };
+  if (isSample(documentId)) return { error: 'failed', message: 'The practice document can’t be changed.' };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('start_draft', { p_document: documentId, p_name: n });
   if (error) {

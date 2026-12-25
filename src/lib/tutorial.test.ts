@@ -9,7 +9,7 @@ describe('the tutorial', () => {
 
   it('can always be finished: every step has one way on, and it leads to the next step’s page', () => {
     STEPS.forEach((s, i) => {
-      expect([s.to, s.shows, s.typing].filter(Boolean)).toHaveLength(1);
+      expect([s.to, s.shows].filter(Boolean)).toHaveLength(1);
       const next = STEPS[i + 1];
       if (next) expect(next.at).toBe(s.to ?? s.at);
     });

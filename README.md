@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Without Supabase the app runs on a stand-in: any email signs you straight in, and you see the sample projects.
+Without Supabase the app runs on a stand-in: any email signs you straight in, and you see the practice project.
 
 ### Connecting Supabase
 

@@ -16,7 +16,7 @@ const MAX_TEXT = 900 * 1024;
 
 /**
  * Pick a file, then a title, which the file fills in. In a real
- * project the document is created and opened; in a sample project nothing is
+ * project the document is created and opened; in the practice project nothing is
  * saved, and the page says so instead of pretending.
  */
 export function NewDocumentForm({ project }: { project: { id: string; name: string; live: boolean } }) {
@@ -106,7 +106,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       <div className="done" role="status">
         <Check />
         <p>
-          <strong>“{created}” is ready to create.</strong> This is a sample project, so it isn’t saved.
+          <strong>“{created}” is ready to create.</strong> This is a practice project, so it isn’t saved.
         </p>
         <Link href={`/projects/${project.id}`}>Back to {project.name}</Link>
       </div>

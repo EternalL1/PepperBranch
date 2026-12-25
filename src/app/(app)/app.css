@@ -156,10 +156,8 @@
     .done p { margin: 0; flex: 1 1 280px; }
     .done a { color: inherit; font-weight: 600; }
 
-    /* ── Toasts (Toaster.tsx): glass capsules, bottom centre, like the top bar and the conflict pill; they rise in and drop out the same way ── */
+    /* ── Toasts (Toaster.tsx): glass capsules, bottom centre, like the top bar; they rise in and drop out the same way ── */
     .toasts { position: fixed; left: 50%; bottom: 20px; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 40px); transform: translateX(-50%); pointer-events: none; }
-    /* On the review page the conflict pill has the bottom centre; toasts sit just above it. */
-    &:has(.conflict-pill:not([data-hidden])) .toasts { bottom: 76px; }
     .toast { display: flex; align-items: center; gap: 10px; max-width: min(480px, calc(100vw - 40px)); padding: 6px 6px 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); color: var(--ink); pointer-events: auto; transition: transform 400ms ease, opacity 400ms ease; }
     .toast:not(:has(.btn)) { padding-right: 18px; }
     /* The tick in a soft green circle: the meaning at a glance, the text confirms it. */
@@ -188,27 +186,7 @@
 
     /* Shown only on phones, where the trail shows just the current page. */
     .phone-only { display: none; }
-    /* A conflict: a note on your draft's page, under the sentence you both changed. Who and when,
-       their version of the sentence, and the one way forward. */
-    .diff-flag { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-solid); }
-    .diff-flag > .av { width: 32px; height: 32px; font-size: 14px; }
-    .diff-flag .flag-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .diff-flag .flag-top { display: flex; align-items: baseline; gap: 10px; }
-    .diff-flag .flag-top b { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
-    .diff-flag .flag-when { flex: none; color: var(--muted); font-size: 13px; }
-    .diff-flag .flag-quote { display: block; padding-left: 12px; border-left: 3px solid var(--line-strong); color: var(--ink); font-size: 17px; line-height: 1.45; text-wrap: pretty; quotes: '“' '”'; }
-    .diff-flag .flag-go { grid-column: 2; justify-self: start; }
-    @media (max-width: 720px) { .diff-flag .flag-go { grid-column: 1 / -1; justify-self: stretch; } }
-    .diff-flag { scroll-margin: 120px; }
-    .diff-flag:focus { outline: none; }
-    /* Arrived at from the conflict pill: a ring in the other person's colour swells and fades, once. */
-    .diff-flag[data-flash] { animation: flag-flash 900ms var(--ease-out); }
 
-    /* ── The conflict pill (review/ConflictPill.tsx): glass, bottom centre ── */
-    .conflict-pill { position: fixed; left: 50%; bottom: 20px; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); font-size: .93em; font-weight: 500; transform: translateX(-50%); transition: transform 300ms var(--ease-out), opacity 200ms ease; }
-    .conflict-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--del); }
-    .conflict-pill .btn { gap: 6px; }
-    .conflict-pill[data-hidden] { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }
 
     .stack { display: inline-flex; }
     .stack .av { width: 26px; height: 26px; font-size: 11px; box-shadow: 0 0 0 2px var(--surface-solid); }
@@ -286,21 +264,15 @@
 }
 
 @starting-style {
-  .app .conflict-pill { opacity: 0; transform: translate(-50%, 12px); }
   .app .toast { opacity: 0; transform: translateY(100%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .app .toast, .app .toast[data-leaving] { transform: none; }
-  .app .conflict-pill, .app .conflict-pill[data-hidden] { transform: translateX(-50%); }
-  .app .diff-flag[data-flash] { animation-name: flag-fade; }
   @starting-style {
     .app .toast { transform: none; }
-    .app .conflict-pill { transform: translateX(-50%); }
   }
 }
 
-@keyframes flag-flash { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--pc) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
-@keyframes flag-fade { 0% { background: color-mix(in oklab, var(--pc) 30%, transparent); } }
 @keyframes skel {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
