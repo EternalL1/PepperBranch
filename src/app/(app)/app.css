@@ -118,12 +118,16 @@
 
     /* ── Cards and lists ── */
     .card { border-radius: var(--radius); }
-    /* New project, New document: the first card in the grid. An outline, so the ones you open stand out more. */
-    .new-card { display: flex; flex-direction: column; width: 100%; height: 100%; border: 1px solid var(--line-strong); background: none; color: var(--ink); font: 600 16px var(--font-ui); text-align: start; text-decoration: none; cursor: pointer; transition: transform var(--press) var(--ease-out), background-color var(--state) ease, border-color var(--state) ease; }
+    /* New project, New document: the first card in the grid. A quiet, empty place with one button in
+       its middle, not a file, so the ones you open stand out more. */
+    .new-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 100%; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--hover); color: var(--ink); font: 600 16px var(--font-ui); text-align: center; text-decoration: none; cursor: pointer; transition: transform var(--press) var(--ease-out), border-color var(--state) ease; }
+    .new-card .plus { box-sizing: border-box; flex: none; width: 52px; height: 52px; padding: 14px; border-radius: 50%; background: var(--surface-strong); color: var(--accent); box-shadow: 0 0 0 1px var(--line), 0 4px 12px -6px rgb(0 0 0 / .25); transition: background-color var(--state) ease, color var(--state) ease; }
     li.new-card { cursor: default; }
     .new-card:not(li):active { transform: scale(0.98); }
-    .new-card .plus { color: var(--accent); }
-    @media (hover: hover) and (pointer: fine) { .new-card:not(li):hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); background: var(--hover); } }
+    @media (hover: hover) and (pointer: fine) {
+      .new-card:not(li):hover { border-color: var(--line-strong); }
+      .new-card:not(li):hover .plus { background: var(--accent); color: var(--on-accent); }
+    }
     @media (prefers-reduced-motion: reduce) { .new-card:not(li):active { transform: none; } }
     .card-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px 12px; }
     .card-h h2 { margin: 0; font-size: 1.07em; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }

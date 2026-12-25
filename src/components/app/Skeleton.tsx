@@ -1,3 +1,5 @@
+import { Plus } from './Plus';
+
 /*
  * Placeholders the shape of a page, shown for the moment a page reads its
  * address (the project or document in the URL). Shaped like the real layout,
@@ -34,9 +36,9 @@ export function PageSkeleton() {
 export function ProjectsSkeleton() {
   return (
     <ul className="grid-projects" aria-busy="true" aria-label="Loading your projects">
-      <li className="new-card proj" aria-hidden="true">
-        <span className="thumb" />
-        <span className="skel w-1/2" style={{ height: 20 }} />
+      <li className="new-card" aria-hidden="true">
+        <Plus />
+        New project
       </li>
       {[0, 1].map((n) => (
         <li key={n} className="card proj" aria-hidden="true">
