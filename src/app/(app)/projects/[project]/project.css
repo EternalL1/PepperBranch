@@ -34,8 +34,8 @@
     @media (hover: hover) and (pointer: fine) { .sort-btn:hover { background: var(--hover); color: var(--ink); } }
     .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
     .doc-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-strong); transition: border-color var(--state) ease, box-shadow var(--state) ease; }
-    .doc-card:has(.doc-name:focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
-    @media (hover: hover) and (pointer: fine) { .doc-card:has(a.doc-name):hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); box-shadow: var(--shadow); } }
+    .doc-card:is(:focus-visible, :has(.doc-name:focus-visible)) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+    @media (hover: hover) and (pointer: fine) { .doc-card:is(.new-card, :has(a.doc-name)):hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); box-shadow: var(--shadow); } }
 
     /* A tall picture of the first page, cut off by the card's foot as in Docs. */
     .doc-thumb { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0; background: var(--hover); border-bottom: 1px solid var(--line-strong); container-type: inline-size; }
@@ -60,10 +60,12 @@
     @media (hover: hover) and (pointer: fine) { .doc-card:has(a.doc-name):hover .doc-page { transform: translateY(-2cqw); } }
     @media (prefers-reduced-motion: reduce) { .doc-page { transition: none; } .doc-card:has(a.doc-name):hover .doc-page { transform: none; } }
 
-    .doc-grid .new-card { border-radius: var(--radius-sm); }
+    .new-card .doc-foot b { font-size: 16px; }
     /* One column: a short row, so it doesn't push your documents down. */
     @media (max-width: 457px) {
-      .doc-grid .new-card { flex-direction: row; justify-content: flex-start; padding: 12px; }
+      .doc-grid .new-card { flex-direction: row; align-items: center; gap: 14px; padding: 12px; }
+      .new-card .doc-thumb { aspect-ratio: auto; border: 0; border-radius: 50%; background: none; container-type: normal; }
+      .new-card .doc-foot { gap: 2px; padding: 0; }
       .new-card .plus { width: 44px; height: 44px; padding: 12px; }
     }
 

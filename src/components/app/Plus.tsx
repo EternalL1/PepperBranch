@@ -6,3 +6,18 @@ export function Plus() {
     </svg>
   );
 }
+
+/** What's on the New project card; its placeholder (Skeleton.tsx) shows the same. */
+export function NewProjectCard() {
+  return (
+    <>
+      <span className="thumb">
+        <Plus />
+      </span>
+      <span className="about">
+        <b>New project</b>
+        <span className="meta">Start one and invite your group</span>
+      </span>
+    </>
+  );
+}
