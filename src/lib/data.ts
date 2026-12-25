@@ -3,7 +3,8 @@ import { headers } from 'next/headers';
 import * as demo from './demo';
 import type { DocumentSummary, HistoryEntry, Person, Project, Slot } from './demo';
 import { buildHistory } from './history';
-import { type Doc, sameBlock } from './versioning/types';
+import { comparedFiles, type SavedVersion } from './versioning/review';
+import type { Doc } from './versioning/types';
 import { hasSupabase } from './supabase/config';
 import { isSample } from './sample';
 import { createClient } from './supabase/server';
@@ -301,8 +302,7 @@ export type DraftView = {
   main: MainVersion & { content: Doc };
   /**
    * Version ids whose Word files show the comparison as real pages: where the
-   * draft started, and the draft. Null unless both have a file and the draft
-   * reads exactly as its newest file (no edits made in vDocs since).
+   * draft started, and the draft (see comparedFiles).
    */
   files: { before: string; after: string } | null;
 };
@@ -337,7 +337,6 @@ export async function getDraftView(projectId: string, documentId: string, draftI
   if (!main) throw new Error('Couldn’t load the main document');
   const head = rows?.find((v) => v.id === d.head_version_id);
   const working = d.working as Doc | null;
-  const asFile = head && (!working || sameDoc(working, head.content as Doc));
   return {
     project: found.project,
     document: found.document,
@@ -354,12 +353,8 @@ export async function getDraftView(projectId: string, documentId: string, draftI
     base: { id: base.id as string, number: base.number as number, content: base.content as Doc },
     ours: (d.working as Doc | null) ?? (head?.content as Doc | undefined) ?? (base.content as Doc),
     main: { ...found.main, content: main.content as Doc },
-    files: base.file && head?.file && asFile ? { before: base.id as string, after: head.id as string } : null,
+    files: comparedFiles(base as SavedVersion, head as SavedVersion | undefined, working),
   };
-}
-
-function sameDoc(a: Doc, b: Doc) {
-  return a.length === b.length && a.every((x, i) => x.id === b[i].id && sameBlock(x, b[i]));
 }
 
 export type WaitingDraft = { id: string; name: string; when: string; by: Project['members'][number] | undefined };

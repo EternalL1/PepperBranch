@@ -70,3 +70,21 @@ export function lastChange<V extends { content: Doc }>(versions: V[], id: string
   }
   return undefined;
 }
+
+export type SavedVersion = { id: string; content: Doc; file: string | null };
+
+/**
+ * The versions whose Word files show a draft's comparison as real pages: where
+ * it started, and the draft. A draft with nothing uploaded yet still is the
+ * version it started from, so that file stands for both sides. Null if a file
+ * is missing, or the draft has edits its file doesn't.
+ */
+export function comparedFiles(base: SavedVersion, head: SavedVersion | undefined, working: Doc | null): { before: string; after: string } | null {
+  const draft = head ?? base;
+  if (!base.file || !draft.file || (working && !sameDoc(working, draft.content))) return null;
+  return { before: base.id, after: draft.id };
+}
+
+function sameDoc(a: Doc, b: Doc) {
+  return a.length === b.length && a.every((x, i) => x.id === b[i].id && sameBlock(x, b[i]));
+}
