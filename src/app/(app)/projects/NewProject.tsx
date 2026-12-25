@@ -1,10 +1,14 @@
 'use client';
 
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import { Plus } from '@/components/app/Plus';
 import { createProject, type NewProjectState } from './actions';
 
-/** "New project" and its sheet (design/projects.html): a name, an optional line about it, then you land on the project. */
-export function NewProject({ primary = true }: { primary?: boolean }) {
+/**
+ * "New project" and its sheet (design/projects.html): a name, an optional line about it, then you land on the project.
+ * A button, or the first card among your projects.
+ */
+export function NewProject({ card = false }: { card?: boolean }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const name = useRef<HTMLInputElement>(null);
@@ -18,8 +22,15 @@ export function NewProject({ primary = true }: { primary?: boolean }) {
 
   return (
     <>
-      <button className={`btn${primary ? ' primary' : ''}`} type="button" onClick={() => dialog.current?.showModal()}>
-        New project
+      <button className={card ? 'new-card proj' : 'btn primary'} type="button" onClick={() => dialog.current?.showModal()}>
+        {card && (
+          <span className="thumb">
+            <span className="page">
+              <Plus />
+            </span>
+          </span>
+        )}
+        <span>New project</span>
       </button>
       <dialog ref={dialog} className="sheet-dialog" aria-labelledby={`${id}-title`} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
         <form action={send} noValidate>

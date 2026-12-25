@@ -32,6 +32,17 @@
     .thumb i.s { width: 72%; }
     .thumb i.mark { background: color-mix(in oklab, var(--pc) 55%, transparent); }
     @media (hover: hover) and (pointer: fine) { .proj:hover .page { transform: scale(1.04); transition-duration: 550ms; } }
+    /* New project: its page fills the card's height, with the + in the middle of what shows. */
+    .new-card.proj { border-radius: var(--radius); }
+    .new-card .thumb { flex: 1 0 112px; }
+    .new-card .thumb .page { bottom: -20px; height: auto; align-items: center; justify-content: center; padding: 0 0 20px; transform-origin: 50% 40%; }
+    /* One column: a short row, so it doesn't push your projects down. */
+    @media (max-width: 639px) {
+      .new-card.proj { flex-direction: row; align-items: center; padding: 12px 16px 12px 12px; }
+      .new-card .thumb { flex: none; width: 52px; height: 52px; }
+      .new-card .thumb .page { inset: 0; height: auto; padding: 0; background: none; box-shadow: none; }
+      .new-card .plus { width: 24px; height: 24px; }
+    }
     .proj:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     .proj a:focus-visible { outline: none; }
     @media (prefers-reduced-motion: reduce) { .proj:hover .page { transform: none; } }

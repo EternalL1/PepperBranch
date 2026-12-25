@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/app/EmptyState';
+import { Plus } from '@/components/app/Plus';
 import { toast, toastProblem } from '@/components/app/Toaster';
 import { colour, hasContent, type Project } from '@/lib/demo';
 import type { DocumentPreview } from '@/lib/data';
@@ -118,6 +119,16 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
             </EmptyState>
           ) : (
             <ul className="doc-grid">
+              <li>
+                <Link className="new-card" href={`/projects/${project.id}/new`}>
+                  <span className="doc-thumb">
+                    <span className="doc-page">
+                      <Plus />
+                    </span>
+                  </span>
+                  <span className="doc-foot">New document</span>
+                </Link>
+              </li>
               {(byName ? [...project.documents].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })) : project.documents).map((d) => (
                 <DocCard
                   key={d.id}

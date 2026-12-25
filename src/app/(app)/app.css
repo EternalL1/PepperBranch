@@ -118,6 +118,13 @@
 
     /* ── Cards and lists ── */
     .card { border-radius: var(--radius); }
+    /* New project, New document: the first card in the grid. An outline, so the ones you open stand out more. */
+    .new-card { display: flex; flex-direction: column; width: 100%; height: 100%; border: 1px solid var(--line-strong); background: none; color: var(--ink); font: 600 16px var(--font-ui); text-align: start; text-decoration: none; cursor: pointer; transition: transform var(--press) var(--ease-out), background-color var(--state) ease, border-color var(--state) ease; }
+    li.new-card { cursor: default; }
+    .new-card:not(li):active { transform: scale(0.98); }
+    .new-card .plus { color: var(--accent); }
+    @media (hover: hover) and (pointer: fine) { .new-card:not(li):hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); background: var(--hover); } }
+    @media (prefers-reduced-motion: reduce) { .new-card:not(li):active { transform: none; } }
     .card-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px 12px; }
     .card-h h2 { margin: 0; font-size: 1.07em; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
     .card-b { padding: 22px; }
