@@ -60,6 +60,9 @@
     /* The light/dark switch: a round button, quiet until hovered. */
     .mode { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--hover); color: var(--muted); cursor: pointer; transition: transform var(--press) var(--ease-out), color var(--state) ease, background-color var(--state) ease; }
     .mode:active { transform: scale(0.92); }
+    /* A 40px target for a finger. */
+    .mode { position: relative; }
+    .mode::after { content: ""; position: absolute; inset: -3px; }
     @media (hover: hover) and (pointer: fine) { .mode:hover { color: var(--ink); background: var(--selected); } }
     /* A button that reads as a link, for actions inside a sentence. */
     button.link { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; transition: text-decoration-color var(--state) ease; }
@@ -110,6 +113,8 @@
       .btn.quiet:hover { background: var(--hover); border-color: transparent; }
       .tabs a:not([aria-current]):hover, .tabs button:not([aria-selected=true]):hover { color: var(--ink); background: var(--hover); }
     }
+    /* Darkens at once under a press: a finger has no hover, and the page can take a moment. */
+    .tabs a:not([aria-current]):active, .tabs button:not([aria-selected=true]):active { color: var(--ink); background: color-mix(in oklab, var(--ink) 12%, transparent); transition-duration: 0s; }
 
     /* ── Cards and lists ── */
     .card { border-radius: var(--radius); }
@@ -223,7 +228,7 @@
     .skel { display: block; height: .9em; border-radius: 6px; background: linear-gradient(90deg, var(--hover) 0 40%, var(--selected) 50%, var(--hover) 60% 100%) 0 0 / 300% 100%; animation: skel 1.4s ease-in-out infinite; }
 
     @media (prefers-reduced-motion: reduce) {
-      .btn:active { transform: none; }
+      .btn:active, .mode:active { transform: none; }
       .skel { animation: none; }
     }
     @media (prefers-reduced-transparency: reduce) {
