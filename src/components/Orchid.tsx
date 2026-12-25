@@ -34,10 +34,13 @@ const COLOUR = {
  * The orchid's shapes, for use inside any <svg> (such as the AuthorRing).
  * `gap` is the width of the cut between pieces in mark units: wider at small
  * sizes, so the petals still read when the mark is tiny (optical sizing).
+ * `petals` colours only that many, clockwise from the top (the tutorial's
+ * progress); the last one blooms in.
  */
-export function OrchidShapes({ gap = 3.6 }: { gap?: number }) {
+export function OrchidShapes({ gap = 3.6, petals }: { gap?: number; petals?: number }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const p = COLOUR;
+  const petal = (n: number, fill: string) => ({ fill: petals === undefined || n <= petals ? fill : 'var(--line-strong)', className: n === petals ? 'petal-new' : undefined });
   const cut = { fill: 'none', stroke: 'black', strokeWidth: gap, strokeLinejoin: 'round' as const };
   const area = <rect x="-60" y="-60" width="120" height="120" fill="white" />;
   const column = <circle cx="0" cy="-2" r="4" {...cut} />;
@@ -65,13 +68,17 @@ export function OrchidShapes({ gap = 3.6 }: { gap?: number }) {
         </mask>
       </defs>
       <g mask={`url(#${id}-0)`}>
-        <path d={D.dorsal} fill={p.dorsal} />
-        <path d={D.sepal} fill={p.sepalR} />
-        <path d={D.sepal} transform={MIRROR} fill={p.sepalL} />
+        <path d={D.dorsal} {...petal(1, p.dorsal)} />
+        <path d={D.sepal} {...petal(3, p.sepalR)} />
+        <g transform={MIRROR}>
+          <path d={D.sepal} {...petal(4, p.sepalL)} />
+        </g>
       </g>
       <g mask={`url(#${id}-1)`}>
-        <path d={D.petal} fill={p.petalR} />
-        <path d={D.petal} transform={MIRROR} fill={p.petalL} />
+        <path d={D.petal} {...petal(2, p.petalR)} />
+        <g transform={MIRROR}>
+          <path d={D.petal} {...petal(5, p.petalL)} />
+        </g>
       </g>
       <path d={D.lip} fill={p.centre} mask={`url(#${id}-2)`} />
       <circle cx="0" cy="-2" r="4" fill={p.centre} />
@@ -83,10 +90,10 @@ export function OrchidShapes({ gap = 3.6 }: { gap?: number }) {
  * The mark on its own, always in colour. Below 24px the cuts between pieces
  * widen, so the five petals still read as separate colours when tiny.
  */
-export function Orchid({ size = 24, className }: { size?: number; className?: string }) {
+export function Orchid({ size = 24, className, petals }: { size?: number; className?: string; petals?: number }) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="-50 -52 100 100" className={className}>
-      <OrchidShapes gap={size < 24 ? 7 : 3.6} />
+      <OrchidShapes gap={size < 24 ? 7 : 3.6} petals={petals} />
     </svg>
   );
 }
