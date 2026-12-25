@@ -112,6 +112,18 @@ export function WordRender({
         dropForeignStyles(el);
         dropUnsafeLinks(el);
         if (stop) return;
+        if (el.querySelector('img')) {
+          const { placeCrops, placePagePictures, placeWidePictures } = await import('./wordPictures');
+          if (stop) return;
+          try {
+            placePagePictures(el, bytes);
+            placeWidePictures(el, bytes);
+          } catch (e) {
+            // The pages are still right; only a picture may be a little off.
+            console.error('The pictures couldn’t be placed:', e);
+          }
+          placeCrops(el);
+        }
         placeAnchoredPictures(el);
         if (marksRef.current?.length) {
           report.current('marking');
