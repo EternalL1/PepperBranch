@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { DiffRow, DocDiff as Diff } from '@/lib/versioning/diff';
-import type { Block, Doc, Run } from '@/lib/versioning/types';
+import { type Block, type Doc, type Run, blockText } from '@/lib/versioning/types';
 import { DiffTools } from './DiffTools';
 import { pageMarks } from './pageMarks';
 import { WordDiff } from './WordDiff';
@@ -49,8 +49,8 @@ export function DocDiff({
       </div>
       {files && marks ? (
         <WordDiff
-          before={{ src: files.before.src, label: `${before.title}: ${before.meta}`, marks: marks.before }}
-          after={{ src: files.after.src, label: `${after.title}: ${after.meta}`, marks: marks.after }}
+          before={{ src: files.before.src, label: `${before.title}: ${before.meta}`, marks: marks.before, texts: files.before.doc.map(blockText) }}
+          after={{ src: files.after.src, label: `${after.title}: ${after.meta}`, marks: marks.after, texts: files.after.doc.map(blockText) }}
         >
           {rows}
         </WordDiff>

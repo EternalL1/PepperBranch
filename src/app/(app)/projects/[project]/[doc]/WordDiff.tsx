@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react';
 import type { Mark } from './wordMarks';
 import { STAGES, type State, WordRender, WordWait } from './WordPages';
 
-type Side = { src: string; label: string; marks: Mark[] };
+type Side = { src: string; label: string; marks: Mark[]; texts: string[] };
 
 /**
  * A comparison as the two Word files' real pages side by side, each scrolling
@@ -27,10 +27,10 @@ export function WordDiff({ before, after, children }: { before: Side; after: Sid
       {failed && children}
       <div className="word-cols" hidden={!ready}>
         <div className="word-col before">
-          <WordRender src={before.src} label={before.label} hidden={!ready} onState={setLeft} marks={before.marks} side="before" />
+          <WordRender src={before.src} label={before.label} hidden={!ready} onState={setLeft} marks={before.marks} texts={before.texts} side="before" />
         </div>
         <div className="word-col after">
-          <WordRender src={after.src} label={after.label} hidden={!ready} onState={setRight} marks={after.marks} side="after" />
+          <WordRender src={after.src} label={after.label} hidden={!ready} onState={setRight} marks={after.marks} texts={after.texts} side="after" />
         </div>
       </div>
     </>

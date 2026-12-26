@@ -51,8 +51,8 @@ async function loadConflicts(params: Props['params']) {
       ours: side(ours),
       theirs: side(theirs),
       differs: !sameWords ? 'words' : ours.image !== theirs.image ? 'picture' : 'formatting',
-      // Typed text can't hold a table or a picture, so those are one side or the other.
-      whole: [ours, theirs].some((b) => b && (b.image || /^\[Table( of contents)?\]/.test(blockText(b)))),
+      // Typed text can't hold a table, a picture or an equation on its own line, so those are one side or the other.
+      whole: [ours, theirs].some((b) => b && (b.image || /^\[(Table( of contents)?|Equation)\]/.test(blockText(b)))),
       by: { name: step?.by?.name ?? 'someone', number: step?.number ?? view.main.number, colour: mainColour(step?.by, me) },
     });
     if ((c.ours ?? c.theirs)?.type === 'heading') section = blockText((c.ours ?? c.theirs)!);

@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { blockText } from '../versioning/types';
-import { DocxError, readDocx } from './read';
+import { DocxError, readDocx, readDocxLike } from './read';
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const WP = 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
@@ -93,5 +93,41 @@ describe('content controls around several paragraphs', () => {
     const many = `<w:sdt><w:sdtContent>${p(r('Ana Cruz'))}${p(r('Ben Tester'))}</w:sdtContent></w:sdt>`;
     const toc = `<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents"/></w:docPartObj></w:sdtPr><w:sdtContent>${p(r('Introduction 1'))}${p(r('Method 2'))}</w:sdtContent></w:sdt>`;
     expect(read(docx(many + toc)).map(blockText)).toEqual(['Ana Cruz / Ben Tester', '[Table of contents]']);
+  });
+});
+
+describe('equations', () => {
+  const NS = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
+  const t = (s: string) => `<m:r><m:t>${s}</m:t></m:r>`;
+  const math = (inner: string) => `<m:oMath ${NS}>${inner}</m:oMath>`;
+  const squared = (e: string) => `<m:sSup><m:sSupPr/><m:e>${t(e)}</m:e><m:sup>${t('2')}</m:sup></m:sSup>`;
+  const texts = (bytes: Uint8Array) => read(bytes).map(blockText);
+
+  it('come in as a line of text, on their own or in a sentence or table', () => {
+    const line = `<m:oMathPara ${NS}>${math(t('E=m') + squared('c'))}</m:oMathPara>`;
+    const table = `<w:tbl><w:tr><w:tc>${p(r('Area '))}</w:tc><w:tc>${p(math(squared('r')))}</w:tc></w:tr></w:tbl>`;
+    expect(texts(docx(p(line) + p(r('where ') + math(t('m')) + r(' is the mass.')) + table + p('')))).toEqual(['[Equation] E=mc^2', 'where m is the mass.', '[Table] Area | r^2']);
+  });
+
+  it('tell different equations apart', () => {
+    const all = [
+      squared('x'),
+      `<m:sSub><m:e>${t('x')}</m:e><m:sub>${t('2')}</m:sub></m:sSub>`,
+      `<m:f><m:num>${t('a+b')}</m:num><m:den>${t('c')}</m:den></m:f>`,
+      `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${t('x')}</m:e></m:rad>`,
+      `<m:nary><m:naryPr><m:chr m:val="∑"/></m:naryPr><m:sub>${t('i=1')}</m:sub><m:sup>${t('n')}</m:sup><m:e>${t('i')}</m:e></m:nary>`,
+      `<m:d><m:dPr><m:begChr m:val="["/><m:endChr m:val="]"/></m:dPr><m:e>${t('x')}</m:e></m:d>`,
+    ];
+    expect(texts(docx(all.map((e) => p(math(e))).join('')))).toEqual(['x^2', 'x_2', '(a+b)/(c)', '√(x)', '∑_(i=1)^n i', '[x]'].map((e) => `[Equation] ${e}`));
+  });
+
+  it('already in a paper saved before they were read don’t look added, but new ones do', async () => {
+    const file = docx(p(r('Intro.')) + p(math(squared('x'))));
+    const upload = docx(p(r('Intro.')) + p(math(squared('x'))) + p(math(squared('y'))) + p(r('More.')));
+    const like = async (content: string[], earlier: Uint8Array) => (await readDocxLike(upload, content.map((text, i) => ({ id: `${i}`, type: 'paragraph', runs: [{ text }] })), async () => earlier)).map(blockText);
+    expect(await like(['Intro.'], file)).toEqual(['Intro.', '[Equation] y^2', 'More.']);
+    expect(await like(['Intro.', '[Equation] x^2'], file)).toEqual(['Intro.', '[Equation] x^2', '[Equation] y^2', 'More.']);
+    // The first equations in a paper that had none.
+    expect(await like(['Intro.'], docx(p(r('Intro.'))))).toEqual(['Intro.', '[Equation] x^2', '[Equation] y^2', 'More.']);
   });
 });
