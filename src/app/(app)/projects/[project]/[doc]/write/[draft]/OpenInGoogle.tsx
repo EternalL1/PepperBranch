@@ -26,8 +26,9 @@ export function OpenInGoogle({ ids, google, copied, className }: { ids: Record<'
     const opened = window.open('', name);
     if (!opened) return;
     form.target = name;
-    // Google's page has no business with this one.
-    opened.opener = null;
+    // Google's page has no business with this one. Only once the form is on its
+    // way, though: Safari can't find the tab by name after this, and opens another.
+    setTimeout(() => (opened.opener = null));
     const page = opened.document;
     page.title = `Opening in ${google}…`;
     page.documentElement.lang = 'en';
