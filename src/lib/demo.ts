@@ -165,6 +165,8 @@ export type HistoryEntry = {
   changes: [before: string, after: string][];
   /** The practice thesis's main versions: the text of each of practiceSections, to compare with the current one. */
   text?: string[];
+  /** A spreadsheet's version: `changes` lists cells, rows and columns, so words aren't counted. */
+  sheet?: boolean;
   /** Real documents: what the card's chip says ("v3"), as `id` is the database id. */
   label?: string;
   /** Real main versions: each paragraph that differs from the current main version, then and now ('' if missing). */

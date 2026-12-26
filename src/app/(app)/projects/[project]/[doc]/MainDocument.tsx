@@ -5,6 +5,9 @@ import { EmptyState } from '@/components/app/EmptyState';
 import { colour } from '@/lib/demo';
 import { getContent, type MainVersion, type MyDraft, type WaitingDraft } from '@/lib/data';
 import type { Block, Run } from '@/lib/versioning/types';
+import { LoadingCard } from '@/components/app/BusyScreen';
+import { FILES, kindOf } from '@/lib/files';
+import { SheetTables } from './SheetTables';
 import { StartDraft } from './StartDraft';
 import { OpeningDocument, WordPages } from './WordPages';
 import './document.css';
@@ -34,9 +37,10 @@ export function MainDocument({
   projectHref: string;
 }) {
   const writing = drafts.filter((d) => d.status === 'open' || d.status === 'sent_back');
+  const kind = kindOf(main.file);
   // The text comes after the rest of the page: a Word file only needs it if its pages can't be drawn.
   const sheet = (
-    <Suspense fallback={<OpeningDocument />}>
+    <Suspense fallback={kind === 'sheet' ? <LoadingCard title="Opening the spreadsheet" steps={['Getting its newest version']} /> : <OpeningDocument />}>
       <Sheet title={title} main={main} />
     </Suspense>
   );
@@ -56,7 +60,7 @@ export function MainDocument({
           {main.file && (
             // A plain link: the route answers with the file, so there's nothing to prefetch.
             <a className="btn" href={`${base}/download`}>
-              Download .docx
+              Download .{FILES[kind ?? 'word'].ext}
             </a>
           )}
           <Link className="btn" href={`${base}/history`}>
@@ -73,7 +77,7 @@ export function MainDocument({
       </div>
 
       <div className="layout">
-        {main.file ? <WordPages src={`${base}/download?version=${main.id}`} label={`${title}, main version ${main.number}`} fallback={sheet} /> : sheet}
+        {kind === 'word' ? <WordPages src={`${base}/download?version=${main.id}`} label={`${title}, main version ${main.number}`} fallback={sheet} /> : sheet}
 
         <SideColumn>
           {waiting.length > 0 && (
@@ -140,6 +144,7 @@ const DRAFT_STATUS = { open: 'Being written', submitted: 'Waiting for review', s
 /** The version's text on its sheet. */
 async function Sheet({ title, main }: { title: string; main: MainVersion }) {
   const content = await getContent(main.id);
+  if (kindOf(main.file) === 'sheet') return <SheetTables doc={content} label={`${title}, main version ${main.number}`} />;
   if (content.length === 0) {
     return (
       <section className="card">

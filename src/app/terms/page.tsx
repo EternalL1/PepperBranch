@@ -32,7 +32,7 @@ export default function TermsPage() {
       <h2>Your writing stays yours</h2>
       <p>
         You own what you write and upload. To run the app, you give vDocs permission to store it, copy it, compare and merge its versions, turn it
-        into Word files and Google Docs, and show it to the members of the project it belongs to. This permission covers only running vDocs for
+        into Word and Excel files, Google Docs and Google Sheets, and show it to the members of the project it belongs to. This permission covers only running vDocs for
         you and your group, and it ends when the content is deleted.
       </p>
       <p>
@@ -61,13 +61,13 @@ export default function TermsPage() {
 
       <h2>Google Drive and other services</h2>
       <p>
-        If you connect Google Drive, your use of Google Docs is also under Google&apos;s own terms. You can disconnect at any time. vDocs isn&apos;t
+        If you connect Google Drive, your use of Google Docs and Sheets is also under Google&apos;s own terms. You can disconnect at any time. vDocs isn&apos;t
         made by or affiliated with Google or Microsoft.
       </p>
 
       <h2>Keep your own copies</h2>
       <p>
-        We work to keep your work safe, but vDocs is a young service. Download important documents as Word files from time to time, especially before
+        We work to keep your work safe, but vDocs is a young service. Download important documents from time to time, especially before
         a deadline.
       </p>
 

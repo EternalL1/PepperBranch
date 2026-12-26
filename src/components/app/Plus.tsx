@@ -31,7 +31,7 @@ export function NewDocumentCard() {
       </span>
       <span className="doc-foot">
         <b>New document</b>
-        <span className="meta">Upload a Word or text file</span>
+        <span className="meta">Upload a Word, Excel or text file</span>
       </span>
     </>
   );

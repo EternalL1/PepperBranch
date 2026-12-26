@@ -7,6 +7,7 @@ import { getMyDraft } from '@/lib/data';
 import { getGoogleAccount, hasGoogle } from '@/lib/google';
 import { createClient } from '@/lib/supabase/server';
 import { BlockView } from '../../MainDocument';
+import { SheetTables } from '../../SheetTables';
 import { WordPages } from '../../WordPages';
 import { DraftEditor } from './DraftEditor';
 import { DraftUpload } from './DraftUpload';
@@ -56,12 +57,15 @@ async function DraftCrumbs({ load }: { load: ReturnType<typeof loadDraft> }) {
 
 async function Body({ load }: { load: ReturnType<typeof loadDraft> }) {
   const { project, document, draft, documentHref } = await load;
-  // A Word document is edited in Word or Google Docs and uploaded back, not written here.
+  // A Word or Excel file is edited in its own app or Google's and uploaded back, not written here.
   if (draft.file) {
     const google = hasGoogle ? { account: await getGoogleAccount(await createClient()) } : null;
     return (
-      <DraftUpload ids={{ project: project.id, document: document.id }} draft={draft} documentHref={documentHref} google={google}>
-        {/* Its real pages, like the main document's; the plain text if they can't be drawn. */}
+      <DraftUpload ids={{ project: project.id, document: document.id }} draft={{ ...draft, content: [] }} documentHref={documentHref} google={google} extras={draft.content[0]?.extras}>
+        {draft.file.kind === 'sheet' ? (
+          <SheetTables doc={draft.content} label={`${draft.name}, your draft`} />
+        ) : (
+        /* Its real pages, like the main document's; the plain text if they can't be drawn. */
         <WordPages
           src={`${documentHref}/download?version=${draft.file.download}`}
           label={`${draft.name}, your draft`}
@@ -74,6 +78,7 @@ async function Body({ load }: { load: ReturnType<typeof loadDraft> }) {
             </article>
           }
         />
+        )}
       </DraftUpload>
     );
   }

@@ -11,7 +11,7 @@ export function DiffTools() {
   function jump(step: 1 | -1) {
     const cols = root.current?.closest('.diff')?.querySelector<HTMLElement>('.word-cols:not([hidden])');
     if (cols) return jumpPages(cols, step);
-    const rows = [...(root.current?.closest('.diff')?.querySelectorAll<HTMLElement>('.diff-row[data-kind]:not([data-kind="same"])') ?? [])];
+    const rows = [...(root.current?.closest('.diff')?.querySelectorAll<HTMLElement>('.diff-row[data-kind]:not([data-kind="same"]), tr[data-change]') ?? [])].filter((r) => r.offsetParent);
     if (!rows.length) return;
     const middle = window.innerHeight / 2;
     const tops = rows.map((r) => r.getBoundingClientRect().top + r.offsetHeight / 2 - middle);
