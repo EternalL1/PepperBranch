@@ -48,7 +48,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
     }
     setError('');
     run({ title: `Sending it back to ${name}`, steps: ['Saving your note'] }, async () => {
-      const result = await sendBackDraft(ids.project, ids.document, ids.draft, note);
+      const result = await sendBackDraft(ids.project, ids.document, ids.draft, note, draft.version);
       if (!result) return;
       setError(result.error);
       whyRef.current?.focus();

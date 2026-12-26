@@ -148,12 +148,21 @@ export async function createGoogleDoc(supabase: SupabaseClient, name: string, do
   return out.id;
 }
 
+/** Whether a Google Doc is gone: deleted, in the bin, or in another account than the one connected now. */
+export async function isGoogleDocGone(supabase: SupabaseClient, fileId: string): Promise<boolean> {
+  return isGone(await accessToken(supabase), fileId);
+}
+
+async function isGone(token: string, fileId: string): Promise<boolean> {
+  const meta = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=trashed`, { headers: { Authorization: `Bearer ${token}` } });
+  return meta.status === 404 || (meta.ok && !!((await meta.json()) as { trashed?: boolean }).trashed);
+}
+
 /** Your Google Doc, as a Word file. */
 export async function exportGoogleDoc(supabase: SupabaseClient, fileId: string): Promise<Uint8Array> {
   const token = await accessToken(supabase);
+  if (await isGone(token, fileId)) throw new GoogleError('gone');
   const id = encodeURIComponent(fileId);
-  const meta = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=trashed`, { headers: { Authorization: `Bearer ${token}` } });
-  if (meta.status === 404 || (meta.ok && ((await meta.json()) as { trashed?: boolean }).trashed)) throw new GoogleError('gone');
   const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(DOCX)}`, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 404) throw new GoogleError('gone');
   if (res.status === 403) {
