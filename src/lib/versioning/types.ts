@@ -33,7 +33,19 @@ export interface Block {
    * when the paragraph was first saved.
    */
   notes?: string;
+  /**
+   * Spreadsheets (lib/xlsx) are documents too: a heading for each sheet, then
+   * a paragraph for each row that has anything in it. `cells` marks a row, and
+   * `row` is its number in the sheet. Its `runs` hold the same values as text.
+   */
+  cells?: Cell[];
+  row?: number;
+  /** On a workbook's first sheet: what else the file has that Google Sheets may change, like "charts". */
+  extras?: string;
 }
+
+/** Column (from 0), what the cell shows, and its formula if it has one. */
+export type Cell = [column: number, text: string, formula?: string];
 
 export type Doc = Block[];
 

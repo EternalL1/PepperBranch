@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DocumentPreview } from '@/lib/data';
 import type { DocumentSummary } from '@/lib/demo';
+import { FILES, type FileKind } from '@/lib/files';
 import type { Block } from '@/lib/versioning/types';
 import { type State, WordRender } from './[doc]/WordPages';
 import { DeleteDocument } from './DeleteDocument';
@@ -32,7 +33,9 @@ export function DocCard({
   const confirmDelete = useRef<HTMLDialogElement>(null);
   const text = (
     <div className={`doc-page${colourClass ? ` ${colourClass}` : ''}`}>
-      {preview?.blocks.length ? (
+      {preview?.kind === 'sheet' ? (
+        <MiniSheet blocks={preview.blocks} />
+      ) : preview?.blocks.length ? (
         preview.blocks.map((b) => <MiniBlock key={b.id} block={b} />)
       ) : (
         <div className="sketch">
@@ -47,7 +50,7 @@ export function DocCard({
       )}
     </div>
   );
-  const page = href && preview?.file ? <FirstPage src={`${href}/download?version=${preview.file}`} fallback={text} /> : text;
+  const page = href && preview?.file && preview.kind !== 'sheet' ? <FirstPage src={`${href}/download?version=${preview.file}`} fallback={text} /> : text;
   const shared = members === 1 ? 'Only you' : `Shared with the ${members} members`;
   return (
     <li className="doc-card">
@@ -71,7 +74,7 @@ export function DocCard({
           </span>
         )}
         <div className="doc-info">
-          <KindIcon word={!!preview?.file} />
+          <KindIcon kind={preview?.file ? (preview.kind ?? 'word') : null} />
           <span className="doc-shared" title={shared}>
             <PeopleIcon />
             <span className="sr-only">{shared}</span>
@@ -80,7 +83,7 @@ export function DocCard({
             {doc.when}
           </span>
           {!href && <span className="chip doc-example">Example</span>}
-          {href && <DocMenu title={doc.title} href={href} word={!!preview?.file} onDelete={deleteFrom ? () => confirmDelete.current?.showModal() : undefined} />}
+          {href && <DocMenu title={doc.title} href={href} kind={preview?.file ? (preview.kind ?? 'word') : null} onDelete={deleteFrom ? () => confirmDelete.current?.showModal() : undefined} />}
         </div>
       </div>
       {deleteFrom && <DeleteDocument dialog={confirmDelete} projectId={deleteFrom} documentId={doc.id} title={doc.title} />}
@@ -121,8 +124,27 @@ function MiniBlock({ block }: { block: Block }) {
   return <p>{text}</p>;
 }
 
+/** The top corner of the first sheet. */
+function MiniSheet({ blocks }: { blocks: Block[] }) {
+  const next = blocks.findIndex((b, i) => i > 0 && !b.cells);
+  const rows = blocks.slice(1, next === -1 ? undefined : next);
+  return (
+    <table className="mini-sheet">
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            {[0, 1, 2, 3].map((c) => (
+              <td key={c}>{r.cells!.find(([n]) => n === c)?.[1]}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** The ⋮ menu. It opens from its button, and closes on a pick, a click outside or Escape. */
-function DocMenu({ title, href, word, onDelete }: { title: string; href: string; word: boolean; onDelete?: () => void }) {
+function DocMenu({ title, href, kind, onDelete }: { title: string; href: string; kind: FileKind | null; onDelete?: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -163,9 +185,9 @@ function DocMenu({ title, href, word, onDelete }: { title: string; href: string;
           <Link role="menuitem" href={`${href}/history`}>
             History
           </Link>
-          {word && (
+          {kind && (
             <a role="menuitem" href={`${href}/download`}>
-              Download .docx
+              Download .{FILES[kind].ext}
             </a>
           )}
           {onDelete && (
@@ -179,9 +201,17 @@ function DocMenu({ title, href, word, onDelete }: { title: string; href: string;
   );
 }
 
-/** A Word file, or a document written here. */
-function KindIcon({ word }: { word: boolean }) {
-  return word ? (
+/** A Word file, an Excel file, or a document written here. */
+function KindIcon({ kind }: { kind: FileKind | null }) {
+  if (kind === 'sheet') {
+    return (
+      <svg className="doc-kind excel" width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="Excel spreadsheet">
+        <rect width="18" height="18" rx="4" />
+        <path d="m6 5.5 6 7M12 5.5l-6 7" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return kind ? (
     <svg className="doc-kind word" width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="Word document">
       <rect width="18" height="18" rx="4" />
       <path d="M4.2 5.5h1.5l1.2 5 1.4-5h1.4l1.4 5 1.2-5h1.5l-2 7h-1.4L9 7.7l-1.4 4.8H6.2z" fill="#fff" />

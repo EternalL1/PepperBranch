@@ -4,9 +4,9 @@ import { GoogleError, createGoogleDoc, googleDocUrl, hasGoogle, isGoogleDocGone 
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * Opens your draft in Google Docs. The first time, and whenever the draft
- * changed some other way since, it copies the draft's Word file into your
- * Drive as a Google Doc; after that it opens the same copy. If you deleted
+ * Opens your draft in Google Docs, or Google Sheets for a spreadsheet. The first time, and whenever the draft
+ * changed some other way since, it copies the draft's file into your
+ * Drive as a Google file; after that it opens the same copy. If you deleted
  * that copy, it makes a new one.
  *
  * A form posts here, so it opens in a new tab and only this site can start it.
@@ -26,11 +26,11 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   if (d.google?.current) {
     try {
-      if (!(await isGoogleDocGone(supabase, d.google.file))) return NextResponse.redirect(googleDocUrl(d.google.file), 303);
+      if (!(await isGoogleDocGone(supabase, d.google.file))) return NextResponse.redirect(googleDocUrl(d.google.file, d.file.kind), 303);
     } catch (e) {
       if (!(e instanceof GoogleError)) throw e;
       // Google didn't answer us, but the copy may well open for you.
-      if (e.problem === 'failed') return NextResponse.redirect(googleDocUrl(d.google.file), 303);
+      if (e.problem === 'failed') return NextResponse.redirect(googleDocUrl(d.google.file, d.file.kind), 303);
       return back(e.problem);
     }
   }
@@ -39,13 +39,13 @@ export async function POST(request: NextRequest) {
   const { data: blob } = version?.file ? await supabase.storage.from('files').download(version.file as string) : { data: null };
   if (!blob) return back('failed');
   try {
-    const id = await createGoogleDoc(supabase, `${document.title} – ${d.name}`.slice(0, 200), new Uint8Array(await blob.arrayBuffer()));
+    const id = await createGoogleDoc(supabase, `${document.title} – ${d.name}`.slice(0, 200), new Uint8Array(await blob.arrayBuffer()), d.file.kind);
     const { error } = await supabase.rpc('set_draft_google', { p_draft: d.id, p_file: id, p_from: d.file.download });
     if (error) {
       console.error('Saving the Google Doc failed:', error.message);
       return back('failed');
     }
-    return NextResponse.redirect(googleDocUrl(id), 303);
+    return NextResponse.redirect(googleDocUrl(id, d.file.kind), 303);
   } catch (e) {
     if (!(e instanceof GoogleError)) throw e;
     if (e.problem === 'failed') console.error(e.message);

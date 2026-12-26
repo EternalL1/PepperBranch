@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { FILES, kindOf } from '@/lib/files';
 import { PRACTICE_VERSIONS } from '@/lib/demo';
 import { isSample } from '@/lib/sample';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * Downloads the Word file of the newest main version, or of ?version=<id>.
+ * Downloads the Word or Excel file of the newest main version, or of ?version=<id>.
  * The database and storage only show it to the project's members; the link
  * it sends you to works for one minute.
  *
@@ -26,10 +27,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/projects/[pr
   query = version ? query.eq('id', version) : query.is('draft_id', null).order('number', { ascending: false }).limit(1);
   const { data } = await query.maybeSingle();
   const file = data?.file as string | null | undefined;
-  if (!data || !file) return new NextResponse('There’s no Word file for this version.', { status: 404 });
+  if (!data || !file) return new NextResponse('There’s no file for this version.', { status: 404 });
 
   const title = (data.documents as unknown as { title: string }).title;
-  const name = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}${data.number ? ` v${data.number}` : ''}.docx`;
+  const name = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}${data.number ? ` v${data.number}` : ''}.${FILES[kindOf(file) ?? 'word'].ext}`;
   const parts = request.nextUrl.searchParams.has('link');
   const { data: signed, error } = await supabase.storage.from('files').createSignedUrl(file, parts ? 300 : 60, parts ? undefined : { download: name });
   if (error || !signed) {

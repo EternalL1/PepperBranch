@@ -8,6 +8,10 @@ import { DocxError, docxMessage, readDocxLike } from '@/lib/docx/read';
 import { getDraftView, getMyDraft } from '@/lib/data';
 import { createHash } from 'node:crypto';
 import { rebuild } from '@/lib/docx/parts';
+import { FILES, kindOf } from '@/lib/files';
+import { diffSheets } from '@/lib/xlsx/diff';
+import { matchSheets } from '@/lib/xlsx/match';
+import { XlsxError, readXlsx, xlsxMessage } from '@/lib/xlsx/read';
 import { DOCX_TYPE, MAX_DOCX } from '@/lib/docx/upload';
 import { GoogleError, disconnect, exportGoogleDoc, googleMessage } from '@/lib/google';
 import { isSample } from '@/lib/sample';
@@ -155,7 +159,11 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
     const view = await getDraftView(projectId, documentId, draftId);
     if (!view) return { error: seen ? NOT_WAITING : 'This draft couldn’t be found.' };
     if (!view.draft.mine && view.draft.version !== seen) return { error: 'The author changed this draft after you opened it. Reload the page to read the newest text, then merge.' };
-    const preview = previewMerge(view.base.content, view.ours, view.main.content);
+    // Two people's edits to a spreadsheet aren't combined yet: only a draft of the newest version goes in, as it is.
+    if (view.sheet && view.main.id !== view.base.id) {
+      return { error: `Someone merged version ${view.main.number} after this draft was started, and merging it now would undo their changes. Make these changes in a new draft of version ${view.main.number}.` };
+    }
+    const preview = view.sheet ? { conflicts: 0, merged: view.ours } : previewMerge(view.base.content, view.ours, view.main.content);
     if (!preview.merged) {
       const n = preview.conflicts;
       return { error: `${n === 1 ? '1 paragraph conflicts' : `${n} paragraphs conflict`} with the main document. Settle them first.` };
@@ -183,7 +191,7 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
  */
 export async function settleConflicts(projectId: string, documentId: string, draftId: string, choices: unknown): Promise<ReviewResult> {
   const view = await getDraftView(projectId, documentId, draftId);
-  if (!view || !view.draft.mine) return { error: 'This draft couldn’t be found.' };
+  if (!view || !view.draft.mine || view.sheet) return { error: 'This draft couldn’t be found.' };
   const saved = parseChoices(choices);
   const out = settle(view.base.content, view.ours, view.main.content, saved);
   if ('unresolved' in out) {
@@ -208,7 +216,7 @@ export async function settleConflicts(projectId: string, documentId: string, dra
 }
 
 /**
- * Your edited Word file, as a new version of your draft. The browser put the
+ * Your edited Word or Excel file, as a new version of your draft. The browser put the
  * file in storage; here it's read back, its paragraphs are matched to your
  * draft's so the changes line up, and it's saved. Then your changes open.
  */
@@ -216,6 +224,7 @@ export async function uploadDraftVersion(projectId: string, documentId: string, 
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
   if (!file.path.startsWith(`${projectId}/`)) return { error: 'That file isn’t in this project.' };
+  if (kindOf(file.path) !== found.draft.file?.kind) return { error: `${file.name} isn’t ${FILES[found.draft.file?.kind ?? 'word'].a}, like this draft.` };
   const supabase = await createClient();
   const { data, error: downloadError } = await supabase.storage.from('files').download(file.path);
   if (downloadError || !data) {
@@ -242,7 +251,7 @@ export async function uploadDraftParts(projectId: string, documentId: string, dr
   const from = String(form.get('from') ?? '');
   const hash = String(form.get('hash') ?? '');
   const index = form.get('index');
-  if (from !== found.draft.file?.download || !/^[0-9a-f]{64}$/.test(hash) || !(index instanceof Blob)) return { retry: true };
+  if (from !== found.draft.file?.download || found.draft.file.kind !== 'word' || !/^[0-9a-f]{64}$/.test(hash) || !(index instanceof Blob)) return { retry: true };
 
   const supabase = await createClient();
   const { data: version } = await supabase.from('versions').select('file').eq('id', from).eq('document_id', documentId).maybeSingle();
@@ -280,24 +289,26 @@ export async function updateFromGoogle(projectId: string, documentId: string, dr
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
   const copy = found.draft.google;
-  if (!copy) return { error: 'Open your draft in Google Docs first.' };
-  if (!copy.current) return { error: 'Your draft changed since you opened it in Google Docs. Open it in Google Docs again to get a copy with its newest text.' };
+  const kind = found.draft.file?.kind ?? 'word';
+  const { ext, type, google, copy: yours } = FILES[kind];
+  if (!copy) return { error: `Open your draft in ${google} first.` };
+  if (!copy.current) return { error: `Your draft changed since you opened it in ${google}. Open it in ${google} again to get a copy of how it is now.` };
   const supabase = await createClient();
   let bytes: Uint8Array;
   try {
-    bytes = await exportGoogleDoc(supabase, copy.file);
+    bytes = await exportGoogleDoc(supabase, copy.file, kind);
   } catch (e) {
     if (!(e instanceof GoogleError)) throw e;
     if (e.problem === 'failed') console.error(e.message);
-    return { error: googleMessage(e) };
+    return { error: googleMessage(e, kind) };
   }
-  const path = `${projectId}/${crypto.randomUUID()}.docx`;
-  const { error: upError } = await supabase.storage.from('files').upload(path, new Blob([bytes as BlobPart], { type: DOCX_TYPE }), { contentType: DOCX_TYPE, upsert: false });
+  const path = `${projectId}/${crypto.randomUUID()}.${ext}`;
+  const { error: upError } = await supabase.storage.from('files').upload(path, new Blob([bytes as BlobPart], { type }), { contentType: type, upsert: false });
   if (upError) {
     console.error('Saving the Google Doc failed:', upError.message);
-    return { error: 'Your Google Doc couldn’t be saved. Try again in a moment.' };
+    return { error: `Y${yours.slice(1)} couldn’t be saved. Try again in a moment.` };
   }
-  const saved = await saveDraftFile(supabase, found, bytes, path, 'Your Google Doc', 'Updated from Google Docs');
+  const saved = await saveDraftFile(supabase, found, bytes, path, `Y${yours.slice(1)}`, `Updated from ${google}`);
   if ('error' in saved) return saved;
   // The copy now matches the draft again, so the next update can come from it too.
   await supabase.rpc('set_draft_google', { p_draft: draftId, p_file: copy.file, p_from: saved.version });
@@ -313,18 +324,19 @@ export async function checkGoogleDoc(projectId: string, documentId: string, draf
   const found = await getMyDraft(projectId, documentId, draftId);
   const copy = found?.draft.google;
   if (!found || !copy?.current) return { changed: false };
+  const kind = found.draft.file?.kind ?? 'word';
   let doc;
   try {
     const supabase = await createClient();
-    doc = await readIntoDraft(supabase, found, await exportGoogleDoc(supabase, copy.file));
+    doc = await readIntoDraft(supabase, found, await exportGoogleDoc(supabase, copy.file, kind));
   } catch (e) {
-    if (e instanceof DocxError) return { changed: true };
+    if (e instanceof DocxError || e instanceof XlsxError) return { changed: true };
     if (!(e instanceof GoogleError)) throw e;
     if (e.problem === 'failed') console.error(e.message);
     // Only worth saying when you can do something about it.
-    return e.problem === 'gone' || e.problem === 'not-connected' ? { error: googleMessage(e) } : { changed: false };
+    return e.problem === 'gone' || e.problem === 'not-connected' ? { error: googleMessage(e, kind) } : { changed: false };
   }
-  return { changed: !sameText(found.draft.content, doc) };
+  return { changed: !sameContent(found, doc) };
 }
 
 /** Forgets your Google sign-in here, and cancels it at Google. */
@@ -345,6 +357,7 @@ async function draftFile(supabase: Awaited<ReturnType<typeof createClient>>, fou
 
 /** A new file of the draft as text, matched to the draft's paragraphs, with the ones whose footnotes changed marked. */
 async function readIntoDraft(supabase: Awaited<ReturnType<typeof createClient>>, found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>, bytes: Uint8Array): Promise<Doc> {
+  if (found.draft.file?.kind === 'sheet') return matchSheets(found.draft.content, readXlsx(bytes));
   const before = { bytes: await draftFile(supabase, found), content: found.draft.content };
   const content = matchIds(before.content, await readDocxLike(bytes, before.content, async () => before.bytes));
   return markNotes(before, { bytes, content });
@@ -377,10 +390,12 @@ async function tryDraftFile(
   try {
     doc = await readIntoDraft(supabase, found, bytes);
   } catch (e) {
+    if (e instanceof XlsxError) return { error: xlsxMessage(name, e) };
     if (!(e instanceof DocxError)) throw e;
     return { error: docxMessage(name, e) };
   }
-  if (sameText(found.draft.content, doc)) {
+  if (sameContent(found, doc)) {
+    if (found.draft.file?.kind === 'sheet') return { error: `${name} has the same values and formulas as your draft, so there’s nothing new to save. Changes to only charts, colours or comments don’t count yet. Did you save it after editing?` };
     return { error: `${name} has the same text as your draft, so there’s nothing new to save. Did you save it after editing?` };
   }
   const { data, error } = await supabase.rpc('upload_draft_version', {
@@ -395,6 +410,11 @@ async function tryDraftFile(
     return { error: error.code === '22023' ? error.message : 'Your file couldn’t be saved. Try again in a moment.' };
   }
   return { version: data as string };
+}
+
+/** Whether a file read into the draft (`after`) has nothing new. */
+function sameContent({ draft }: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>, after: Doc) {
+  return draft.file?.kind === 'sheet' ? diffSheets(draft.content, after).changes === 0 : sameText(draft.content, after);
 }
 
 function sameText(before: Doc, after: Doc) {

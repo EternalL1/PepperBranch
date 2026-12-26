@@ -76,6 +76,10 @@
     .doc-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .doc-kind { flex: none; fill: var(--accent); }
     .doc-kind.word { fill: #185abd; }
+    .doc-kind.excel { fill: #107c41; }
+    .mini-sheet { width: 100%; table-layout: fixed; border-collapse: collapse; font-family: var(--font-ui); font-size: 3.6cqw; line-height: 1.3; }
+    .mini-sheet td { height: 7.6cqw; padding: 1cqw 1.4cqw; border: 1px solid rgb(0 0 0 / .12); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .mini-sheet tr:first-child td { font-weight: 600; }
     .doc-shared { display: inline-flex; color: var(--muted); }
     .doc-when { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9em; }
 

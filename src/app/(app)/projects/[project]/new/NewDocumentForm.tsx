@@ -4,14 +4,15 @@ import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
 import { Check } from '@/components/app/Check';
 import { BusyScreen, size } from '@/components/app/BusyScreen';
-import { DOCX_TYPE, MAX_DOCX, uploadDocx } from '@/lib/docx/upload';
+import { FILES, kindOf } from '@/lib/files';
+import { MAX_DOCX, uploadFile } from '@/lib/docx/upload';
 import { keepWordFile } from '../[doc]/wordFile';
 import { createDocument } from './actions';
 import './new-document.css';
 
-const OK_TYPES = /\.(docx|md|txt)$/i;
-const isDocx = (f: File) => /\.docx$/i.test(f.name);
-/** Markdown and text are read here and sent to the server, which takes at most 1 MB. Word files go straight to storage. */
+const OK_TYPES = /\.(docx|xlsx|md|txt)$/i;
+const isStored = (f: File) => !!kindOf(f.name);
+/** Markdown and text are read here and sent to the server, which takes at most 1 MB. Word and Excel files go straight to storage. */
 const MAX_TEXT = 900 * 1024;
 
 /**
@@ -36,12 +37,12 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
   function take(f: File) {
     if (!OK_TYPES.test(f.name)) {
       setFile(null);
-      setFileError(`${f.name} can’t be opened here. Upload a Word file (.docx), Markdown (.md) or plain text (.txt). From Google Docs, use File → Download → Microsoft Word.`);
+      setFileError(`${f.name} can’t be opened here. ${/\.xls[a-z]?$/i.test(f.name) ? 'In Excel, save it as an Excel Workbook (.xlsx).' : 'Upload a Word file (.docx), an Excel file (.xlsx), Markdown (.md) or plain text (.txt).'}`);
       return;
     }
-    if (f.size > (isDocx(f) ? MAX_DOCX : MAX_TEXT)) {
+    if (f.size > (isStored(f) ? MAX_DOCX : MAX_TEXT)) {
       setFile(null);
-      setFileError(`${f.name} is larger than ${isDocx(f) ? '10 MB' : '900 KB'}.`);
+      setFileError(`${f.name} is larger than ${isStored(f) ? '10 MB' : '900 KB'}.`);
       return;
     }
     setFile(f);
@@ -72,10 +73,10 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
     setAt(0);
     startCreating(async () => {
       let upload: Parameters<typeof createDocument>[2];
-      if (isDocx(file)) {
+      if (isStored(file)) {
         // Kept here while it uploads, so the new document opens without downloading it back.
         void keepWordFile(file);
-        const path = await uploadDocx(project.id, file);
+        const path = await uploadFile(project.id, file);
         if (!path) {
           setAt(null);
           setFailed(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
@@ -118,8 +119,8 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       {creating && at !== null && file && (
         <BusyScreen
           title={`Uploading ${file.name}`}
-          steps={isDocx(file) ? [`Sending the file (${size(file.size)})`, 'Reading it and creating the document'] : ['Reading it and creating the document']}
-          at={isDocx(file) ? at : 0}
+          steps={isStored(file) ? [`Sending the file (${size(file.size)})`, 'Reading it and creating the document'] : ['Reading it and creating the document']}
+          at={isStored(file) ? at : 0}
           hint="Keep this tab open. A big file can take a minute on a slow connection."
         />
       )}
@@ -173,7 +174,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
                 <input
                   ref={pickRef}
                   type="file"
-                  accept={`.docx,${DOCX_TYPE},.md,.txt`}
+                  accept={`.docx,${FILES.word.type},.xlsx,${FILES.sheet.type},.md,.txt`}
                   className="sr-only"
                   aria-describedby={fileError ? 'file-error' : undefined}
                   onChange={(e) => {
@@ -184,7 +185,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
                 />
               </label>
             </span>
-            <span className="meta">Word (.docx) up to 10 MB, or Markdown (.md) and plain text (.txt). From Google Docs, use File → Download → Microsoft Word.</span>
+            <span className="meta">Word (.docx) or Excel (.xlsx) up to 10 MB, or Markdown (.md) and plain text (.txt). From Google Docs or Sheets, use File → Download.</span>
           </div>
         )}
         {fileError && (
@@ -192,7 +193,9 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
             {fileError}
           </p>
         )}
-        <p className="fine">A Word file is kept exactly as it is, so everyone can download it. Its headings, paragraphs, bold and italic are what vDocs compares; tables and pictures show as one line each.</p>
+        <p className="fine">{file && kindOf(file.name) === 'sheet'
+            ? 'The Excel file is kept exactly as it is, so everyone can download it. vDocs compares its values and formulas; charts, colours and comments stay in the file but aren’t compared.'
+            : 'A Word file is kept exactly as it is, so everyone can download it. Its headings, paragraphs, bold and italic are what vDocs compares; tables and pictures show as one line each.'}</p>
       </div>
 
       <div className="field">

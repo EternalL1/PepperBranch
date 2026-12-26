@@ -7,6 +7,8 @@ import { Crumbs, TopBar } from '@/components/app/TopBar';
 import { getDraftView } from '@/lib/data';
 import { colour } from '@/lib/demo';
 import { previewMerge } from '@/lib/versioning/review';
+import { describe, diffSheets } from '@/lib/xlsx/diff';
+import { SheetChanges } from '../../../SheetTables';
 import { DocDiff } from '../../../DocDiff';
 import { DraftChanges } from './DraftChanges';
 
@@ -52,20 +54,27 @@ async function ChangesCrumbs({ load }: { load: ReturnType<typeof loadChanges> })
 }
 
 async function Body({ load }: { load: ReturnType<typeof loadChanges> }) {
-  const { project, document, draft, base, ours, main, files } = await load;
+  const { project, document, draft, base, ours, main, files, sheet } = await load;
   const src = (version: string) => `/projects/${project.id}/${document.id}/download?version=${version}`;
-  const preview = previewMerge(base.content, ours, main.content);
   const owner = project.members.find((m) => m.role === 'Owner');
+  const common = {
+    ids: { project: project.id, document: document.id, draft: draft.id },
+    draft,
+    action: project.policy === 'anyone' || project.role === 'Owner' ? ('merge' as const) : ('submit' as const),
+    reviewer: owner && { name: owner.name, initial: owner.name[0] ?? '?', colour: colour(owner) },
+    mainMoved: main.number > base.number,
+  };
+  if (sheet) {
+    const diff = diffSheets(base.content, ours);
+    return (
+      <DraftChanges {...common} changes={diff.changes} conflicts={0} sheet={{ what: describe(diff.counts), newest: main.number }}>
+        <SheetChanges diff={diff} before={`version ${base.number}, where your draft started`} after="your draft" locked={draft.status === 'submitted'} />
+      </DraftChanges>
+    );
+  }
+  const preview = previewMerge(base.content, ours, main.content);
   return (
-    <DraftChanges
-      ids={{ project: project.id, document: document.id, draft: draft.id }}
-      draft={draft}
-      action={project.policy === 'anyone' || project.role === 'Owner' ? 'merge' : 'submit'}
-      reviewer={owner && { name: owner.name, initial: owner.name[0] ?? '?', colour: colour(owner) }}
-      changes={preview.diff.changes}
-      conflicts={preview.conflicts}
-      mainMoved={main.number > base.number}
-    >
+    <DraftChanges {...common} changes={preview.diff.changes} conflicts={preview.conflicts}>
       <DocDiff
         diff={preview.diff}
         before={{ title: 'Before', meta: `Version ${base.number}, where your draft started` }}
