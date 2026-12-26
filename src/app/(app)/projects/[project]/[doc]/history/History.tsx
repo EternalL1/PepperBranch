@@ -8,6 +8,7 @@ import { colour, practiceSections, type HistoryEntry } from '@/lib/demo';
 import { lcs } from '@/lib/versioning/diff';
 import { Graph, layout } from '@/lib/versioning/graph';
 import { rails, type Rail } from '@/lib/versioning/rails';
+import { attempt } from '@/lib/attempt';
 import { restoreVersion } from './actions';
 import '../document.css';
 
@@ -58,7 +59,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
       return;
     }
     run({ title: `Restoring ${e.label ?? 'this version'}`, steps: ['Making it the newest version of the main document'] }, async () => {
-      const result = await restoreVersion(e.id);
+      const result = await attempt(() => restoreVersion(e.id), (error) => ({ error }));
       setAsking(false);
       if ('error' in result) {
         toastProblem(result.error);

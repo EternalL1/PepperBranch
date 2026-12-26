@@ -8,6 +8,7 @@ import { toast, toastProblem } from '@/components/app/Toaster';
 import type { DraftVersionRow, LiveDraft } from '@/lib/data';
 import { newId } from '@/lib/versioning/ids';
 import { type Block, type Doc, normalizeRuns } from '@/lib/versioning/types';
+import { attempt } from '@/lib/attempt';
 import { saveDraft, saveVersion } from '../actions';
 import { caretOffset, nodeToRuns, onEdgeLine, placeCaret, runsToHtml } from './blocks';
 import '../../document.css';
@@ -277,7 +278,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     setSavingVersion(true);
     clearTimeout(timer.current);
     await queue.current;
-    const result = await saveVersion(draft.id, structuredClone(doc.current), note).catch(() => ({ error: 'The version couldn’t be saved. Check your connection and try again.' }));
+    const result = await attempt(() => saveVersion(draft.id, structuredClone(doc.current), note), (error) => ({ error }));
     setSavingVersion(false);
     if ('error' in result) {
       setNoteError(result.error);

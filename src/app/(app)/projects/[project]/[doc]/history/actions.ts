@@ -1,12 +1,12 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { signedInClient } from '@/lib/supabase/signedIn';
 
 export type RestoreResult = { number: number } | { error: string };
 
 /** Saves an older main version's text as the newest main version. */
 export async function restoreVersion(versionId: string): Promise<RestoreResult> {
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { data, error } = await supabase.rpc('restore_version', { p_version: versionId });
   if (error) {
     console.error('Restore failed:', error.message);

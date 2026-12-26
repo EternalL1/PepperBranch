@@ -7,6 +7,7 @@ import type { WordPart } from '@/lib/versioning/diff';
 import type { Choice } from '@/lib/versioning/merge';
 import type { Run } from '@/lib/versioning/types';
 import { MAX_COMBINED } from '@/lib/versioning/review';
+import { attempt } from '@/lib/attempt';
 import { Runs } from '../../../DocDiff';
 import { settleConflicts } from '../../actions';
 import '../../../document.css';
@@ -73,7 +74,7 @@ export function SettleConflicts({
     }
     run({ title: 'Updating your draft', steps: ['Putting in what you chose'] }, async () => {
       // On success the action opens your changes, now without conflicts.
-      const result = await settleConflicts(ids.project, ids.document, ids.draft, choices);
+      const result = await attempt(() => settleConflicts(ids.project, ids.document, ids.draft, choices), (error) => ({ error }));
       if (result) setError(result.error);
     });
   }

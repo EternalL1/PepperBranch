@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LoadingCard } from '@/components/app/BusyScreen';
 import { loadFirstPage, loadWordFile } from './wordFile';
 import { showBullet } from './bullets';
+import { keepElementsInside, keepInside, outside } from './outside';
 import type { Mark } from './wordMarks';
 import './word.css';
 
@@ -21,16 +22,21 @@ let drawings = 0;
 
 /**
  * A file's style names, fonts and colours can smuggle in rules for the rest of
- * the page: keep only fonts and rules for its own pages. And show its bullets.
+ * the page, or load something from another site: keep only its own fonts, and
+ * plain rules for its own pages. And show its bullets.
  */
 function tidyStyles(root: HTMLElement, name: string) {
   const mine = new RegExp(`^\\s*[a-z]*\\.${name}(?![0-9])`);
   for (const { sheet } of root.querySelectorAll('style')) {
     for (let i = (sheet?.cssRules.length ?? 0) - 1; i >= 0; i--) {
       const rule = sheet!.cssRules[i];
-      const own = rule instanceof CSSStyleRule ? rule.selectorText.split(',').every((s) => mine.test(s)) : rule instanceof CSSFontFaceRule;
+      const own = rule instanceof CSSStyleRule ? rule.selectorText.split(',').every((s) => mine.test(s)) : rule instanceof CSSFontFaceRule && !outside(rule.style.getPropertyValue('src'));
       if (!own) sheet!.deleteRule(i);
-      else if (rule instanceof CSSStyleRule) showBullet(rule);
+      else if (rule instanceof CSSStyleRule) {
+        while (rule.cssRules?.length) rule.deleteRule(0);
+        keepInside(rule.style);
+        showBullet(rule);
+      }
     }
   }
 }
@@ -110,9 +116,10 @@ export function WordRender({
         const [{ renderAsync }, bytes] = await Promise.all([import('docx-preview'), load(src, firstPage)]);
         if (stop) return;
         report.current('drawing');
-        el.replaceChildren();
+        // Drawn aside first: what's in the page starts loading at once.
+        const pages = document.createElement('div');
         const name = `docx${++drawings}`;
-        await renderAsync(new Blob([bytes as BlobPart]), el, el, {
+        await renderAsync(new Blob([bytes as BlobPart]), pages, pages, {
           className: name,
           inWrapper: true,
           breakPages: true,
@@ -129,9 +136,11 @@ export function WordRender({
           renderAltChunks: false,
           useBase64URL: true,
         });
-        tidyStyles(el, name);
-        dropUnsafeLinks(el);
         if (stop) return;
+        keepElementsInside(pages);
+        dropUnsafeLinks(pages);
+        el.replaceChildren(...pages.childNodes);
+        tidyStyles(el, name);
         if (el.querySelector('img')) {
           const { placeCrops, placePagePictures, placeWidePictures } = await import('./wordPictures');
           if (stop) return;
