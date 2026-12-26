@@ -1,8 +1,9 @@
 /*
  * vDocs theme — "Glass · Authors"
  *
- * Frosted glass panels floating over a soft, warm backdrop (after visionOS
- * and macOS), with Apple's system type and one restrained accent. Documents
+ * Panels on plain white, each set off by a hairline and a soft neutral shadow
+ * (frosted glass where they float over content), with Apple's system type and
+ * one restrained accent. Documents
  * keep a serif, so the writing still reads like a paper.
  *
  * One colour per person: a member's highlights and choices in a conflict
@@ -44,25 +45,21 @@
   --blur: blur(28px) saturate(1.6);
   --bar-h: 52px;
 
-  /* Backdrop: the "room" the glass floats in */
-  --bg: #e9e4dc;
-  --backdrop:
-    radial-gradient(60% 50% at 12% 0%, rgba(214, 188, 156, 0.55), transparent 70%),
-    radial-gradient(50% 45% at 92% 12%, rgba(186, 198, 214, 0.5), transparent 70%),
-    radial-gradient(70% 50% at 50% 105%, rgba(222, 200, 186, 0.5), transparent 70%),
-    #e9e4dc;
+  /* Backdrop: plain white. Panels are white too, so their edge and shadow set them apart. */
+  --bg: #ffffff;
+  --backdrop: #ffffff;
 
   /* Surfaces and ink */
-  --surface: rgba(255, 255, 255, 0.6);
-  --surface-strong: rgba(255, 255, 255, 0.82); /* reading surfaces: document sheets, sticky headers */
-  --surface-solid: #f7f5f2;
-  --field: rgba(255, 255, 255, 0.7);
-  --glass-edge: rgba(255, 255, 255, 0.75);
-  --shadow: 0 1px 2px rgba(60, 44, 28, 0.06), 0 18px 48px -18px rgba(60, 44, 28, 0.28);
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-strong: rgba(255, 255, 255, 0.92); /* reading surfaces: document sheets, sticky headers */
+  --surface-solid: #ffffff;
+  --field: #ffffff;
+  --glass-edge: rgba(0, 0, 0, 0.08);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px -16px rgba(0, 0, 0, 0.14);
   --ink: #1d1d1f;
-  --muted: #5f5b55;
-  --line: rgba(40, 30, 20, 0.09);
-  --line-strong: rgba(40, 30, 20, 0.18);
+  --muted: #5f6066;
+  --line: rgba(0, 0, 0, 0.09);
+  --line-strong: rgba(0, 0, 0, 0.18);
 
   /* Actions: an ink pill for the main action, one blue accent for links, focus and selection */
   --primary: #1d1d1f;
@@ -72,8 +69,8 @@
   --accent-hover: #004f9e;
   --on-accent: #ffffff;
   --ring: rgba(0, 113, 227, 0.28);
-  --hover: rgba(40, 30, 20, 0.06);
-  --selected: rgba(255, 255, 255, 0.95);
+  --hover: rgba(0, 0, 0, 0.045);
+  --selected: rgba(0, 0, 0, 0.075);
 
   /* Changes: author colour first; these are the fallbacks */
   --ins: rgba(255, 214, 10, 0.4);
