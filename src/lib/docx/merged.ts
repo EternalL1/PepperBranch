@@ -15,28 +15,27 @@ import { type Source, buildDocx } from './write';
 export async function storeMergedFile(supabase: SupabaseClient, projectId: string, view: DraftView, merged: Doc): Promise<{ file: string | null } | { failed: true }> {
   if (!view.main.file) return { file: null };
   // The draft's own files, newest first, and the one it started from.
-  const { data: rows, error } = await supabase
-    .from('versions')
-    .select('id, content, file, created_at')
-    .or(`draft_id.eq.${view.draft.id},id.eq.${view.base.id}`)
-    .not('file', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(6);
-  if (error) {
-    console.error('Loading the draft’s files failed:', error.message);
+  const files = () => supabase.from('versions').select('id, content, file').not('file', 'is', null);
+  const [drafts, started] = await Promise.all([
+    files().eq('draft_id', view.draft.id).order('created_at', { ascending: false }).limit(5),
+    files().eq('id', view.base.id).limit(1),
+  ]);
+  if (drafts.error || started.error) {
+    console.error('Loading the draft’s files failed:', (drafts.error ?? started.error)!.message);
     return { failed: true };
   }
   const load = async (file: string, content: Doc): Promise<Source | null> => {
     const { data } = await supabase.storage.from('files').download(file);
     return data ? { bytes: new Uint8Array(await data.arrayBuffer()), content } : null;
   };
-  const [main, ...others] = await Promise.all([load(view.main.file, view.main.content), ...(rows ?? []).map((r) => load(r.file as string, r.content as Doc))]);
+  const rows = [...drafts.data, ...started.data.filter((b) => !drafts.data.some((d) => d.id === b.id))];
+  const [main, ...others] = await Promise.all([load(view.main.file, view.main.content), ...rows.map((r) => load(r.file as string, r.content as Doc))]);
   // Without one of the draft's files, its formatting and pictures would be missing from the result.
   if (!main || others.some((s) => !s)) {
     console.error('Building the merged file failed: a file couldn’t be downloaded.');
     return { failed: true };
   }
-  const bytes = buildDocx(main, others as Source[], merged);
+  const bytes = buildDocx(main, others as Source[], merged, others[rows.findIndex((r) => r.id === view.base.id)] ?? undefined);
   if (!bytes) {
     console.error('The merged file couldn’t be built: a file doesn’t match its version, or a table was given new text.');
     return { failed: true };

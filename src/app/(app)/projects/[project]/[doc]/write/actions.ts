@@ -114,12 +114,23 @@ export async function deleteDraft(projectId: string, documentId: string, draftId
 /** What a reviewer reads when the draft was withdrawn while they had it open. */
 const TAKEN_BACK = 'The author took this draft back to keep writing. You can review it again once they resubmit it.';
 
-/** The owner returns a submitted draft with a note on what to change. */
-export async function sendBackDraft(projectId: string, documentId: string, draftId: string, note: string): Promise<ReviewResult> {
+/**
+ * The owner returns a submitted draft with a note on what to change. `seen` is
+ * the draft's version on their screen: if the author has resubmitted since,
+ * the note would be about text that's no longer there, so nothing is sent.
+ */
+export async function sendBackDraft(projectId: string, documentId: string, draftId: string, note: string, seen: string | null): Promise<ReviewResult> {
   const n = note.trim();
   if (!n) return { error: 'Say what to change first.' };
   if (n.length > 500) return { error: 'Keep the note under 500 characters.' };
   const supabase = await createClient();
+  const { data: draft, error: readError } = await supabase.from('drafts').select('head_version_id').eq('id', draftId).maybeSingle();
+  if (readError) {
+    console.error('Send back failed:', readError.message);
+    return { error: 'The draft couldn’t be sent back. Reload the page and try again.' };
+  }
+  if (!draft) return { error: TAKEN_BACK };
+  if (draft.head_version_id !== seen) return { error: 'The author changed this draft after you opened it. Reload the page to read the newest text, then send it back if it still needs changes.' };
   const { error } = await supabase.rpc('send_back_draft', { p_draft: draftId, p_note: n });
   if (error) {
     console.error('Send back failed:', error.message);
@@ -174,12 +185,13 @@ export async function settleConflicts(projectId: string, documentId: string, dra
   const saved = parseChoices(choices);
   const out = settle(view.base.content, view.ours, view.main.content, saved);
   if ('unresolved' in out) {
-    // A paragraph you did choose for is unsettled only when one side changed after the page loaded.
-    if (out.unresolved.some((id) => saved.has(id))) {
-      return { error: 'Someone merged into the main document while you were choosing, and it changed a paragraph you settled. Reload the page to see their version, then choose again.' };
-    }
-    const n = out.unresolved.length;
-    return { error: `Choose what ${n === 1 ? 'the last paragraph' : `the last ${n} paragraphs`} should say first.` };
+    // The page asks for a choice on every conflict it shows. So one that's still unsettled is new, or
+    // its text changed, since the page loaded.
+    return {
+      error: out.unresolved.some((id) => saved.has(id))
+        ? 'Someone merged into the main document while you were choosing, and it changed a paragraph you settled. Reload the page to see their version, then choose again.'
+        : 'Someone merged into the main document while you were choosing, and it changed another paragraph you edited. Reload the page to see it, then choose again.',
+    };
   }
   const supabase = await createClient();
   const stored = await storeMergedFile(supabase, projectId, view, out.doc);
