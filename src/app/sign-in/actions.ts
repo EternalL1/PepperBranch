@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { homePath } from '@/lib/home';
 import { safeNext } from '@/lib/safeNext';
 import { endSession, startSession } from '@/lib/session';
 import { MIN_PASSWORD, hasSupabase } from '@/lib/supabase/config';
@@ -48,7 +49,7 @@ export async function signIn(_previous: AuthState, formData: FormData): Promise<
     if (error.code === 'invalid_credentials') return err('password', 'That email and password don’t match. Check both, or create an account.', email);
     return failed(error, email);
   }
-  redirect(next);
+  redirect(next === '/projects' ? await homePath(supabase) : next);
 }
 
 /** Make an account. With "Confirm email" off in Supabase you're signed in at once. */

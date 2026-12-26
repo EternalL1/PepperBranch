@@ -10,7 +10,7 @@ import './tutorial.css';
 /*
  * Which step you're on, for this tab only: a reload keeps it, a new tab starts
  * clean. Whether you've met the tutorial is kept for good, so the invitation
- * on Your projects shows until then.
+ * on Your projects and project pages shows until then.
  */
 const STEP = 'vdocs-tutorial-step';
 const MET = 'vdocs-tutorial-met';
@@ -52,7 +52,7 @@ export function StartTutorial({ again = false }: { again?: boolean }) {
   );
 }
 
-/** On Your projects, until you've played it or said no: people who join by invite never see the empty page's button. */
+/** On Your projects and your project's page, until you've played it or said no: people who join by invite never see the empty page's button. */
 export function TutorialInvite() {
   const met = useSyncExternalStore(subscribe, () => read('localStorage', MET), () => '1');
   if (met) return null;

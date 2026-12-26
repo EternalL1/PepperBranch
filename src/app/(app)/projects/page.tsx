@@ -15,8 +15,8 @@ import './projects.css';
 export const metadata: Metadata = { title: 'Your projects · vDocs' };
 
 /**
- * Where you land after signing in (design/projects.html): your projects from
- * the database, or the practice project when Supabase isn't set up.
+ * Where you land after signing in, unless you have exactly one project (see
+ * lib/home.ts). From design/projects.html: your projects from the database, or the practice project when Supabase isn't set up.
  */
 export default function ProjectsPage() {
   return (
