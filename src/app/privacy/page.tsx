@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'What vDocs collects, why, who can see it, and how to remove it.',
 };
 
-const UPDATED = 'December 22, 2026';
+const UPDATED = 'December 26, 2026';
 
 /*
  * Written from what the app really does: Supabase holds accounts, projects
@@ -41,13 +41,14 @@ export default function PrivacyPage() {
         <h3>Small things your browser keeps</h3>
         <ul>
           <li>Cookies that keep you signed in, and a short-lived cookie (10 minutes) used only while you connect Google Drive.</li>
-          <li>Your choices of dark mode and of the Split or Unified changes view, saved in your browser only.</li>
+          <li>Your choice of dark mode, and where you are in the tutorial.</li>
+          <li>A copy of the Word files you open, so they open faster next time. It&apos;s removed when you sign out.</li>
         </ul>
         <p>We don&apos;t use analytics, advertising or tracking tools, and we don&apos;t follow you across other sites.</p>
 
         <h2>How we use it</h2>
         <p>
-          Only to run vDocs for you: to sign you in, show your projects to their members, compare versions, merge drafts, build Word files, and send
+          Only to run vDocs for you: to sign you in, show your projects to their members, compare versions, merge drafts, build Word and Excel files, and send
           your drafts to and from Google Docs or Sheets when you ask. We don&apos;t sell your information, use it for ads, or use it to train AI models.
         </p>
 
@@ -70,8 +71,8 @@ export default function PrivacyPage() {
             brought back from Google is saved as a new version of your draft, like any other edit.
           </li>
           <li>
-            <strong>Sharing:</strong> we don&apos;t share Google user data with anyone, except that what you bring back into a draft is visible to that
-            project&apos;s members, as all your project work is.
+            <strong>Sharing:</strong> we don&apos;t share Google user data with anyone, except that what you bring back into a draft is saved in that project
+            like anything else you write there. Its members can see it once you send the draft for review or merge it.
           </li>
           <li>
             <strong>Removing it:</strong> choose <em>Disconnect</em> on any draft page. We tell Google to cancel the token and delete what we stored. You can
@@ -79,7 +80,7 @@ export default function PrivacyPage() {
             <a href="https://myaccount.google.com/connections" rel="noreferrer">
               myaccount.google.com/connections
             </a>
-            . The Docs we created stay in your Drive, and they are yours.
+            . The Docs and Sheets we created stay in your Drive, and they are yours.
           </li>
         </ul>
         <p>
@@ -92,7 +93,7 @@ export default function PrivacyPage() {
 
         <h2>Who can see your work</h2>
         <p>
-          Members of a project can see its documents, versions and the drafts sent for review. Anyone with a project&apos;s invite link can join it, so share
+          Members of a project can see its documents, versions and the drafts sent for review or merged. Until then, only you can see your draft. Anyone with a project&apos;s invite link can join it, so share
           invite links only with your group. We don&apos;t make anything public.
         </p>
 

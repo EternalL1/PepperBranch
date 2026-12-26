@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'The rules for using vDocs: your account, your writing, and what we promise.',
 };
 
-const UPDATED = 'December 22, 2026';
+const UPDATED = 'December 26, 2026';
 
 export default function TermsPage() {
   return (
