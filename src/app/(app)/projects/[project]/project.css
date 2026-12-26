@@ -53,7 +53,7 @@
     .doc-page .b { font-weight: 600; }
     .doc-page .i { font-style: italic; }
     .doc-page .sketch { display: flex; flex-direction: column; gap: 3.4cqw; }
-    .doc-page .sketch i { display: block; height: 2.6cqw; border-radius: 2cqw; background: rgb(40 30 20 / .14); }
+    .doc-page .sketch i { display: block; height: 2.6cqw; border-radius: 2cqw; background: rgb(0 0 0 / .13); }
     .doc-page .sketch i.h { width: 58%; height: 4.2cqw; margin-bottom: 1.6cqw; background: rgb(29 29 31 / .7); }
     .doc-page .sketch i.s { width: 72%; }
     .doc-page .sketch i.mark { background: color-mix(in oklab, var(--pc, var(--accent)) 55%, transparent); }
