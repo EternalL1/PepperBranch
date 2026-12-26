@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { useBusy } from '@/components/app/BusyScreen';
+import { attempt } from '@/lib/attempt';
 import { startDraft } from './write/actions';
 
 /**
@@ -33,7 +34,7 @@ export function StartDraft({ projectId, documentId, primary }: { projectId: stri
     dialog.current?.close();
     run({ title: 'Starting your draft', steps: ['Making your own copy of the newest version'] }, async () => {
       // On success the action opens the new draft, so this only returns a problem.
-      const result = await startDraft(projectId, documentId, name);
+      const result = await attempt(() => startDraft(projectId, documentId, name), (message) => ({ message }));
       if (!result) return;
       setError(result.message);
       dialog.current?.showModal();

@@ -8,6 +8,7 @@ import { NewDocumentCard } from '@/components/app/Plus';
 import { toast, toastProblem } from '@/components/app/Toaster';
 import { colour, hasContent, type Project } from '@/lib/demo';
 import type { DocumentPreview } from '@/lib/data';
+import { attempt } from '@/lib/attempt';
 import { setMergePolicy } from '../actions';
 import { DeleteProject } from './DeleteProject';
 import { DocCard } from './DocCard';
@@ -46,10 +47,15 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
     const before = policy;
     setPolicyState(next);
     if (!project.live) return;
-    if (await setMergePolicy(project.id, next)) toast(next === 'owner' ? 'Saved: only you merge, after a review' : 'Saved: anyone can merge');
+    let problem = 'That didn’t save. Try again.';
+    const saved = await attempt(() => setMergePolicy(project.id, next), (message) => {
+      problem = message;
+      return false;
+    });
+    if (saved) toast(next === 'owner' ? 'Saved: only you merge, after a review' : 'Saved: anyone can merge');
     else {
       setPolicyState(before);
-      toastProblem('That didn’t save. Try again.');
+      toastProblem(problem);
     }
   }
   // Drafts submitted before reviews were turned off still wait for the owner.

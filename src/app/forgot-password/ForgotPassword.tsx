@@ -2,12 +2,20 @@
 
 import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
+import { attempt } from '@/lib/attempt';
 import { sendReset, type AuthState } from '../sign-in/actions';
 import { AuthCard, EmailAddress, field, floating, primary, secondary } from '../sign-in/SignInScreen';
 
 /** Forgot password: type your email, get a link that opens /new-password. */
 export function ForgotPassword() {
-  const [state, send, sending] = useActionState(sendReset, { status: 'idle' } as AuthState);
+  const [state, send, sending] = useActionState(
+    (previous: AuthState, form: FormData): Promise<AuthState> =>
+      attempt(
+        () => sendReset(previous, form),
+        (message) => ({ status: 'error', field: null, message, email: String(form.get('email') ?? '') }),
+      ),
+    { status: 'idle' } as AuthState,
+  );
   const [editedAfter, setEditedAfter] = useState<AuthState | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const sentRef = useRef<HTMLHeadingElement>(null);

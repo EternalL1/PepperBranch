@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Check } from '@/components/app/Check';
 import { useBusy } from '@/components/app/BusyScreen';
 import type { DraftStatus } from '@/lib/data';
+import { attempt } from '@/lib/attempt';
 import { mergeDraft, submitDraft, withdrawDraft } from '../../actions';
 import '../../../document.css';
 
@@ -45,7 +46,7 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
           : { title: draft.status === 'sent_back' ? 'Resubmitting for review' : 'Submitting for review', steps: [`Sending your draft to ${who}`] };
     show(what, async () => {
       // On success the action moves to the next page, so this only returns a problem.
-      const result = await act(ids.project, ids.document, ids.draft);
+      const result = await attempt(() => act(ids.project, ids.document, ids.draft), (error) => ({ error }));
       if (result) setError(result.error);
     });
   }

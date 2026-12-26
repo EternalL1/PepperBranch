@@ -260,8 +260,10 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
       .eq('document_id', documentId)
       .maybeSingle(),
   ]);
+  // Signed out, the reads are refused too; the page sends you to sign in.
+  if (!user) return undefined;
   if (error) throw new Error(`Couldn’t load the draft: ${error.message}`);
-  if (!found || !user || !d || d.author_id !== user.id) return undefined;
+  if (!found || !d || d.author_id !== user.id) return undefined;
 
   // The text to open: the autosave if there is one, else the newest version, else where it started.
   const from = d.working ? null : ((d.head_version_id as string | null) ?? (d.base_version_id as string));
@@ -329,8 +331,10 @@ export async function getDraftView(projectId: string, documentId: string, draftI
       .eq('document_id', documentId)
       .maybeSingle(),
   ]);
+  // Signed out, the reads are refused too; the page sends you to sign in.
+  if (!user) return undefined;
   if (error) throw new Error(`Couldn’t load the draft: ${error.message}`);
-  if (!found || !user || !d) return undefined;
+  if (!found || !d) return undefined;
   const ids = [found.main.id, d.base_version_id as string, ...(d.head_version_id ? [d.head_version_id as string] : [])];
   const { data: rows, error: vError } = await supabase.from('versions').select('id, number, content, file').in('id', ids);
   if (vError) throw new Error(`Couldn’t load the draft: ${vError.message}`);

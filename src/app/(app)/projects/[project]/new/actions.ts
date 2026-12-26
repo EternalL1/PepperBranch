@@ -5,7 +5,7 @@ import { isSample } from '@/lib/sample';
 import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
 import { kindOf } from '@/lib/files';
 import { XlsxError, readXlsx, xlsxMessage } from '@/lib/xlsx/read';
-import { createClient } from '@/lib/supabase/server';
+import { signedInClient } from '@/lib/supabase/signedIn';
 import { importText } from '@/lib/versioning/importText';
 
 export type NewDocumentResult = { error: 'title' | 'file' | 'failed'; message: string };
@@ -28,7 +28,7 @@ export async function createDocument(
   if (name.length > 200) return { error: 'title', message: 'Keep the title under 200 characters.' };
   if (isSample(projectId)) return { error: 'failed', message: 'The practice project can’t be changed.' };
 
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   let content: ReturnType<typeof importText>;
   let path: string | null = null;
   if ('path' in file) {
