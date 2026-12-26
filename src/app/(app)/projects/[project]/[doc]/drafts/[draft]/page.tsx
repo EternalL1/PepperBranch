@@ -8,6 +8,8 @@ import { getDraftView } from '@/lib/data';
 import { colour } from '@/lib/demo';
 import { isSample } from '@/lib/sample';
 import { previewMerge } from '@/lib/versioning/review';
+import { describe, diffSheets } from '@/lib/xlsx/diff';
+import { SheetChanges } from '../../SheetTables';
 import { DocDiff } from '../../DocDiff';
 import { documentParams, loadDocument } from '../../load';
 import { DraftReview } from './DraftReview';
@@ -65,18 +67,25 @@ async function Body({ load }: { load: ReturnType<typeof loadReview> }) {
     );
   }
   const { draft } = view;
+  const common = {
+    ids: { project: project.id, document: view.document.id, draft: draft.id },
+    draft,
+    author: draft.author && { name: draft.author.name, colour: colour(draft.author) },
+    owner: view.project.role === 'Owner',
+  };
+  if (view.sheet) {
+    const diff = diffSheets(view.base.content, view.ours);
+    return (
+      <DraftReview {...common} changes={diff.changes} conflicts={0} sheet={{ what: describe(diff.counts), newest: view.main.number, behind: view.main.number > view.base.number }}>
+        <SheetChanges diff={diff} before={`version ${view.base.number}, where the draft started`} after={draft.author ? `${draft.author.name}’s draft` : 'the draft'} />
+      </DraftReview>
+    );
+  }
   const preview = previewMerge(view.base.content, view.ours, view.main.content);
   const src = (version: string) => `/projects/${project.id}/${view.document.id}/download?version=${version}`;
   const { files } = view;
   return (
-    <DraftReview
-      ids={{ project: project.id, document: view.document.id, draft: draft.id }}
-      draft={draft}
-      author={draft.author && { name: draft.author.name, colour: colour(draft.author) }}
-      owner={view.project.role === 'Owner'}
-      changes={preview.diff.changes}
-      conflicts={preview.conflicts}
-    >
+    <DraftReview {...common} changes={preview.diff.changes} conflicts={preview.conflicts}>
       <DocDiff
         diff={preview.diff}
         before={{ title: 'Before', meta: `Version ${view.base.number}, where the draft started` }}

@@ -7,7 +7,8 @@ import type { LiveDraft } from '@/lib/data';
 import { type Busy, BusyScreen, size } from '@/components/app/BusyScreen';
 
 const HINT = 'Keep this tab open. A big file can take a minute on a slow connection.';
-import { DOCX_TYPE, MAX_DOCX, uploadDocx } from '@/lib/docx/upload';
+import { MAX_DOCX, uploadFile } from '@/lib/docx/upload';
+import { FILES, kindOf } from '@/lib/files';
 import { checkGoogleDoc, disconnectGoogle, updateFromGoogle, uploadDraftParts, uploadDraftVersion } from '../actions';
 import { keepWordFile } from '../../wordFile';
 import { changedFile } from './changedFile';
@@ -17,8 +18,8 @@ import { DeleteDraft } from './DeleteDraft';
 import { toast } from '@/components/app/Toaster';
 
 /**
- * Your draft of a Word document: download the file, edit it in Word or Google
- * Docs, then drop it anywhere on this page. Each upload is a new version of
+ * Your draft of a Word or Excel document: download the file, edit it there or
+ * in Google Docs or Sheets, then drop it anywhere on this page. Each upload is a new version of
  * the draft, and your changes open straight after.
  */
 export function DraftUpload({
@@ -26,6 +27,7 @@ export function DraftUpload({
   draft,
   documentHref,
   google,
+  extras,
   children,
 }: {
   ids: { project: string; document: string };
@@ -33,9 +35,14 @@ export function DraftUpload({
   documentHref: string;
   /** Null when this site has no Google Drive set up; else your connected account, if any. */
   google: { account: { email: string | null } | null } | null;
-  /** The draft's text as it stands, read-only. */
+  /** What the file has that Google Sheets may change, like "charts". */
+  extras?: string;
+  /** The draft as it stands, read-only. */
   children: React.ReactNode;
 }) {
+  const kind = draft.file?.kind ?? 'word';
+  const F = FILES[kind];
+  const googleCopy = `Y${F.copy.slice(1)}`;
   const writable = draft.status === 'open' || draft.status === 'sent_back';
   const [over, setOver] = useState(false);
   const [file, setFile] = useState('');
@@ -47,7 +54,7 @@ export function DraftUpload({
   const [stage, setStage] = useState<Busy | null>(null);
   const depth = useRef(0);
   const path = usePathname();
-  const back = GOOGLE_RESULTS[useSearchParams().get('google') ?? ''];
+  const back = googleResults(F)[useSearchParams().get('google') ?? ''];
   const toasted = useRef(false);
 
   // Back from Google with good news: a toast, not a line that stays on the
@@ -91,8 +98,8 @@ export function DraftUpload({
 
   function update() {
     setError('');
-    setFile('your Google Doc');
-    setStage({ title: 'Updating from Google Docs', steps: ['Getting your Google Doc', 'Saving it and opening your changes'], at: 0 });
+    setFile(F.copy);
+    setStage({ title: `Updating from ${F.google}`, steps: [`Getting ${F.copy}`, 'Saving it and opening your changes'], at: 0 });
     startTransition(async () => {
       const result = await updateFromGoogle(ids.project, ids.document, draft.id);
       setStage(null);
@@ -103,7 +110,7 @@ export function DraftUpload({
 
   async function send(file: File) {
     setError('');
-    if (!/\.docx$/i.test(file.name)) return setError(`${file.name} isn’t a Word file. Upload a .docx; from Google Docs, use File → Download → Microsoft Word.`);
+    if (kindOf(file.name) !== kind) return setError(`${file.name} isn’t ${F.a}. Upload a .${F.ext}; from ${F.google}, use File → Download → ${F.export}.`);
     if (file.size > MAX_DOCX) return setError(`${file.name} is larger than 10 MB.`);
     setFile(file.name);
     const title = `Uploading ${file.name}`;
@@ -120,7 +127,7 @@ export function DraftUpload({
       await keepWordFile(file, `${documentHref}/download?version=${version}`);
       // Quickest: send only what changed since the version you edited from.
       const from = draft.file?.download;
-      const changed = from && (await changedFile(file, `${documentHref}/download?version=${from}`, from, version));
+      const changed = kind === 'word' && from && (await changedFile(file, `${documentHref}/download?version=${from}`, from, version));
       if (changed) {
         // One request sends and saves them, so they're one step.
         setStage({ title, steps: ['Checking what changed', `Sending your changes (${size(changed.size)}) and saving them`], at: 1 });
@@ -130,7 +137,7 @@ export function DraftUpload({
         if ('error' in result) return fail(result.error);
       }
       setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 1 });
-      const path = await uploadDocx(ids.project, file);
+      const path = await uploadFile(ids.project, file);
       if (!path) return fail(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
       setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 2 });
       // On success the action opens your changes, so this only returns a problem.
@@ -181,7 +188,7 @@ export function DraftUpload({
       {text}
       <input
         type="file"
-        accept={`.docx,${DOCX_TYPE}`}
+        accept={`.${F.ext},${F.type}`}
         className="sr-only"
         disabled={!!busy}
         onChange={(e) => {
@@ -199,7 +206,7 @@ export function DraftUpload({
       <input type="hidden" name="document" value={ids.document} />
       <input type="hidden" name="draft" value={draft.id} />
       <button type="submit" className={className}>
-        Open in Google Docs
+        Open in {F.google}
       </button>
     </form>
   );
@@ -219,7 +226,7 @@ export function DraftUpload({
             </Link>
             {copy ? (
               <button type="button" className="btn primary" disabled={!!busy} onClick={update}>
-                {busy === 'your Google Doc' ? 'Updating…' : 'Update from Google Docs'}
+                {busy === F.copy ? 'Updating…' : `Update from ${F.google}`}
               </button>
             ) : google?.account ? (
               openInGoogle('btn primary')
@@ -243,9 +250,9 @@ export function DraftUpload({
       {copy && edited && !busy && (
         <section className="notice">
           <div>
-            <h2>Your Google Doc has new edits</h2>
+            <h2>{googleCopy} has new edits</h2>
             <p className="meta m-0">
-              They aren’t in your draft yet. Use <strong>Update from Google Docs</strong> to bring them in and see what changed.
+              They aren’t in your draft yet. Use <strong>Update from {F.google}</strong> to bring them in and see what changed.
             </p>
           </div>
         </section>
@@ -261,7 +268,7 @@ export function DraftUpload({
       {/* Problems from Google stay on the page until you act; good news is a toast (above). */}
       {(busy || error || (back && !back.ok)) && (
         <p className={busy ? 'meta m-0' : 'alert m-0'} role={busy ? 'status' : 'alert'}>
-          {busy ? `${busy === 'your Google Doc' ? 'Bringing back' : 'Uploading'} ${busy} and comparing it with your draft…` : error || back?.text}
+          {busy ? `${busy === F.copy ? 'Bringing back' : 'Uploading'} ${busy} and comparing it with your draft…` : error || back?.text}
         </p>
       )}
 
@@ -270,16 +277,21 @@ export function DraftUpload({
         <SideColumn>
           {writable && google && (
             <section className="card card-b">
-              <h2 className="m-0 mb-1 text-[1em] font-semibold">Edit in Google Docs</h2>
+              <h2 className="m-0 mb-1 text-[1em] font-semibold">Edit in {F.google}</h2>
               {google.account ? (
                 <>
                   <p className="meta m-0 mb-3">
                     {copy
-                      ? 'Edit your copy in Google Docs; Google saves as you type. Then use Update from Google Docs, at the top.'
+                      ? `Edit your copy in ${F.google}; Google saves as you type. Then use Update from ${F.google}, at the top.`
                       : draft.google
-                        ? 'Your draft changed since you last opened it in Google Docs, so the button at the top opens a new copy with the newest text.'
+                        ? `Your draft changed since you last opened it in ${F.google}, so the button at the top opens a new copy of how it is now.`
                         : 'The button at the top makes a copy of your draft in your Google Drive and opens it.'}
                   </p>
+                  {extras && !copy && (
+                    <p className="m-0 mb-3 text-[.9em]">
+                      <strong>This file has {extras}.</strong> Google Sheets may change or drop them. To keep them safe, edit it in Excel instead.
+                    </p>
+                  )}
                   {copy && openInGoogle('btn small')}
                   <p className={`meta m-0${copy ? ' mt-3' : ''}`}>
                     {google.account.email ? `Connected as ${google.account.email}. ` : 'Google Drive is connected. '}
@@ -290,7 +302,7 @@ export function DraftUpload({
                 </>
               ) : (
                 <>
-                  <p className="meta m-0 mb-3">Connect once, then open your draft in Google Docs and bring it back with one click. vDocs can only see the files it makes in your Drive.</p>
+                  <p className="meta m-0 mb-3">Connect once, then open your draft in {F.google} and bring it back with one click. vDocs can only see the files it makes in your Drive.</p>
                   <a className="btn small" href={`/google/connect?next=${encodeURIComponent(path)}`}>
                     Connect Google Drive
                   </a>
@@ -301,23 +313,23 @@ export function DraftUpload({
           {/* With Google Docs connected, Word is the exception: one line, not a card of steps. */}
           {writable && google?.account && (
             <p className="meta m-0 px-1">
-              Prefer Word? <a href={`${documentHref}/download?version=${draft.file!.download}`}>Download .docx</a>, then drop the edited file on this page or{' '}
+              Prefer {F.app}? <a href={`${documentHref}/download?version=${draft.file!.download}`}>Download .{F.ext}</a>, then drop the edited file on this page or{' '}
               {picker('upload it', 'cursor-pointer text-[var(--accent)] rounded-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]')}.
             </p>
           )}
           {writable && !google?.account && (
             <section className="card card-b">
-              <h2 className="m-0 mb-3 text-[1em] font-semibold">{google ? 'Or use a Word file' : 'Update your draft'}</h2>
+              <h2 className="m-0 mb-3 text-[1em] font-semibold">{google ? `Or use ${F.a}` : 'Update your draft'}</h2>
               <ol className="steps">
                 <li>
                   <a className="btn small" href={`${documentHref}/download?version=${draft.file!.download}`}>
-                    Download .docx
+                    Download .{F.ext}
                   </a>
                   <span className="meta">{draft.versions.length ? 'Your newest upload.' : `Version ${draft.startedFrom} of the main document.`}</span>
                 </li>
                 <li>
-                  Edit it in Word, or in Google Docs.
-                  <span className="meta">In Google Docs, open it with File → Open → Upload; when you’re done, File → Download → Microsoft Word.</span>
+                  Edit it in {F.app}, or in {F.google}.
+                  <span className="meta">In {F.google}, open it with File → Open → Upload; when you’re done, File → Download → {F.export}.</span>
                 </li>
                 <li>
                   <span>
@@ -355,7 +367,9 @@ export function DraftUpload({
         <div className="drop-page" aria-hidden="true">
           <div>
             <strong>Drop to upload your version</strong>
-            <span>A Word file (.docx)</span>
+            <span>
+              A{F.a.slice(1)} (.{F.ext})
+            </span>
           </div>
         </div>
       )}
@@ -364,7 +378,7 @@ export function DraftUpload({
 }
 
 /** What to say when Google sends you back here. */
-const GOOGLE_RESULTS: Record<string, { ok?: boolean; text: string }> = {
+const googleResults = (F: (typeof FILES)[keyof typeof FILES]): Record<string, { ok?: boolean; text: string }> => ({
   // A toast: one short line. The next step is the black button at the top.
   connected: { ok: true, text: 'Google Drive connected' },
   cancelled: { text: 'Google Drive wasn’t connected, because you cancelled on Google’s page.' },
@@ -373,5 +387,5 @@ const GOOGLE_RESULTS: Record<string, { ok?: boolean; text: string }> = {
   failed: { text: 'Google Drive didn’t answer. Try again in a moment.' },
   'not-connected': { text: 'vDocs can’t reach your Google Drive any more. Connect it again, then try again.' },
   locked: { text: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' },
-  'no-file': { text: 'This draft has no Word file to open in Google Docs.' },
-};
+  'no-file': { text: `This draft has no file to open in ${F.google}.` },
+});

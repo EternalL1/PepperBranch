@@ -39,7 +39,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   // The newest main version; a draft may have saved something since.
   const current = graph.rows.find((r) => r.version.line === 'main')!.version.id;
   const width = PAD * 2 + (graph.lanes - 1) * LANE;
-  const counts = new Map(entries.map((e) => [e.id, wordCounts(e.changes)]));
+  const counts = new Map(entries.map((e) => [e.id, e.sheet ? changeCounts(e.changes) : wordCounts(e.changes)]));
   const biggest = Math.max(...[...counts.values()].map((c) => c.added + c.removed), 1);
   const days = dayLabels(graph.rows.map((r) => byId.get(r.version.id)!.when));
 
@@ -144,12 +144,12 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
                 <span className="msg">{e.message}</span>
                 <span className="vmeta">
                   <span>{e.by.name}</span>
-                  <span className="stats" aria-label={`${added} words added, ${removed} removed`}>
+                  <span className="stats" aria-label={e.sheet ? `${added} added or edited, ${removed} removed or replaced` : `${added} words added, ${removed} removed`}>
                     <span className="bar" aria-hidden="true">
                       <i className="add" style={{ width: `${(added / biggest) * 100}%` }} />
                       <i className="rem" style={{ width: `${(removed / biggest) * 100}%` }} />
                     </span>
-                    <span className="plus">+{added}</span> <span className="minus">−{removed}</span> <span>words</span>
+                    <span className="plus">+{added}</span> <span className="minus">−{removed}</span> <span>{e.sheet ? 'changes' : 'words'}</span>
                   </span>
                 </span>
               </button>
@@ -172,7 +172,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
                         )}
                       </div>
                     ))}
-                    {e.changes.length === 0 && <p className="change meta m-0">No changes to the text.</p>}
+                    {e.changes.length === 0 && <p className="change meta m-0">{e.sheet ? 'No changes to the cells.' : 'No changes to the text.'}</p>}
                     {selected && comparing && e.compare && <CompareLive id={`compare-${e.id}`} rows={e.compare} />}
                     {selected && comparing && !e.compare && e.text && byId.get(current)!.text && <Compare id={`compare-${e.id}`} then={e.text} now={byId.get(current)!.text!} />}
                     <div className="vfoot">
@@ -182,7 +182,7 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
                         <p className="meta m-0">Saved in {e.by.name}’s draft. Drafts reach the main document by merging, so there’s nothing to restore.</p>
                       ) : selected && asking ? (
                         <>
-                          <p className="m-0 flex-1">This adds the old text as a new version. Nothing gets deleted.</p>
+                          <p className="m-0 flex-1">This adds the old version as a new one. Nothing gets deleted.</p>
                           <div className="btn-row">
                             <button className="btn quiet small" type="button" onClick={() => setAsking(false)}>
                               Cancel
@@ -280,6 +280,11 @@ function wordCounts(changes: HistoryEntry['changes']) {
   return { added, removed };
 }
 
+/** A spreadsheet's changes: how many have something new, and how many replaced or removed something. */
+function changeCounts(changes: HistoryEntry['changes']) {
+  return { added: changes.filter(([, after]) => after).length, removed: changes.filter(([before]) => before).length };
+}
+
 /** The whole document then and now, section by section, so you know what a restore would change. */
 function Compare({ id, then, now }: { id: string; then: string[]; now: string[] }) {
   return (
@@ -312,7 +317,7 @@ function CompareLive({ id, rows }: { id: string; rows: NonNullable<HistoryEntry[
   if (!rows.length) {
     return (
       <div className="compare" id={id}>
-        <p className="meta m-0">The text is the same as the current version.</p>
+        <p className="meta m-0">It’s the same as the current version.</p>
       </div>
     );
   }

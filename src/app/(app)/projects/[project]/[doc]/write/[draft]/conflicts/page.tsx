@@ -23,6 +23,8 @@ async function loadConflicts(params: Props['params']) {
   const changes = `/projects/${project}/${doc}/write/${draft}/changes`;
   // Only a draft you can still write in can catch up; with nothing to settle, there's nothing to do here.
   if (view.draft.status !== 'open' && view.draft.status !== 'sent_back') redirect(changes);
+  // Spreadsheets aren't merged row by row yet.
+  if (view.sheet) redirect(changes);
   const result = merge(view.base.content, view.ours, view.main.content);
   if (!result.conflicts.length) redirect(changes);
 

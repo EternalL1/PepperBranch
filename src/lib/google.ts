@@ -1,6 +1,7 @@
 import 'server-only';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { FILES, type FileKind } from './files';
 
 /**
  * Google Drive, with the narrowest access Google offers: `drive.file` lets
@@ -12,8 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  */
 
 export const SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const GOOGLE_DOC = 'application/vnd.google-apps.document';
-const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const GOOGLE_TYPE = { word: 'application/vnd.google-apps.document', sheet: 'application/vnd.google-apps.spreadsheet' };
 /** Google can export up to 10 MB, the same as our upload limit. */
 const MAX_EXPORT = 10 * 1024 * 1024;
 
@@ -132,12 +132,12 @@ export async function disconnect(supabase: SupabaseClient) {
 
 // --- Drive -----------------------------------------------------------------
 
-/** Uploads a Word file to your Drive as a Google Doc. Returns its id. */
-export async function createGoogleDoc(supabase: SupabaseClient, name: string, docx: Uint8Array): Promise<string> {
+/** Uploads a Word file to your Drive as a Google Doc, or an Excel file as a Google Sheet. Returns its id. */
+export async function createGoogleDoc(supabase: SupabaseClient, name: string, bytes: Uint8Array, kind: FileKind): Promise<string> {
   const token = await accessToken(supabase);
   const boundary = `pb${randomBytes(12).toString('hex')}`;
-  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, mimeType: GOOGLE_DOC })}\r\n--${boundary}\r\nContent-Type: ${DOCX}\r\n\r\n`;
-  const body = Buffer.concat([Buffer.from(head), Buffer.from(docx), Buffer.from(`\r\n--${boundary}--`)]);
+  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, mimeType: GOOGLE_TYPE[kind] })}\r\n--${boundary}\r\nContent-Type: ${FILES[kind].type}\r\n\r\n`;
+  const body = Buffer.concat([Buffer.from(head), Buffer.from(bytes), Buffer.from(`\r\n--${boundary}--`)]);
   const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
@@ -158,12 +158,12 @@ async function isGone(token: string, fileId: string): Promise<boolean> {
   return meta.status === 404 || (meta.ok && !!((await meta.json()) as { trashed?: boolean }).trashed);
 }
 
-/** Your Google Doc, as a Word file. */
-export async function exportGoogleDoc(supabase: SupabaseClient, fileId: string): Promise<Uint8Array> {
+/** Your Google Doc as a Word file, or your Google Sheet as an Excel file. */
+export async function exportGoogleDoc(supabase: SupabaseClient, fileId: string, kind: FileKind): Promise<Uint8Array> {
   const token = await accessToken(supabase);
   if (await isGone(token, fileId)) throw new GoogleError('gone');
   const id = encodeURIComponent(fileId);
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(DOCX)}`, { headers: { Authorization: `Bearer ${token}` } });
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(FILES[kind].type)}`, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 404) throw new GoogleError('gone');
   if (res.status === 403) {
     const reason = await res.text();
@@ -176,19 +176,20 @@ export async function exportGoogleDoc(supabase: SupabaseClient, fileId: string):
 }
 
 /** What to tell you when Google Drive didn't work. */
-export function googleMessage(e: GoogleError): string {
+export function googleMessage(e: GoogleError, kind: FileKind): string {
+  const { google, copy, a } = FILES[kind];
   switch (e.problem) {
     case 'not-connected':
       return 'vDocs can’t reach your Google Drive any more. Connect it again, then try again.';
     case 'gone':
-      return 'Your Google Docs copy was deleted or moved to the bin. Open your draft in Google Docs again to make a new copy.';
+      return `Your ${google} copy was deleted or moved to the bin. Open your draft in ${google} again to make a new copy.`;
     case 'too-big':
-      return 'Your Google Doc is too big to bring back; the most is 10 MB as a Word file.';
+      return `Y${copy.slice(1)} is too big to bring back; the most is 10 MB as ${a}.`;
     default:
       return 'Google Drive didn’t answer. Try again in a moment.';
   }
 }
 
-export function googleDocUrl(fileId: string) {
-  return `https://docs.google.com/document/d/${encodeURIComponent(fileId)}/edit`;
+export function googleDocUrl(fileId: string, kind: FileKind) {
+  return `https://docs.google.com/${kind === 'sheet' ? 'spreadsheets' : 'document'}/d/${encodeURIComponent(fileId)}/edit`;
 }

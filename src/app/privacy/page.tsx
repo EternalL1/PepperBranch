@@ -29,14 +29,14 @@ export default function PrivacyPage() {
         </ul>
         <h3>What you write and upload</h3>
         <ul>
-          <li>Projects, documents, every saved version, drafts, review notes, and the Word files you upload or that vDocs builds when drafts are merged.</li>
+          <li>Projects, documents, every saved version, drafts, review notes, and the Word and Excel files you upload or that vDocs builds when drafts are merged.</li>
           <li>Who belongs to each project, and invite links.</li>
         </ul>
         <h3>If you connect Google Drive</h3>
         <ul>
           <li>The email address of the Google account you connect.</li>
           <li>A Google sign-in token that lets vDocs reach your Drive while you&apos;re away. It is stored encrypted.</li>
-          <li>The IDs of the Google Docs that vDocs created for your drafts.</li>
+          <li>The IDs of the Google Docs and Sheets that vDocs created for your drafts.</li>
         </ul>
         <h3>Small things your browser keeps</h3>
         <ul>
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
         <h2>How we use it</h2>
         <p>
           Only to run vDocs for you: to sign you in, show your projects to their members, compare versions, merge drafts, build Word files, and send
-          your drafts to and from Google Docs when you ask. We don&apos;t sell your information, use it for ads, or use it to train AI models.
+          your drafts to and from Google Docs or Sheets when you ask. We don&apos;t sell your information, use it for ads, or use it to train AI models.
         </p>
 
         <h2>Google user data</h2>
@@ -58,16 +58,16 @@ export default function PrivacyPage() {
         </p>
         <ul>
           <li>
-            <strong>What we access:</strong> the Google Docs vDocs creates when you choose <em>Open in Google Docs</em>, and your Google account&apos;s
+            <strong>What we access:</strong> the Google Docs and Sheets vDocs creates when you choose <em>Open in Google Docs</em> or <em>Open in Google Sheets</em>, and your Google account&apos;s
             email address.
           </li>
           <li>
-            <strong>How we use it:</strong> to create a Google Doc from your draft, and to read it back as a Word file when you choose{' '}
-            <em>Update from Google Docs</em> or when vDocs checks it for new edits. That&apos;s all.
+            <strong>How we use it:</strong> to create a Google Doc or Sheet from your draft, and to read it back as a Word or Excel file when you choose{' '}
+            <em>Update from Google Docs</em> or <em>Update from Google Sheets</em>, or when vDocs checks it for new edits. That&apos;s all.
           </li>
           <li>
-            <strong>What we store:</strong> the encrypted sign-in token, the connected email, and the IDs of the Docs we created. A draft&apos;s content
-            brought back from Google Docs is saved as a new version of your draft, like any other edit.
+            <strong>What we store:</strong> the encrypted sign-in token, the connected email, and the IDs of the Docs and Sheets we created. A draft&apos;s content
+            brought back from Google is saved as a new version of your draft, like any other edit.
           </li>
           <li>
             <strong>Sharing:</strong> we don&apos;t share Google user data with anyone, except that what you bring back into a draft is visible to that

@@ -17,14 +17,17 @@ export type ReviewProps = {
   owner: boolean;
   changes: number;
   conflicts: number;
+  /** A spreadsheet: what changed in words, and whether a newer version than the one it started from was merged since. */
+  sheet?: { what: string; newest: number; behind: boolean };
   children: React.ReactNode;
 };
 
 /** Someone's submitted draft: as the owner, merge it or send it back with a note. Others can read it. */
-export function DraftReview({ ids, draft, author, owner, changes, conflicts, children }: ReviewProps) {
+export function DraftReview({ ids, draft, author, owner, changes, conflicts, sheet, children }: ReviewProps) {
+  const behind = !!sheet?.behind;
   const [writing, setWriting] = useState(false);
   // With conflicts there's only one thing to ask for, so the note starts with it.
-  const [note, setNote] = useState(conflicts ? `Please settle the ${conflicts === 1 ? 'paragraph that conflicts' : 'paragraphs that conflict'} with the main document, then resubmit.` : '');
+  const [note, setNote] = useState(behind ? `Version ${sheet.newest} was merged after you started. Please make these changes in a new draft of it, then submit that.` : conflicts ? `Please settle the ${conflicts === 1 ? 'paragraph that conflicts' : 'paragraphs that conflict'} with the main document, then resubmit.` : '');
   const [error, setError] = useState('');
   const { busy, run, screen } = useBusy();
   const whyRef = useRef<HTMLTextAreaElement>(null);
@@ -55,8 +58,12 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
     });
   }
 
-  const changed = changes === 1 ? '1 paragraph' : `${changes} paragraphs`;
-  const merges = conflicts
+  const changed = sheet ? sheet.what : changes === 1 ? '1 paragraph' : `${changes} paragraphs`;
+  const merges = behind
+    ? `It started from an older version than ${sheet.newest}, the newest.`
+    : sheet
+    ? ''
+    : conflicts
     ? `${conflicts === 1 ? '1 paragraph conflicts' : `${conflicts} paragraphs conflict`} with the main document.`
     : 'It merges without conflicts.';
 
@@ -68,7 +75,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
           <h1>{draft.name}</h1>
           <p className="lede">
             <span className={`chip by ${author?.colour ?? ''}`}>{name}</span>{' '}
-            {draft.status === 'submitted' ? `submitted this draft ${draft.when.replace(/^Today/, 'today')}. It changes ${changed}. ${merges}` : null}
+            {draft.status === 'submitted' ? `submitted this draft ${draft.when.replace(/^Today/, 'today')}. ${sheet ? 'Changes:' : 'It changes'} ${changed}. ${merges}` : null}
             {draft.status === 'merged' ? 'wrote this draft. It’s merged into the main document.' : null}
           </p>
         </div>
@@ -86,7 +93,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
             >
               Send back
             </button>
-            <button className="btn primary" type="button" disabled={busy || conflicts > 0} onClick={merge}>
+            <button className="btn primary" type="button" disabled={busy || conflicts > 0 || behind} onClick={merge}>
               {busy ? 'Merging…' : <MergeLabel />}
             </button>
           </div>
@@ -131,6 +138,14 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, chi
         </p>
       )}
 
+      {deciding && behind && (
+        <section className="notice">
+          <div>
+            <h2>This draft can’t be merged</h2>
+            <p>Version {sheet.newest} was merged after {name} started, and vDocs can’t combine two people’s spreadsheet edits yet. Send it back so {name} can make the changes in a new draft.</p>
+          </div>
+        </section>
+      )}
       {deciding && conflicts > 0 && (
         <section className="notice">
           <div>

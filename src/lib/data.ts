@@ -1,10 +1,11 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import * as demo from './demo';
+import { type FileKind, kindOf } from './files';
 import type { DocumentSummary, HistoryEntry, Person, Project, Slot } from './demo';
 import { buildHistory } from './history';
 import { comparedFiles, type SavedVersion } from './versioning/review';
-import type { Doc } from './versioning/types';
+import type { Cell, Doc } from './versioning/types';
 import { hasSupabase } from './supabase/config';
 import { isSample } from './sample';
 import { createClient } from './supabase/server';
@@ -98,7 +99,7 @@ export async function getProject(id: string, { invite = true }: { invite?: boole
 }
 
 /** A document card's first page: its opening paragraphs and, if it's a Word file, the version to draw it from. */
-export type DocumentPreview = { blocks: Doc; file?: string };
+export type DocumentPreview = { blocks: Doc; file?: string; kind?: FileKind | null };
 
 /** How much of each document a card shows; the rest is off the bottom of its little page. */
 const PREVIEW_BLOCKS = 12;
@@ -127,7 +128,7 @@ export async function getDocumentPreviews(projectId: string): Promise<Record<str
     const v = d.versions[0];
     if (!v) continue;
     const blocks = Array.from({ length: PREVIEW_BLOCKS }, (_, i) => v[`b${i}`] as Doc[number] | null).filter((b) => b !== null);
-    out[d.id] = { blocks: blocks.map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, text: r.text.slice(0, 400) })) })), file: v.file ? (v.id as string) : undefined };
+    out[d.id] = { blocks: blocks.map((b) => ({ ...b, runs: b.runs.map((r) => ({ ...r, text: r.text.slice(0, 400) })), ...(b.cells && { cells: b.cells.slice(0, 6).map(([n, text]): Cell => [n, text.slice(0, 40)]) }) })), file: v.file ? (v.id as string) : undefined, kind: kindOf(v.file as string | null) };
   }
   return out;
 }
@@ -138,7 +139,7 @@ export type MainVersion = {
   note: string;
   by: Person | undefined;
   when: string;
-  /** The Word file this version was saved from, if any: its path in storage. */
+  /** The Word or Excel file this version was saved from, if any: its path in storage. */
   file?: string | null;
 };
 
@@ -230,11 +231,11 @@ export type LiveDraft = {
     content: Doc;
     versions: DraftVersionRow[];
     /**
-     * Set when the draft started from a Word file: you edit the file and upload
+     * Set when the draft started from a Word or Excel file: you edit the file and upload
      * it, instead of writing here. `download` is the version to edit from: your
      * newest upload, else the main version you started from.
      */
-    file: { download: string } | null;
+    file: { download: string; kind: FileKind } | null;
     /** Your Google Docs copy of the draft, and whether it still has the draft's newest text. */
     google: { file: string; current: boolean } | null;
   };
@@ -284,7 +285,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
       startedFrom: base.number as number,
       content,
       versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: clock(v.created_at as string) })),
-      file: download ? { download } : null,
+      file: download ? { download, kind: kindOf(base.file as string) ?? 'word' } : null,
       google: d.google_file ? { file: d.google_file as string, current: d.google_from === download } : null,
     },
   };
@@ -305,6 +306,8 @@ export type DraftView = {
    * draft started, and the draft (see comparedFiles).
    */
   files: { before: string; after: string } | null;
+  /** It's a spreadsheet, compared cell by cell. */
+  sheet: boolean;
 };
 
 /**
@@ -353,6 +356,7 @@ export async function getDraftView(projectId: string, documentId: string, draftI
     base: { id: base.id as string, number: base.number as number, content: base.content as Doc },
     ours: (d.working as Doc | null) ?? (head?.content as Doc | undefined) ?? (base.content as Doc),
     main: { ...found.main, content: main.content as Doc },
+    sheet: kindOf(base.file as string | null) === 'sheet',
     files: comparedFiles(base as SavedVersion, head as SavedVersion | undefined, working),
   };
 }
@@ -397,7 +401,7 @@ export async function listProjectWaiting(project: Project): Promise<Project['rev
   });
 }
 
-const HISTORY = 'id, parents, draft_id, number, author_id, note, created_at, content';
+const HISTORY = 'id, parents, draft_id, number, author_id, note, created_at, content, file';
 
 export type LiveHistory = {
   project: Project;
@@ -450,6 +454,7 @@ export async function getHistory(projectId: string, documentId: string, show: nu
       note: r.note as string,
       createdAt: r.created_at as string,
       content: r.content as Doc,
+      sheet: kindOf(r.file as string | null) === 'sheet',
     })),
     (id) => (id && people.get(id)) || { name: 'A former member', slot: 6 },
     await yourClock(),

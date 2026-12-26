@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { isSample } from '@/lib/sample';
 import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
+import { kindOf } from '@/lib/files';
+import { XlsxError, readXlsx, xlsxMessage } from '@/lib/xlsx/read';
 import { createClient } from '@/lib/supabase/server';
 import { importText } from '@/lib/versioning/importText';
 
@@ -30,7 +32,7 @@ export async function createDocument(
   let content: ReturnType<typeof importText>;
   let path: string | null = null;
   if ('path' in file) {
-    // A Word file the browser put in storage: read it back as this person, so it must be one they may see.
+    // A Word or Excel file the browser put in storage: read it back as this person, so it must be one they may see.
     if (!file.path.startsWith(`${projectId}/`)) return { error: 'file', message: 'That file isn’t in this project.' };
     const { data, error } = await supabase.storage.from('files').download(file.path);
     if (error || !data) {
@@ -38,8 +40,10 @@ export async function createDocument(
       return { error: 'file', message: `${file.name} couldn’t be read. Try uploading it again.` };
     }
     try {
-      content = readDocx(new Uint8Array(await data.arrayBuffer()));
+      const bytes = new Uint8Array(await data.arrayBuffer());
+      content = kindOf(file.path) === 'sheet' ? readXlsx(bytes) : readDocx(bytes);
     } catch (e) {
+      if (e instanceof XlsxError) return { error: 'file', message: xlsxMessage(file.name, e) };
       if (!(e instanceof DocxError)) throw e;
       return { error: 'file', message: docxMessage(file.name, e) };
     }

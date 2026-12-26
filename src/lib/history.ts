@@ -7,6 +7,7 @@
 
 import type { HistoryEntry, Person } from './demo';
 import { diffDocs } from './versioning/diff';
+import { diffSheets, listChanges } from './xlsx/diff';
 import { type Doc, blockText } from './versioning/types';
 
 export type VersionRow = {
@@ -18,6 +19,8 @@ export type VersionRow = {
   note: string;
   createdAt: string;
   content: Doc;
+  /** It's a spreadsheet: its changes are listed by cell. */
+  sheet?: boolean;
 };
 
 /**
@@ -46,14 +49,16 @@ export function buildHistory(rows: VersionRow[], person: (authorId: string | nul
       line: r.draftId ?? 'main',
       // For ordering: never before its parents, even when saved in the same instant (a merge saves the draft's last version too).
       createdAt: order.get(r.id)!,
-      changes: changes(previous, r.content),
-      compare: main && current && r.id !== current.id ? changes(r.content, current.content).map(([then, now]) => ({ then, now })) : undefined,
+      sheet: r.sheet,
+      changes: changes(previous, r.content, r.sheet),
+      compare: main && current && r.id !== current.id ? changes(r.content, current.content, r.sheet).map(([then, now]) => ({ then, now })) : undefined,
     };
   });
 }
 
-/** Each paragraph that differs: its text before ('' if added) and after ('' if removed). */
-function changes(before: Doc, after: Doc): [string, string][] {
+/** Each paragraph (or cell, row or column of a spreadsheet) that differs: its text before ('' if added) and after ('' if removed). */
+function changes(before: Doc, after: Doc, sheet = false): [string, string][] {
+  if (sheet) return listChanges(diffSheets(before, after));
   return diffDocs(before, after).rows.flatMap((row): [string, string][] => {
     if (row.kind === 'added') return [['', blockText(row.after)]];
     if (row.kind === 'removed') return [[blockText(row.before), '']];

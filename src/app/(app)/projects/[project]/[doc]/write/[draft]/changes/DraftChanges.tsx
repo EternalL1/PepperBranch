@@ -19,17 +19,21 @@ export type ChangesProps = {
   conflicts: number;
   /** Someone merged into the main document since this draft started. */
   mainMoved: boolean;
+  /** A spreadsheet: what changed in words, and the main document's newest version. */
+  sheet?: { what: string; newest: number };
   children: React.ReactNode;
 };
 
 /** Your draft's changes before it goes into the main document, and where it stands in review. */
-export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts, mainMoved, children }: ChangesProps) {
+export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts, mainMoved, sheet, children }: ChangesProps) {
   const [error, setError] = useState('');
   const { busy, run: show, screen } = useBusy();
   const editHref = `/projects/${ids.project}/${ids.document}/write/${ids.draft}`;
   const documentHref = `/projects/${ids.project}/${ids.document}`;
   const writing = draft.status === 'open' || draft.status === 'sent_back';
   const who = reviewer?.name ?? 'The owner';
+  // Two people's edits to a spreadsheet aren't combined yet, so a draft of an older version can't go in.
+  const behind = !!sheet && mainMoved;
 
   function run(act: typeof submitDraft) {
     setError('');
@@ -49,6 +53,8 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
   const summary =
     changes === 0
       ? 'You haven’t changed anything yet.'
+      : sheet
+        ? `Your changes: ${sheet.what}.`
       : `You changed ${changes === 1 ? '1 paragraph' : `${changes} paragraphs`}. ${
           conflicts
             ? `${conflicts === 1 ? '1 of them conflicts' : `${conflicts} of them conflict`} with changes merged since you started.`
@@ -69,9 +75,13 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
           {writing && (
             <>
               <Link className="btn" href={editHref}>
-                Keep writing
+                {sheet ? 'Keep editing' : 'Keep writing'}
               </Link>
-              {conflicts > 0 ? (
+              {behind ? (
+                <Link className="btn primary" href={documentHref}>
+                  Open version {sheet.newest}
+                </Link>
+              ) : conflicts > 0 ? (
                 <Link className="btn primary" href={`${editHref}/conflicts`}>
                   Settle conflicts
                 </Link>
@@ -96,6 +106,14 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
         </p>
       )}
 
+      {writing && behind && (
+        <section className="notice">
+          <div>
+            <h2>Someone merged version {sheet.newest} after you started</h2>
+            <p>vDocs can’t combine two people’s spreadsheet edits yet, and merging this draft would undo theirs. Start a new draft from version {sheet.newest} and make your changes there. They’re all listed below.</p>
+          </div>
+        </section>
+      )}
       {writing && conflicts > 0 && (
         <section className="notice">
           <div>
@@ -115,7 +133,7 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
           </div>
         </section>
       )}
-      {writing && action === 'submit' && conflicts === 0 && draft.status === 'open' && (
+      {writing && !behind && action === 'submit' && conflicts === 0 && draft.status === 'open' && (
         <section className={`notice ${reviewer?.colour ?? ''}`}>
           <span className="av" aria-hidden="true">
             {reviewer?.initial ?? '?'}
@@ -134,7 +152,7 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
           </svg>
           <div>
             <h2>Waiting for {reviewer?.name ?? 'the owner'}’s review</h2>
-            <p>Your draft is locked so {who} reads exactly what will be merged. Withdraw it if you want to keep writing.</p>
+            <p>Your draft is locked so {who} reads exactly what will be merged. Withdraw it if you want to keep {sheet ? 'editing' : 'writing'}.</p>
           </div>
         </section>
       )}
