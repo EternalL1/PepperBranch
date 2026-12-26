@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LoadingCard } from '@/components/app/BusyScreen';
 
@@ -14,10 +14,13 @@ export function OpenInGoogle({ ids, google, copied, className }: { ids: Record<'
   // The new tab's body, not the tab: once Google's page is in it, asking the
   // tab for its document throws.
   const [body, setBody] = useState<HTMLElement | null>(null);
+  // Clicked with cmd or ctrl, the browser opens a tab of its own; another from here would wait forever.
+  const ownTab = useRef(false);
 
   function open(e: FormEvent<HTMLFormElement>) {
     const form = e.currentTarget;
     form.target = '_blank';
+    if (ownTab.current) return;
     // A name of its own each time, so a copy you already have open is left alone.
     const name = `google-${Date.now()}`;
     const opened = window.open('', name);
@@ -49,7 +52,7 @@ export function OpenInGoogle({ ids, google, copied, className }: { ids: Record<'
       <input type="hidden" name="project" value={ids.project} />
       <input type="hidden" name="document" value={ids.document} />
       <input type="hidden" name="draft" value={ids.draft} />
-      <button type="submit" className={className}>
+      <button type="submit" className={className} onClick={(e) => (ownTab.current = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)}>
         Open in {google}
       </button>
       {body &&
