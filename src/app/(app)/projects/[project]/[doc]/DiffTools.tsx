@@ -6,16 +6,22 @@ import { useRef } from 'react';
 export function DiffTools() {
   const root = useRef<HTMLDivElement>(null);
   const at = useRef(-1);
+  const row = useRef<HTMLElement>(null);
 
-  /** Scrolls the next change below (or above) the middle of the screen into view, and marks it. */
+  /**
+   * Scrolls the change after (or before) the last one shown into view, and
+   * marks it. It counts changes instead of measuring the scroll position: a
+   * change near the top or bottom of the page can't be brought to the middle.
+   */
   function jump(step: 1 | -1) {
     const cols = root.current?.closest('.diff')?.querySelector<HTMLElement>('.word-cols:not([hidden])');
     if (cols) return jumpPages(cols, step);
     const rows = [...(root.current?.closest('.diff')?.querySelectorAll<HTMLElement>('.diff-row[data-kind]:not([data-kind="same"]), tr[data-change]') ?? [])].filter((r) => r.offsetParent);
     if (!rows.length) return;
-    const middle = window.innerHeight / 2;
-    const tops = rows.map((r) => r.getBoundingClientRect().top + r.offsetHeight / 2 - middle);
-    const target = step === 1 ? (rows.find((_, i) => tops[i] > 4) ?? rows[0]) : ([...rows].reverse().find((_, i) => tops[rows.length - 1 - i] < -4) ?? rows.at(-1)!);
+    // Not found the first time, or after switching sheets: start at the first change, or the last.
+    const last = row.current ? rows.indexOf(row.current) : -1;
+    const target = rows[step === 1 ? (last + 1) % rows.length : last > 0 ? last - 1 : rows.length - 1];
+    row.current = target;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
     flash(target);

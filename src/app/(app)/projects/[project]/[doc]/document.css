@@ -124,8 +124,9 @@
     }
 
     /* ── Your draft of a Word document ── */
-    .steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding-left: 1.3em; }
-    .steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-left: 2px; }
+    .steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding-left: 1.3em; list-style: decimal; }
+    .steps li { padding-left: 2px; }
+    .steps li > .meta { display: block; margin-top: 4px; }
     .steps li::marker { color: var(--muted); font-weight: 600; }
     .drop-page { position: fixed; inset: 12px; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 24px; background: color-mix(in oklab, var(--surface-strong) 82%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); pointer-events: none; animation: drop-in 160ms var(--ease-out); }
     .drop-page > div { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
