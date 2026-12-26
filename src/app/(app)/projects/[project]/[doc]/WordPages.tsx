@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LoadingCard } from '@/components/app/BusyScreen';
 import { loadFirstPage, loadWordFile } from './wordFile';
+import { showBullet } from './bullets';
 import type { Mark } from './wordMarks';
 import './word.css';
 
@@ -15,13 +16,21 @@ function dropUnsafeLinks(root: HTMLElement) {
   for (const a of root.querySelectorAll('a')) if (!['http:', 'https:', 'mailto:'].includes(a.protocol)) a.removeAttribute('href');
 }
 
-/** A file's style names, fonts and colours can smuggle in rules for the rest of the page: keep only fonts and rules for its own pages. */
-function dropForeignStyles(root: HTMLElement) {
+/** Each drawing's styles are for the whole page, so each has a class of its own: two papers side by side would restyle each other. */
+let drawings = 0;
+
+/**
+ * A file's style names, fonts and colours can smuggle in rules for the rest of
+ * the page: keep only fonts and rules for its own pages. And show its bullets.
+ */
+function tidyStyles(root: HTMLElement, name: string) {
+  const mine = new RegExp(`^\\s*[a-z]*\\.${name}(?![0-9])`);
   for (const { sheet } of root.querySelectorAll('style')) {
     for (let i = (sheet?.cssRules.length ?? 0) - 1; i >= 0; i--) {
       const rule = sheet!.cssRules[i];
-      const own = rule instanceof CSSStyleRule ? rule.selectorText.split(',').every((s) => /^\s*[a-z]*\.docx/.test(s)) : rule instanceof CSSFontFaceRule;
+      const own = rule instanceof CSSStyleRule ? rule.selectorText.split(',').every((s) => mine.test(s)) : rule instanceof CSSFontFaceRule;
       if (!own) sheet!.deleteRule(i);
+      else if (rule instanceof CSSStyleRule) showBullet(rule);
     }
   }
 }
@@ -102,8 +111,9 @@ export function WordRender({
         if (stop) return;
         report.current('drawing');
         el.replaceChildren();
+        const name = `docx${++drawings}`;
         await renderAsync(new Blob([bytes as BlobPart]), el, el, {
-          className: 'docx',
+          className: name,
           inWrapper: true,
           breakPages: true,
           ignoreLastRenderedPageBreak: true,
@@ -119,7 +129,7 @@ export function WordRender({
           renderAltChunks: false,
           useBase64URL: true,
         });
-        dropForeignStyles(el);
+        tidyStyles(el, name);
         dropUnsafeLinks(el);
         if (stop) return;
         if (el.querySelector('img')) {
@@ -163,7 +173,7 @@ export function WordRender({
     const el = box.current;
     if (!el || !ready) return;
     const fit = () => {
-      const page = el.querySelector<HTMLElement>('section.docx');
+      const page = el.querySelector<HTMLElement>('section');
       if (page && el.clientWidth) el.style.setProperty('--word-zoom', String(Math.min(1, el.clientWidth / page.offsetWidth)));
     };
     fit();

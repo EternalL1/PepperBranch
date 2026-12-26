@@ -33,13 +33,13 @@ export function pagePictures(bytes: Uint8Array): PagePicture[] {
  * the page's edge. Measure those from the page instead.
  */
 export function placePagePictures(root: HTMLElement, bytes: Uint8Array) {
-  const boxes = [...root.querySelectorAll<HTMLElement>('section.docx > header div')].filter((b) => b.style.position === 'relative' && b.style.width === '0px');
+  const boxes = [...root.querySelectorAll<HTMLElement>('section > header div')].filter((b) => b.style.position === 'relative' && b.style.width === '0px');
   if (!boxes.length) return;
   const pictures = pagePictures(bytes);
   const near = (css: string, pt: number) => Math.abs(parseFloat(css) - pt) < 0.05;
   for (const box of boxes) {
     const picture = pictures.find((p) => near(box.style.left, p.x) && near(box.style.top, p.y));
-    const page = box.closest<HTMLElement>('section.docx');
+    const page = box.closest<HTMLElement>('section');
     if (!picture || !page) continue;
     const { paddingLeft, paddingRight, paddingTop } = page.style;
     const left = { page: '0px', leftMargin: '0px', rightMargin: `100% - ${paddingRight || '0px'}` }[picture.fromX] ?? (paddingLeft || '0px');
@@ -79,7 +79,7 @@ export function textPictures(bytes: Uint8Array): TextPicture[] {
  * gap where Word has text.
  */
 export function placeWidePictures(root: HTMLElement, bytes: Uint8Array) {
-  const boxes = [...root.querySelectorAll('section.docx > article img')].flatMap((img) => {
+  const boxes = [...root.querySelectorAll('section > article img')].flatMap((img) => {
     const box = img.parentElement;
     return box?.tagName === 'DIV' && box.style.height && box.style.width !== '0px' ? [box] : [];
   });
@@ -94,7 +94,7 @@ export function placeWidePictures(root: HTMLElement, bytes: Uint8Array) {
     at = found + 1;
     const { x, fromX } = pictures[found];
     const line = box.closest('p');
-    const page = box.closest<HTMLElement>('section.docx');
+    const page = box.closest<HTMLElement>('section');
     if (x === null || !line || !page || (fromX !== 'column' && (!['margin', 'page'].includes(fromX) || box.closest('td')))) continue;
     // From the margin, in points.
     const start = fromX === 'page' ? x - (parseFloat(page.style.paddingLeft) || 0) : x;

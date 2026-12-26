@@ -44,7 +44,7 @@
     .doc-page.real { padding: 0; overflow: hidden; }
     .doc-page.real .word-pages { opacity: 0; transition: opacity 200ms ease; }
     .doc-page.real[data-ready] .word-pages { opacity: 1; }
-    .doc-page.real section.docx:not(:first-of-type) { display: none; }
+    .doc-page.real section[class]:not(:first-of-type) { display: none; }
     /* A paper stays paper in dark mode, as in Drive, so the picture matches the file. */
     .doc-page p { margin: 0 0 .7em; overflow-wrap: anywhere; }
     .doc-page .h1 { font-size: 1.7em; font-weight: 600; line-height: 1.2; margin-bottom: .5em; }

@@ -8,7 +8,7 @@
   /* Keeps anything a file pins to the screen inside its own pages. */
   contain: layout;
 }
-.word-pages .docx-wrapper {
+.word-pages > [class$='-wrapper'] {
   background: none;
   padding: 0;
   gap: 24px;
@@ -17,7 +17,7 @@
   align-items: center;
   zoom: var(--word-zoom, 1);
 }
-.word-pages .docx-wrapper > section.docx {
+.word-pages > [class$='-wrapper'] > section[class] {
   margin: 0;
   border-radius: 4px;
   box-shadow: 0 0 0 1px var(--line), 0 8px 24px -12px rgb(0 0 0 / 0.25);
@@ -61,7 +61,7 @@
   }
 }
 
-/* The marks. Fixed colours: the pages are white paper in dark mode too. */
+/* The marks. Fixed colours: the pages are white paper in dark mode too, so not the theme's text colours either. */
 .word-mark {
   position: relative;
   --word-bar: #cf222e;
@@ -69,10 +69,11 @@
 .word-col.after .word-mark {
   --word-bar: #1a7f37;
 }
-.word-mark::before {
+/* Not ::before: that's a list item's bullet or number. */
+.word-mark::after {
   content: '';
   position: absolute;
-  left: -22px;
+  left: calc(var(--word-hang, 0px) - 22px);
   top: 0;
   bottom: 0;
   width: 4px;
@@ -86,10 +87,12 @@
   background: rgb(46 160 67 / 0.16);
 }
 .word-mark del {
+  color: inherit;
   background: rgb(255 129 130 / 0.45);
   text-decoration: line-through;
 }
 .word-mark ins {
+  color: inherit;
   background: rgb(46 160 67 / 0.3);
   text-decoration: none;
 }
