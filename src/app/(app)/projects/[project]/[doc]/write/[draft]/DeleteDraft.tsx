@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { useBusy } from '@/components/app/BusyScreen';
+import { attempt } from '@/lib/attempt';
 import { deleteDraft } from '../actions';
 
 /**
@@ -21,7 +22,7 @@ export function DeleteDraft({ documentHref, draftId, name, versions }: { documen
     dialog.current?.close();
     run({ title: 'Deleting your draft', steps: ['Removing it and its versions'] }, async () => {
       // On success the action opens the main document, so this only returns a problem.
-      const result = await deleteDraft(projectId, documentId, draftId);
+      const result = await attempt(() => deleteDraft(projectId, documentId, draftId), (error) => ({ error }));
       if (!result) return;
       setError(result.error);
       dialog.current?.showModal();

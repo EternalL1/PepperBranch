@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { NewProjectCard } from '@/components/app/Plus';
+import { attempt } from '@/lib/attempt';
 import { createProject, type NewProjectState } from './actions';
 
 /**
@@ -12,7 +13,16 @@ export function NewProject({ card = false }: { card?: boolean }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const name = useRef<HTMLInputElement>(null);
-  const [state, send, sending] = useActionState(createProject, { status: 'idle' } as NewProjectState);
+  const [state, send, sending] = useActionState(
+    (previous: NewProjectState, form: FormData): Promise<NewProjectState> =>
+      attempt(
+        () => createProject(previous, form),
+        (message) => ({ status: 'failed', message, name: String(form.get('name') ?? ''), about: String(form.get('about') ?? '') }),
+      ),
+    { status: 'idle' } as NewProjectState,
+  );
+  // The form empties itself after each try; a failed one keeps what you typed.
+  const typed = state.status === 'failed' ? state : undefined;
   const [editedAfter, setEditedAfter] = useState<NewProjectState | null>(null);
   const invalid = state.status === 'invalid' && editedAfter !== state;
 
@@ -38,6 +48,7 @@ export function NewProject({ card = false }: { card?: boolean }) {
               id={`${id}-name`}
               name="name"
               type="text"
+              defaultValue={typed?.name}
               placeholder="Thesis Group 3"
               autoComplete="off"
               maxLength={120}
@@ -55,7 +66,7 @@ export function NewProject({ card = false }: { card?: boolean }) {
             <label htmlFor={`${id}-about`}>
               What is it for? <span className="meta font-normal">Optional</span>
             </label>
-            <input id={`${id}-about`} name="about" type="text" placeholder="Our survey on how students write papers together" autoComplete="off" maxLength={300} />
+            <input id={`${id}-about`} name="about" type="text" defaultValue={typed?.about} placeholder="Our survey on how students write papers together" autoComplete="off" maxLength={300} />
           </div>
           {state.status === 'failed' && (
             <p className="alert" role="alert">

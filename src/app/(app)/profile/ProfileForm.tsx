@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { toast, toastProblem } from '@/components/app/Toaster';
+import { attempt } from '@/lib/attempt';
 import { saveName } from './actions';
 
 /**
@@ -27,10 +28,14 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
       return;
     }
     setSaving(true);
-    const ok = await saveName(name);
+    let problem = 'Your profile didn’t save. Try again.';
+    const ok = await attempt(() => saveName(name), (message) => {
+      problem = message;
+      return false;
+    });
     setSaving(false);
     if (!ok) {
-      toastProblem('Your profile didn’t save. Try again.');
+      toastProblem(problem);
       return;
     }
     setStored({ name: name.trim(), pic });

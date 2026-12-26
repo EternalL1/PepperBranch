@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { Check } from '@/components/app/Check';
 import { useBusy } from '@/components/app/BusyScreen';
 import type { DraftStatus } from '@/lib/data';
+import { attempt } from '@/lib/attempt';
 import { mergeDraft, sendBackDraft } from '../../write/actions';
 import '../../document.css';
 
@@ -38,7 +39,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, she
   function merge() {
     setError('');
     run({ title: 'Merging into the main document', steps: [`Combining ${name}’s changes with it`] }, async () => {
-      const result = await mergeDraft(ids.project, ids.document, ids.draft, draft.version ?? undefined);
+      const result = await attempt(() => mergeDraft(ids.project, ids.document, ids.draft, draft.version ?? undefined), (error) => ({ error }));
       if (result) setError(result.error);
     });
   }
@@ -51,7 +52,7 @@ export function DraftReview({ ids, draft, author, owner, changes, conflicts, she
     }
     setError('');
     run({ title: `Sending it back to ${name}`, steps: ['Saving your note'] }, async () => {
-      const result = await sendBackDraft(ids.project, ids.document, ids.draft, note, draft.version);
+      const result = await attempt(() => sendBackDraft(ids.project, ids.document, ids.draft, note, draft.version), (error) => ({ error }));
       if (!result) return;
       setError(result.error);
       whyRef.current?.focus();

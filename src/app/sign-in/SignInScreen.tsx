@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
 import { MIN_PASSWORD, hasSupabase } from '@/lib/supabase/config';
+import { attempt } from '@/lib/attempt';
 import { signIn, signUp, type AuthState } from './actions';
 
 const button =
@@ -68,7 +69,14 @@ export function AuthCard({ mark = <RingLogo />, children }: { mark?: ReactNode; 
 
 function Flow({ heading, mode }: { heading: string; mode: Mode }) {
   const next = useSearchParams().get('next') ?? '/projects';
-  const [state, send, sending] = useActionState(mode === 'sign-up' ? signUp : signIn, { status: 'idle' } as AuthState);
+  const [state, send, sending] = useActionState(
+    (previous: AuthState, form: FormData): Promise<AuthState> =>
+      attempt(
+        () => (mode === 'sign-up' ? signUp : signIn)(previous, form),
+        (message) => ({ status: 'error', field: null, message, email: String(form.get('email') ?? '') }),
+      ),
+    { status: 'idle' } as AuthState,
+  );
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLHeadingElement>(null);

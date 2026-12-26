@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
 import { Check } from '@/components/app/Check';
 import { BusyScreen, size } from '@/components/app/BusyScreen';
+import { attempt } from '@/lib/attempt';
 import { FILES, kindOf } from '@/lib/files';
 import { MAX_DOCX, uploadFile } from '@/lib/docx/upload';
 import { keepWordFile } from '../[doc]/wordFile';
@@ -79,19 +80,22 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
       if (isStored(file)) {
         // Kept here while it uploads, so the new document opens without downloading it back.
         void keepWordFile(file);
-        const path = await uploadFile(project.id, file);
-        if (!path) {
+        const sent = await uploadFile(project.id, file);
+        if ('error' in sent) {
           setAt(null);
-          setFailed(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
+          setFailed(sent.error);
           return;
         }
         setAt(1);
-        upload = { name: file.name, path };
+        upload = { name: file.name, path: sent.path };
       } else {
         upload = { name: file.name, text: await file.text() };
       }
       // On success the action opens the new document, so this only returns a problem.
-      const result = await createDocument(project.id, title, upload);
+      const result = await attempt(
+        () => createDocument(project.id, title, upload),
+        (message) => ({ error: 'failed' as const, message }),
+      );
       if (!result) return;
       setAt(null);
       if (result.error === 'title') {

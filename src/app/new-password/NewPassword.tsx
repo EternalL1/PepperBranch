@@ -4,12 +4,20 @@ import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { RingKey } from '@/components/landing/AuthorRing';
 import { MIN_PASSWORD } from '@/lib/supabase/config';
+import { attempt } from '@/lib/attempt';
 import { setPassword, type AuthState } from '../sign-in/actions';
 import { AuthCard, field, floating, primary } from '../sign-in/SignInScreen';
 
 /** Choose a new password, after the link in the reset email signed you in. */
 export function NewPassword({ email }: { email: string }) {
-  const [state, send, sending] = useActionState(setPassword, { status: 'idle' } as AuthState);
+  const [state, send, sending] = useActionState(
+    (previous: AuthState, form: FormData): Promise<AuthState> =>
+      attempt(
+        () => setPassword(previous, form),
+        (message) => ({ status: 'error', field: null, message, email: String(form.get('email') ?? '') }),
+      ),
+    { status: 'idle' } as AuthState,
+  );
   const [editedAfter, setEditedAfter] = useState<AuthState | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<HTMLHeadingElement>(null);

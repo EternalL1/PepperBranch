@@ -15,8 +15,10 @@ import { matchSheets } from '@/lib/xlsx/match';
 import { XlsxError, readXlsx, xlsxMessage } from '@/lib/xlsx/read';
 import { DOCX_TYPE, MAX_DOCX } from '@/lib/docx/upload';
 import { GoogleError, disconnect, exportGoogleDoc, googleMessage } from '@/lib/google';
+import { removeFiles } from '@/lib/removeFiles';
 import { isSample } from '@/lib/sample';
-import { createClient } from '@/lib/supabase/server';
+import type { createClient } from '@/lib/supabase/server';
+import { signedInClient } from '@/lib/supabase/signedIn';
 import { matchIds } from '@/lib/versioning/match';
 import { parseChoices, previewMerge, settle } from '@/lib/versioning/review';
 import { type Doc, sameBlock } from '@/lib/versioning/types';
@@ -30,7 +32,7 @@ export async function startDraft(projectId: string, documentId: string, name: st
   if (!n) return { error: 'name', message: 'Say what you’ll work on, in a few words.' };
   if (n.length > 120) return { error: 'name', message: 'Keep it under 120 characters.' };
   if (isSample(documentId)) return { error: 'failed', message: 'The practice document can’t be changed.' };
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { data, error } = await supabase.rpc('start_draft', { p_document: documentId, p_name: n });
   if (error) {
     console.error('Start draft failed:', error.message);
@@ -43,7 +45,7 @@ export async function startDraft(projectId: string, documentId: string, name: st
 export async function saveDraft(draftId: string, content: unknown): Promise<boolean> {
   const doc = parseDoc(content);
   if (!doc || isSample(draftId)) return false;
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { error } = await supabase.rpc('save_draft', { p_draft: draftId, p_content: doc });
   if (error) console.error('Autosave failed:', error.message);
   return !error;
@@ -58,7 +60,7 @@ export async function saveVersion(draftId: string, content: unknown, note: strin
   if (!n) return { error: 'Add a short note first.' };
   if (n.length > 200) return { error: 'Keep the note under 200 characters.' };
   if (!doc || isSample(draftId)) return { error: 'This draft couldn’t be read. Reload the page and try again.' };
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { data, error } = await supabase.rpc('save_draft_version', { p_draft: draftId, p_content: doc, p_note: n });
   if (error) {
     console.error('Save version failed:', error.message);
@@ -73,7 +75,7 @@ const draftHref = (projectId: string, documentId: string, draftId: string) => `/
 
 /** Submit your draft for the owner's review. It's locked until they decide. */
 export async function submitDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { error } = await supabase.rpc('submit_draft', { p_draft: draftId });
   if (error) {
     console.error('Submit failed:', error.message);
@@ -85,7 +87,7 @@ export async function submitDraft(projectId: string, documentId: string, draftId
 
 /** Take your draft back from review to keep writing. */
 export async function withdrawDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { error } = await supabase.rpc('withdraw_draft', { p_draft: draftId });
   if (error) {
     console.error('Withdraw failed:', error.message);
@@ -99,7 +101,7 @@ export async function withdrawDraft(projectId: string, documentId: string, draft
  * Then removes the Word files only it used, and opens the main document.
  */
 export async function deleteDraft(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { data, error } = await supabase.rpc('delete_draft', { p_draft: draftId });
   if (error) {
     console.error('Delete draft failed:', error.message);
@@ -107,12 +109,8 @@ export async function deleteDraft(projectId: string, documentId: string, draftId
     return { error: 'The draft couldn’t be deleted. Reload the page and try again.' };
   }
   const files = (data as string[] | null) ?? [];
-  if (files.length) {
-    // The draft is gone either way; a file left behind is only clutter, readable by you alone.
-    const { data: removed, error: removeError } = await supabase.storage.from('files').remove(files);
-    if (removeError) console.error('Removing a deleted draft’s files failed:', removeError.message);
-    else if ((removed?.length ?? 0) < files.length) console.error(`Only ${removed?.length ?? 0} of a deleted draft’s ${files.length} files were removed.`);
-  }
+  // The draft is gone either way; a file left behind is only clutter, readable by you alone.
+  await removeFiles(supabase, files, 'a deleted draft’s');
   revalidatePath(`/projects/${projectId}/${documentId}`);
   redirect(`/projects/${projectId}/${documentId}`);
 }
@@ -129,7 +127,7 @@ export async function sendBackDraft(projectId: string, documentId: string, draft
   const n = note.trim();
   if (!n) return { error: 'Say what to change first.' };
   if (n.length > 500) return { error: 'Keep the note under 500 characters.' };
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   const { data: draft, error: readError } = await supabase.from('drafts').select('head_version_id, status').eq('id', draftId).maybeSingle();
   if (readError) {
     console.error('Send back failed:', readError.message);
@@ -155,7 +153,7 @@ export async function sendBackDraft(projectId: string, documentId: string, draft
  * has resubmitted since, nothing is merged that the reviewer hasn't read.
  */
 export async function mergeDraft(projectId: string, documentId: string, draftId: string, seen?: string): Promise<ReviewResult> {
-  const supabase = await createClient();
+  const supabase = await signedInClient();
   for (let attempt = 0; attempt < 3; attempt++) {
     const view = await getDraftView(projectId, documentId, draftId);
     if (!view) return { error: seen ? NOT_WAITING : 'This draft couldn’t be found.' };
@@ -191,6 +189,7 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
  * here from your choices, so the browser only sends what you picked.
  */
 export async function settleConflicts(projectId: string, documentId: string, draftId: string, choices: unknown): Promise<ReviewResult> {
+  const supabase = await signedInClient();
   const view = await getDraftView(projectId, documentId, draftId);
   if (!view || !view.draft.mine || view.sheet) return { error: 'This draft couldn’t be found.' };
   const saved = parseChoices(choices);
@@ -204,7 +203,6 @@ export async function settleConflicts(projectId: string, documentId: string, dra
         : 'Someone merged into the main document while you were choosing, and it changed another paragraph you edited. Reload the page to see it, then choose again.',
     };
   }
-  const supabase = await createClient();
   const stored = await storeMergedFile(supabase, projectId, view, out.doc);
   if ('failed' in stored) return { error: 'The Word file couldn’t be updated with your choices, so nothing was saved. Try again in a moment. If you combined a table or a text box, keep one side instead.' };
   const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc, p_file: stored.file });
@@ -222,11 +220,11 @@ export async function settleConflicts(projectId: string, documentId: string, dra
  * draft's so the changes line up, and it's saved. Then your changes open.
  */
 export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string; version?: string }): Promise<ReviewResult> {
+  const supabase = await signedInClient();
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
   if (!file.path.startsWith(`${projectId}/`)) return { error: 'That file isn’t in this project.' };
   if (kindOf(file.path) !== found.draft.file?.kind) return { error: `${file.name} isn’t ${FILES[found.draft.file?.kind ?? 'word'].a}, like this draft.` };
-  const supabase = await createClient();
   const { data, error: downloadError } = await supabase.storage.from('files').download(file.path);
   if (downloadError || !data) {
     console.error('Reading the upload failed:', downloadError?.message);
@@ -246,6 +244,7 @@ export async function uploadDraftVersion(projectId: string, documentId: string, 
  * `{ retry: true }` means: send the whole file the usual way instead.
  */
 export async function uploadDraftParts(projectId: string, documentId: string, draftId: string, form: FormData): Promise<ReviewResult | { retry: true }> {
+  const supabase = await signedInClient();
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
   const name = String(form.get('name') ?? 'Your file').slice(0, 200);
@@ -254,7 +253,6 @@ export async function uploadDraftParts(projectId: string, documentId: string, dr
   const index = form.get('index');
   if (from !== found.draft.file?.download || found.draft.file.kind !== 'word' || !/^[0-9a-f]{64}$/.test(hash) || !(index instanceof Blob)) return { retry: true };
 
-  const supabase = await createClient();
   const { data: version } = await supabase.from('versions').select('file').eq('id', from).eq('document_id', documentId).maybeSingle();
   const earlierPath = version?.file as string | null | undefined;
   if (!earlierPath) return { retry: true };
@@ -287,6 +285,7 @@ export async function uploadDraftParts(projectId: string, documentId: string, dr
 
 /** Brings your Google Docs copy back into your draft as a new version, then opens your changes. */
 export async function updateFromGoogle(projectId: string, documentId: string, draftId: string): Promise<ReviewResult> {
+  const supabase = await signedInClient();
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
   const copy = found.draft.google;
@@ -294,7 +293,6 @@ export async function updateFromGoogle(projectId: string, documentId: string, dr
   const { ext, type, google, copy: yours } = FILES[kind];
   if (!copy) return { error: `Open your draft in ${google} first.` };
   if (!copy.current) return { error: `Your draft changed since you opened it in ${google}. Open it in ${google} again to get a copy of how it is now.` };
-  const supabase = await createClient();
   let bytes: Uint8Array;
   try {
     bytes = await exportGoogleDoc(supabase, copy.file, kind);
@@ -322,13 +320,13 @@ export async function updateFromGoogle(projectId: string, documentId: string, dr
  * draft page asks when you come back to it, so it can offer to bring it back.
  */
 export async function checkGoogleDoc(projectId: string, documentId: string, draftId: string): Promise<{ changed: boolean } | { error: string }> {
+  const supabase = await signedInClient();
   const found = await getMyDraft(projectId, documentId, draftId);
   const copy = found?.draft.google;
   if (!found || !copy?.current) return { changed: false };
   const kind = found.draft.file?.kind ?? 'word';
   let doc;
   try {
-    const supabase = await createClient();
     doc = await readIntoDraft(supabase, found, await exportGoogleDoc(supabase, copy.file, kind));
   } catch (e) {
     if (e instanceof DocxError || e instanceof XlsxError) return { changed: true };
@@ -342,7 +340,7 @@ export async function checkGoogleDoc(projectId: string, documentId: string, draf
 
 /** Forgets your Google sign-in here, and cancels it at Google. */
 export async function disconnectGoogle(path: string): Promise<void> {
-  await disconnect(await createClient());
+  await disconnect(await signedInClient());
   revalidatePath(path.startsWith('/') && !path.startsWith('//') ? path : '/projects');
 }
 

@@ -8,6 +8,7 @@ import { type Busy, BusyScreen, size } from '@/components/app/BusyScreen';
 
 const HINT = 'Keep this tab open. A big file can take a minute on a slow connection.';
 import { MAX_DOCX, uploadFile } from '@/lib/docx/upload';
+import { attempt } from '@/lib/attempt';
 import { FILES, kindOf } from '@/lib/files';
 import { checkGoogleDoc, disconnectGoogle, updateFromGoogle, uploadDraftParts, uploadDraftVersion } from '../actions';
 import { keepWordFile } from '../../wordFile';
@@ -16,7 +17,7 @@ import '../../document.css';
 import { SideColumn } from '@/components/app/SideColumn';
 import { DeleteDraft } from './DeleteDraft';
 import { OpenInGoogle } from './OpenInGoogle';
-import { toast } from '@/components/app/Toaster';
+import { toast, toastProblem } from '@/components/app/Toaster';
 
 /**
  * Your draft of a Word or Excel document: download the file, edit it there or
@@ -90,7 +91,8 @@ export function DraftUpload({
       asked.current = Date.now();
       router.refresh();
       if (!copy) return;
-      void checkGoogleDoc(ids.project, ids.document, draft.id).then((r) => {
+      // Nobody asked for this check, so if it can't be made, say nothing.
+      void attempt(() => checkGoogleDoc(ids.project, ids.document, draft.id), () => ({ changed: false })).then((r) => {
         if ('error' in r) return setGoogleError(r.error);
         setGoogleError('');
         setEdited(r.changed);
@@ -110,7 +112,8 @@ export function DraftUpload({
     setFile(F.copy);
     setStage({ title: `Updating from ${F.google}`, steps: [`Getting ${F.copy}`, 'Saving it and opening your changes'], at: 0 });
     startTransition(async () => {
-      const result = await updateFromGoogle(ids.project, ids.document, draft.id);
+      const result = await attempt(() => updateFromGoogle(ids.project, ids.document, draft.id), (error) => ({ error }));
+      if (!result) return;
       setStage(null);
       setError(result.error);
     });
@@ -141,16 +144,16 @@ export function DraftUpload({
         // One request sends and saves them, so they're one step.
         setStage({ title, steps: ['Checking what changed', `Sending your changes (${size(changed.size)}) and saving them`], at: 1 });
         // On success the action opens your changes, so this only returns a problem, or "send it all".
-        const result = await uploadDraftParts(ids.project, ids.document, draft.id, changed.form);
+        const result = await attempt(() => uploadDraftParts(ids.project, ids.document, draft.id, changed.form), (error) => ({ error }));
         if (!result) return; // Saved: your changes are opening.
         if ('error' in result) return fail(result.error);
       }
       setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 1 });
-      const path = await uploadFile(ids.project, file);
-      if (!path) return fail(`${file.name} couldn’t be uploaded. Check your connection and try again.`);
+      const sent = await uploadFile(ids.project, file);
+      if ('error' in sent) return fail(sent.error);
       setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 2 });
       // On success the action opens your changes, so this only returns a problem.
-      const result = await uploadDraftVersion(ids.project, ids.document, draft.id, { name: file.name, path, version });
+      const result = await attempt(() => uploadDraftVersion(ids.project, ids.document, draft.id, { name: file.name, path: sent.path, version }), (error) => ({ error }));
       if (result) fail(result.error);
     });
   }
@@ -298,7 +301,7 @@ export function DraftUpload({
                   {copy && openInGoogle('btn small')}
                   <p className={`meta m-0${copy ? ' mt-3' : ''}`}>
                     {google.account.email ? `Connected as ${google.account.email}. ` : 'Google Drive is connected. '}
-                    <button type="button" className="link" onClick={() => void disconnectGoogle(path)}>
+                    <button type="button" className="link" onClick={() => void attempt(() => disconnectGoogle(path), toastProblem)}>
                       Disconnect
                     </button>
                   </p>
