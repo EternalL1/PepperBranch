@@ -29,7 +29,7 @@ export function markPages(root: HTMLElement, bytes: Uint8Array, marks: Mark[], s
   if (!marks.length) return;
   const parts = unzipDocx(bytes);
   const { units } = texts ? readUnitsAs(parts, texts) : readUnits(parts);
-  const drawn = [...root.querySelectorAll('section.docx > article')].flatMap((a) => [...a.children]) as HTMLElement[];
+  const drawn = [...root.querySelectorAll('section > article')].flatMap((a) => [...a.children]) as HTMLElement[];
   const drawnKeys = drawn.map(drawnKey);
   const byIndex = new Map(marks.map((m) => [m.index, m]));
 
@@ -88,6 +88,9 @@ function apply(el: HTMLElement, mark: Mark, text: string, side: 'before' | 'afte
   if (mark.kind !== 'same') {
     el.classList.add('word-mark');
     el.dataset.kind = mark.kind;
+    // A list item's bullet hangs out to the left of its text; the bar goes left of that.
+    const hang = parseFloat(getComputedStyle(el).textIndent);
+    if (hang < 0) el.style.setProperty('--word-hang', `${hang}px`);
   }
   if (mark.order !== undefined) el.dataset.order = String(mark.order);
   if (mark.anchorFor?.length) el.dataset.anchor = mark.anchorFor.join(' ');

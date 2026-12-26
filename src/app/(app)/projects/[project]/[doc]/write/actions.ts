@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { storeMergedFile } from '@/lib/docx/merged';
+import { keepPictures } from '@/lib/docx/pictures';
 import { markNotes } from '@/lib/docx/write';
 import { DocxError, docxMessage, readDocxLike } from '@/lib/docx/read';
 import { getDraftView, getMyDraft } from '@/lib/data';
@@ -355,12 +356,12 @@ async function draftFile(supabase: Awaited<ReturnType<typeof createClient>>, fou
   return data && new Uint8Array(await data.arrayBuffer());
 }
 
-/** A new file of the draft as text, matched to the draft's paragraphs, with the ones whose footnotes changed marked. */
+/** A new file of the draft as text, matched to the draft's paragraphs, with the ones whose footnotes changed marked and pictures that were only saved again kept. */
 async function readIntoDraft(supabase: Awaited<ReturnType<typeof createClient>>, found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>, bytes: Uint8Array): Promise<Doc> {
   if (found.draft.file?.kind === 'sheet') return matchSheets(found.draft.content, readXlsx(bytes));
   const before = { bytes: await draftFile(supabase, found), content: found.draft.content };
   const content = matchIds(before.content, await readDocxLike(bytes, before.content, async () => before.bytes));
-  return markNotes(before, { bytes, content });
+  return markNotes(before, { bytes, content: await keepPictures(before, { bytes, content }) });
 }
 
 /** Reads a stored Word file into the draft as its next version. A file that isn't saved is removed again. */

@@ -60,7 +60,8 @@ interface Opened {
   body: Element;
   /** Each top-level piece with the id of its block, or null for an empty paragraph, a page break… */
   pieces: { el: Element; id: string | null }[];
-  byId: Map<string, { el: Element; block: Block }>;
+  /** `image` is what this file has, which can differ from the block's once a picture saved again has been kept (pictures.ts). */
+  byId: Map<string, { el: Element; block: Block; image?: string }>;
   levels: Map<string, 1 | 2 | 3>;
   /** The file's footnotes and endnotes, once looked at; null if it has none. */
   notes: Map<NoteKind, NotesPart | null>;
@@ -107,7 +108,7 @@ export function markNotes(before: { bytes: Uint8Array | null; content: Doc }, af
 }
 
 /** Opens a version's file and pairs its pieces with the version's blocks; null if they don't line up. */
-function open(source: Source): Opened | null {
+export function open(source: Source): Opened | null {
   let parts: Record<string, Uint8Array>;
   let read: ReturnType<typeof readUnitsAs>;
   try {
@@ -116,7 +117,7 @@ function open(source: Source): Opened | null {
   } catch {
     return null;
   }
-  const byId = new Map<string, { el: Element; block: Block }>();
+  const byId: Opened['byId'] = new Map();
   const pieces: Opened['pieces'] = [];
   let i = 0;
   for (const u of read.units) {
@@ -126,7 +127,7 @@ function open(source: Source): Opened | null {
     }
     const block = source.content[i++];
     if (!block || blockText(block) !== u.block.runs.map((r) => r.text).join('')) return null;
-    byId.set(block.id, { el: u.el, block });
+    byId.set(block.id, { el: u.el, block, image: u.block.image });
     pieces.push({ el: u.el, id: block.id });
   }
   if (i !== source.content.length) return null;
