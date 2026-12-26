@@ -4,7 +4,7 @@ import { matchIds } from '../versioning/match';
 import { diffDocs } from '../versioning/diff';
 import { merge, resolve } from '../versioning/merge';
 import { type Doc, blockText } from '../versioning/types';
-import { readDocx } from './read';
+import { readDocx, readDocxLike } from './read';
 import { type Source, buildDocx } from './write';
 
 const NS = [
@@ -277,5 +277,83 @@ describe('footnotes and endnotes', () => {
     const rels = strFromU8(parts['word/_rels/footnotes.xml.rels']);
     const id = /Id="([^"]+)"[^>]*example\.edu\/snow/.exec(rels)![1];
     expect(strFromU8(parts['word/footnotes.xml'])).toContain(`r:id="${id}"`);
+  });
+});
+
+describe('equations in a merged file', () => {
+  const NSM = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
+  const eq = (text: string, up = '2') => `<m:oMath ${NSM}><m:sSup><m:e><m:r><m:t>${text}</m:t></m:r></m:e><m:sup><m:r><m:t>${up}</m:t></m:r></m:sup></m:sSup></m:oMath>`;
+  const count = (bytes: Uint8Array) => documentXml(bytes).match(/<m:oMath[ >]/g)?.length ?? 0;
+  const START = p(r('Energy is ') + eq('c') + r(' times mass.')) + p(eq('a')) + p(r('It ends.'));
+  function run(draft: string, main: string, choice?: { combined: string }) {
+    const base = version(file(START));
+    const ours = version(file(draft), base.content);
+    const theirs = version(file(main), base.content);
+    const result = merge(base.content, ours.content, theirs.content);
+    const doc = resolve(result, new Map(choice ? result.conflicts.map((c) => [c.id, choice]) : [])).doc!;
+    return buildDocx(theirs, [ours, base], doc, base);
+  }
+
+  it('brings an added equation and a changed one', () => {
+    const out = run(START.replace(eq('a'), eq('a', '3')) + p(eq('new')), START.replace('It ends.', 'The end.'))!;
+    expect(texts(out)).toEqual(['Energy is c^2 times mass.', '[Equation] a^3', 'The end.', '[Equation] new^2']);
+    expect(count(out)).toBe(3);
+  });
+
+  it('brings a changed equation in a sentence whose words are the same', () => {
+    const out = run(START.replace(eq('c'), eq('c', '4')), START.replace('It ends.', 'The end.'))!;
+    expect(texts(out)[0]).toBe('Energy is c^4 times mass.');
+    expect(count(out)).toBe(2);
+  });
+
+  it('keeps an equation in combined words an equation, and won’t type over one on its own line', () => {
+    const out = run(START.replace(' times mass', ' times the mass'), START.replace('Energy is', 'The energy is'), { combined: 'The energy is c^2 times the mass.' })!;
+    expect(texts(out)[0]).toBe('The energy is c^2 times the mass.');
+    expect(count(out)).toBe(2);
+    expect(documentXml(out)).not.toContain('>c^2');
+    expect(run(START.replace(eq('a'), eq('a', '3')), START.replace(eq('a'), eq('a', '4')), { combined: 'a^5' })).toBeNull();
+  });
+
+  describe('of a paper saved before equations were read', () => {
+    const plain = (body: string): Source => ({ bytes: file(body), content: version(file(body.replace(/<m:oMath .*?<\/m:oMath>/g, ''))).content });
+    const base = plain(START);
+    const main = plain(START.replace('It ends.', 'The end.'));
+    main.content = matchIds(base.content, main.content);
+    async function old(draft: string, theirs = main, choice?: { combined: string }) {
+      const bytes = file(draft);
+      const ours = { bytes, content: matchIds(base.content, await readDocxLike(bytes, base.content, async () => base.bytes)) };
+      const result = merge(base.content, ours.content, theirs.content);
+      return buildDocx(theirs, [ours, base], resolve(result, new Map(choice ? result.conflicts.map((c) => [c.id, choice]) : [])).doc!, base)!;
+    }
+    const rest = ['Energy is c^2 times mass.', '[Equation] a^2', 'The end.'];
+
+    it('keeps them, once each', async () => {
+      const out = await old(START.replace('Energy', 'The energy'));
+      expect(texts(out)).toEqual(['The energy is c^2 times mass.', '[Equation] a^2', 'The end.']);
+      expect(count(out)).toBe(2);
+    });
+
+    it('brings added, changed and removed ones', async () => {
+      expect(texts(await old(START + p(eq('new'))))).toEqual([...rest, '[Equation] new^2']);
+      expect(texts(await old(START.replace(eq('a'), eq('a', '3'))))).toEqual([rest[0], '[Equation] a^3', 'The end.']);
+      expect(texts(await old(START.replace(eq('c'), eq('c', '4'))))[0]).toBe('Energy is c^4 times mass.');
+      expect(texts(await old(START.replace(p(eq('a')), '')))).toEqual([rest[0], 'The end.']);
+    });
+
+    it('reads the merged version again for the next merge', async () => {
+      const draft = START + p(eq('new'));
+      const ours = { bytes: file(draft), content: matchIds(base.content, await readDocxLike(file(draft), base.content, async () => base.bytes)) };
+      const doc = resolve(merge(base.content, ours.content, main.content), new Map()).doc!;
+      const merged = { bytes: buildDocx(main, [ours, base], doc, base)!, content: doc };
+      expect(texts(buildDocx(merged, [], doc)!)).toEqual([...rest, '[Equation] new^2']);
+    });
+
+    it('keeps one the combined words never showed', async () => {
+      const theirs = plain(START.replace('Energy is', 'The energy is'));
+      theirs.content = matchIds(base.content, theirs.content);
+      const out = await old(START.replace(' times mass', ' times the mass'), theirs, { combined: 'The energy is times the mass.' });
+      expect(count(out)).toBe(2);
+      expect(texts(out)[0]).toContain('c^2');
+    });
   });
 });

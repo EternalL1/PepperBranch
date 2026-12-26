@@ -24,7 +24,7 @@ export type ConflictView = {
   theirs: SideText | null;
   /** What sets the two sides apart. */
   differs: 'words' | 'formatting' | 'picture';
-  /** A table or a picture: you keep one side whole, as they can't be combined by typing. */
+  /** A table, a picture or an equation on its own line: you keep one side whole, as they can't be combined by typing. */
   whole: boolean;
   /** Who last changed this paragraph in the main document, and in which version. */
   by: { name: string; number: number; colour: string };
@@ -146,7 +146,7 @@ export function SettleConflicts({
                 )}
               </div>
             )}
-            {c.differs === 'words' && c.whole && <p className="meta">Tables and pictures can’t be combined here. Keep one side, then edit it in your own file.</p>}
+            {c.differs === 'words' && c.whole && <p className="meta">Tables, pictures and equations on their own line can’t be combined here. Keep one side, then edit it in your own file.</p>}
           </section>
         );
       })}

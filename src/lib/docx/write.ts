@@ -9,19 +9,21 @@
  *   paragraph, formatting and all. From the draft's file, any pictures and
  *   links in it come along.
  * - A paragraph with new text (one combined on Settle conflicts) keeps the
- *   look of the paragraph it replaces, with the new words in it.
+ *   look of the paragraph it replaces, with the new words in it. Equations
+ *   still in those words stay equations.
  * - Empty paragraphs and page breaks in the main file stay where they were.
  * - Footnotes and endnotes come along with their paragraph. One that either
  *   side added, reworded or removed since the draft started is merged too.
  *
  * Returns null when there's no safe way to build one: the files don't match
- * their versions' text, or a table was given new words, which it can't take.
+ * their versions' text, or a table or an equation on its own line was given new
+ * words, which it can't take.
  */
 
 import { type Document, type Element, XMLSerializer } from '@xmldom/xmldom';
 import { strToU8, zipSync } from 'fflate';
 import { type Block, type Doc, type Run, blockText, sameBlock } from '../versioning/types';
-import { W, attr, children, first, headingLevels, parse, readUnits, unzipDocx } from './read';
+import { W, attr, children, equationText, first, headingLevels, isEquation, parse, readUnitsAs, unzipDocx } from './read';
 
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -77,10 +79,10 @@ interface Note {
 /** Opens a version's file and pairs its pieces with the version's blocks; null if they don't line up. */
 function open(source: Source): Opened | null {
   let parts: Record<string, Uint8Array>;
-  let read: ReturnType<typeof readUnits>;
+  let read: ReturnType<typeof readUnitsAs>;
   try {
     parts = unzipDocx(source.bytes, true);
-    read = readUnits(parts);
+    read = readUnitsAs(parts, source.content.map(blockText));
   } catch {
     return null;
   }
@@ -118,7 +120,13 @@ export function buildDocx(main: Source, others: Source[], merged: Doc, start?: S
   const after = new Map<string | null, Element[]>();
   let anchor: string | null = null;
   let settings: Element | null = null;
+  // Papers saved before equations were read have some with no paragraph of their own. One the draft took out, or changed (so it comes with the draft's text), goes.
+  const lines = (file: Opened | undefined, all: boolean) => new Set((file?.pieces ?? []).filter((x) => all || !x.id).map((x) => equationLine(x.el)));
+  const had = lines(start && (opened.get(start) ?? undefined), false);
+  const has = lines(sources[0], true);
   for (const piece of base.pieces) {
+    const line = piece.id ? '' : equationLine(piece.el);
+    if (line && sources[0] && had.has(line) && !has.has(line)) continue;
     if (piece.id) {
       if (keep.has(piece.id)) anchor = piece.id;
     } else if (piece.el.localName === 'sectPr') {
@@ -194,7 +202,13 @@ class Writer {
       }
     }
     if (like && like.localName !== 'p') return null;
-    const el = this.rewrite(like ?? this.base.dom.createElementNS(W, 'w:p'), block);
+    if ([inMain, inDraft].some((side) => side && blockText(side.block).startsWith('[Equation]'))) return null;
+    const equations = inMain && inDraft ? equationsIn(inDraft.el).map((e) => ({ ...e, el: this.bring(sources[0], e.el) })) : [];
+    // Equations that weren't read when a side was saved aren't in the words you saw, so they stay.
+    const mine = inMain ?? sources.map((s) => s.byId.get(block.id)).find(Boolean);
+    const unread = [...(mine && like ? equationsIn(like).filter((e) => !blockText(mine.block).includes(e.text)) : []), ...equations.filter((e) => inDraft && !blockText(inDraft.block).includes(e.text))];
+    const el = this.rewrite(like ?? this.base.dom.createElementNS(W, 'w:p'), block, equations);
+    for (const e of unread) if (!equationsIn(el).some((x) => x.text === e.text)) insertAt(el, e.words, e.el);
     if (inMain && inDraft) this.mergeNotes(el, block.id, sources[0], inDraft.el);
     return el;
   }
@@ -362,13 +376,15 @@ class Writer {
     this.types.documentElement!.appendChild(d);
   }
 
-  /** The paragraph with new words, keeping its paragraph settings, its notes and the look of its first run. */
-  private rewrite(p: Element, block: Block): Element {
+  /** The paragraph with new words, keeping its paragraph settings, its notes and equations, and the look of its first run. `more` are equations from the other side. */
+  private rewrite(p: Element, block: Block, more: Equation[] = []): Element {
     const dom = this.base.dom;
     const pPr = first(p, 'pPr');
     const firstRun = p.getElementsByTagNameNS(W, 'r')[0];
     const look = firstRun && first(firstRun, 'rPr');
     const notes = notesIn(this.base, p).map((n) => ({ before: n.before, run: noteRun(n.ref) }));
+    const equations = equationsIn(p);
+    for (const e of more) if (!equations.some((x) => x.text === e.text)) equations.push(e);
     for (const c of children(p)) if (c !== pPr) p.removeChild(c);
 
     // Heading or not, as the merged text says.
@@ -383,7 +399,7 @@ class Writer {
         el.setAttributeNS(W, 'w:val', style);
       }
     }
-    for (const run of block.runs) p.appendChild(this.run(run, look));
+    for (const piece of withEquations(block.runs, equations)) p.appendChild('text' in piece ? this.run(piece, look) : piece.el);
     for (const n of notes) if (n.run) insertAt(p, n.before, n.run);
     return p;
   }
@@ -476,6 +492,59 @@ function charsOf(el: Element): string {
   if (el.localName === 'tab') return '\t';
   if (el.localName === 'noBreakHyphen') return '-';
   return el.localName === 'br' && attr(el, 'type') !== 'page' ? ' ' : '';
+}
+
+/** An equation in a paragraph: its text, and the paragraph's text up to it, with (`before`) and without (`words`) other equations. */
+type Equation = { el: Element; text: string; before: string; words: string };
+
+/** The equations of a paragraph, as text; empty if it has none. */
+const equationLine = (el: Element) => equationsIn(el).map((e) => e.text).join(' ');
+
+function equationsIn(p: Element): Equation[] {
+  const out: Equation[] = [];
+  let before = '';
+  let words = '';
+  for (const el of each(p)) {
+    const text = isEquation(el) ? equationText(el) : '';
+    if (text) out.push({ el, text, before, words });
+    before += text || charsOf(el);
+    words += charsOf(el);
+  }
+  return out;
+}
+
+/** New text with the equations that are still in it, as equations: at the same place, or anywhere if it couldn't be a plain word. */
+function withEquations(runs: Run[], equations: Equation[]): (Run | { el: Element })[] {
+  const text = runs.map((r) => r.text).join('');
+  const found: { from: number; to: number; el: Element }[] = [];
+  for (const e of equations) {
+    let from = placeOf(text, e.before);
+    if (!text.startsWith(e.text, from)) from = /^[\p{L}\p{N}\s]*$/u.test(e.text) ? -1 : text.indexOf(e.text);
+    const to = from + e.text.length;
+    if (from >= 0 && !found.some((f) => from < f.to && to > f.from)) found.push({ from, to, el: e.el });
+  }
+  found.sort((a, b) => a.from - b.from);
+  const out: (Run | { el: Element })[] = [];
+  const placed = new Set<Element>();
+  let start = 0;
+  for (const run of runs) {
+    const end = start + run.text.length;
+    let at = start;
+    while (at < end) {
+      const next = found.find((f) => f.to > at);
+      if (next && next.from <= at) {
+        if (!placed.has(next.el)) out.push({ el: next.el });
+        placed.add(next.el);
+        at = next.to;
+      } else {
+        const to = Math.min(end, next?.from ?? end);
+        out.push({ ...run, text: text.slice(at, to) });
+        at = to;
+      }
+    }
+    start = end;
+  }
+  return out;
 }
 
 /** The notes in a paragraph or table, in order. */

@@ -9,6 +9,8 @@
  * - A paragraph that's only a picture comes in as "[Image]" with its alt text.
  *   Every paragraph with pictures also carries their fingerprints, so a swapped
  *   picture counts as a change.
+ * - An equation comes in as one line of text, "E=mc^2". A paragraph that's only
+ *   an equation comes in as "[Equation] E=mc^2".
  * - Empty paragraphs, page breaks and hidden text are left out.
  * - Files with tracked changes are refused: which text counts isn't settled yet.
  */
@@ -23,6 +25,7 @@ export const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+export const M = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
 const V = 'urn:schemas-microsoft-com:vml';
 const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
 /** The most a part of the file may unpack to, so a tiny file can't unpack to gigabytes. */
@@ -37,8 +40,63 @@ export class DocxError extends Error {
 }
 
 export function readDocx(bytes: Uint8Array, makeId: () => string = newId): Doc {
-  return readUnits(unzipDocx(bytes)).units.flatMap((u) => (u.block ? [{ id: makeId(), ...u.block }] : []));
+  return toDoc(readUnits(unzipDocx(bytes)).units, makeId);
 }
+
+function toDoc(units: Unit[], makeId: () => string = newId): Doc {
+  return units.flatMap((u) => (u.block ? [{ id: makeId(), ...u.block }] : []));
+}
+
+/**
+ * Reads a new file of a paper that may have been saved before equations were
+ * read. Those have no equations in their text, and reading them all now would
+ * make each one look added, once by each person uploading. So equations the
+ * `earlier` file already had are read as they were then; new and changed ones
+ * are read as usual. `earlier` is only asked for when the file has equations.
+ */
+export async function readDocxLike(bytes: Uint8Array, content: Doc, earlier: () => Promise<Uint8Array | null>): Promise<Doc> {
+  const parts = unzipDocx(bytes);
+  const { units } = readUnits(parts);
+  const plain = readUnits(parts, false).units;
+  if (units.every((u, i) => textOf(u) === textOf(plain[i]))) return toDoc(units);
+  const file = await earlier();
+  if (!file) return toDoc(units);
+  const was = unzipDocx(file);
+  const saved = readUnitsAs(was, content.map((b) => b.runs.map((r) => r.text).join(''))).units;
+  // How many paragraphs with this text had an equation that wasn't read.
+  const unread = new Map<string, number>();
+  readUnits(was).units.forEach((u, i) => {
+    if (textOf(u) !== textOf(saved[i])) unread.set(textOf(u), (unread.get(textOf(u)) ?? 0) + 1);
+  });
+  return toDoc(
+    units.map((u, i) => {
+      const left = unread.get(textOf(u)) ?? 0;
+      if (left) unread.set(textOf(u), left - 1);
+      return left ? plain[i] : u;
+    }),
+  );
+}
+
+/**
+ * A version's file, read to match the text saved with it: each paragraph with
+ * its equations, or without if that's how it was saved.
+ */
+export function readUnitsAs(parts: Record<string, Uint8Array>, saved: string[]): ReturnType<typeof readUnits> {
+  const read = readUnits(parts);
+  const texts = read.units.map(textOf).filter(Boolean);
+  if (texts.length === saved.length && texts.every((t, i) => t === saved[i])) return read;
+  const plain = readUnits(parts, false).units;
+  let at = 0;
+  const units = read.units.map((u, i): Unit => {
+    const asRead = textOf(u) === saved[at] || textOf(u) === textOf(plain[i]);
+    const block = asRead || (plain[i].block && textOf(plain[i]) !== saved[at]) ? u.block : plain[i].block;
+    if (block) at++;
+    return { el: u.el, block };
+  });
+  return { ...read, units };
+}
+
+const textOf = (u: Unit) => u.block?.runs.map((r) => r.text).join('') ?? '';
 
 /**
  * One top-level piece of the document body, in order: a paragraph, a table,
@@ -51,7 +109,7 @@ export interface Unit {
   block: Omit<Block, 'id'> | null;
 }
 
-export function readUnits(parts: Record<string, Uint8Array>): { dom: Document; body: Element; units: Unit[] } {
+export function readUnits(parts: Record<string, Uint8Array>, equations = true): { dom: Document; body: Element; units: Unit[] } {
   const main = parts['word/document.xml'];
   if (!main) throw new DocxError('not-docx');
   const levels = headingLevels(parts['word/styles.xml']);
@@ -67,7 +125,7 @@ export function readUnits(parts: Record<string, Uint8Array>): { dom: Document; b
   let blocks = 0;
   let chars = 0;
   const units = children(body).map((el): Unit => {
-    let block = blockOf(el, levels, print);
+    let block = blockOf(el, levels, print, equations);
     if (block) block = { ...block, runs: normalizeRuns(block.runs) };
     if (!block?.runs.some((r) => r.text.trim())) return { el, block: null };
     chars += block.runs.reduce((n, r) => n + r.text.length, 0);
@@ -79,10 +137,10 @@ export function readUnits(parts: Record<string, Uint8Array>): { dom: Document; b
 
 type Print = (rId: string) => string | null;
 
-function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>, print: Print): Omit<Block, 'id'> | null {
+function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>, print: Print, equations: boolean): Omit<Block, 'id'> | null {
   if (el.namespaceURI !== W) return null;
-  if (el.localName === 'p') return paragraph(el, levels, print);
-  if (el.localName === 'tbl') return { type: 'paragraph', runs: [{ text: tableText(el) }] };
+  if (el.localName === 'p') return paragraph(el, levels, print, equations);
+  if (el.localName === 'tbl') return { type: 'paragraph', runs: [{ text: tableText(el, equations) }] };
   if (el.localName !== 'sdt' && el.localName !== 'customXml') return null;
   // A content control around paragraphs: one block for the lot.
   const inner: Omit<Block, 'id'>[] = [];
@@ -93,7 +151,7 @@ function blockOf(el: Element, levels: Map<string, 1 | 2 | 3>, print: Print): Omi
         if (content) walk(content);
       } else if (c.localName === 'customXml') walk(c);
       else {
-        const b = blockOf(c, levels, print);
+        const b = blockOf(c, levels, print, equations);
         if (b && b.runs.some((r) => r.text.trim())) inner.push(b);
       }
     }
@@ -189,17 +247,20 @@ export function headingLevels(stylesXml: Uint8Array | undefined): Map<string, 1 
   return out;
 }
 
-function paragraph(p: Element, levels: Map<string, 1 | 2 | 3>, print: Print): Omit<Block, 'id'> {
+function paragraph(p: Element, levels: Map<string, 1 | 2 | 3>, print: Print, equations: boolean): Omit<Block, 'id'> {
   const props = first(p, 'pPr');
   const level = levels.get(attr(first(props ?? p, 'pStyle'), 'val') ?? '');
   const runs: Run[] = [];
   let image = '';
+  let words = false;
   const prints: string[] = [];
 
   const walk = (el: Element) => {
     for (const c of children(el)) {
       if (c.namespaceURI !== W) {
-        // Pictures sit inside markup from other namespaces; anything else there has no text for us.
+        // Pictures sit inside markup from other namespaces; anything else there but equations has no text for us.
+        const text = equations && isEquation(c) ? equationText(c) : '';
+        if (text) runs.push({ text });
         continue;
       }
       switch (c.localName) {
@@ -241,6 +302,7 @@ function paragraph(p: Element, levels: Map<string, 1 | 2 | 3>, print: Print): Om
         }
       }
     }
+    if (text.trim()) words = true;
     if (text) runs.push({ text, ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}) });
   };
 
@@ -248,6 +310,7 @@ function paragraph(p: Element, levels: Map<string, 1 | 2 | 3>, print: Print): Om
   const pictures = prints.length ? { image: prints.join(',') } : {};
   if (!runs.some((r) => r.text.trim()) && image) return { type: 'paragraph', runs: [{ text: image === 'Image' ? '[Image]' : `[Image: ${image}]` }], ...pictures };
   if (!runs.some((r) => r.text.trim())) return { type: 'paragraph', runs: [] };
+  if (!words) return { type: 'paragraph', runs: [{ text: `[Equation] ${runs.map((r) => r.text).join('').trim()}` }], ...pictures };
   return level ? { type: 'heading', level, runs, ...pictures } : { type: 'paragraph', runs, ...pictures };
 }
 
@@ -307,16 +370,69 @@ function altText(drawing: Element): string {
   return (props?.getAttribute('descr') || props?.getAttribute('title') || '').trim();
 }
 
+/** An equation, or a line of them. Not the parts inside one. */
+export function isEquation(el: Element): boolean {
+  return el.namespaceURI === M && (el.localName === 'oMathPara' || (el.localName === 'oMath' && (el.parentNode as Element | null)?.localName !== 'oMathPara'));
+}
+
+/** An equation as one line of text: x^2, x_1, (a+b)/(c), √(x). Enough to read it, and to see that it changed. */
+export function equationText(el: Element): string {
+  const part = (name: string) => children(el).filter((c) => c.namespaceURI === M && c.localName === name).map(inside).join('');
+  const inside = (e: Element) => children(e).filter((c) => !c.localName?.endsWith('Pr')).map(equationText).join('');
+  const small = (s: string) => ([...s].length > 1 ? `(${s})` : s);
+  const sub = () => (part('sub') ? `_${small(part('sub'))}` : '');
+  const sup = () => (part('sup') ? `^${small(part('sup'))}` : '');
+  /** A sign set in the properties of a part of the equation; '' means it's hidden, null that Word's usual one is used. */
+  const sign = (name: string) => {
+    const props = children(el).find((c) => c.localName === `${el.localName}Pr`);
+    const e = props && children(props).find((c) => c.localName === name);
+    return e ? (e.getAttributeNS(M, 'val') ?? e.getAttribute('m:val') ?? '') : null;
+  };
+  switch (el.localName) {
+    case 't':
+      return el.textContent ?? '';
+    case 'f':
+      return `(${part('num')})/(${part('den')})`;
+    case 'sSub':
+    case 'sSup':
+    case 'sSubSup':
+      return `${part('e')}${sub()}${sup()}`;
+    case 'sPre':
+      return `${sub()}${sup()}${part('e')}`;
+    case 'rad':
+      return `${part('deg') ? `${small(part('deg'))}` : ''}√(${part('e')})`;
+    case 'nary':
+      return `${sign('chr') ?? '∫'}${sub()}${sup()} ${part('e')}`;
+    case 'd':
+      return `${sign('begChr') ?? '('}${children(el).filter((c) => c.localName === 'e').map(inside).join(sign('sepChr') ?? '|')}${sign('endChr') ?? ')'}`;
+    case 'm':
+      return `[${children(el).filter((c) => c.localName === 'mr').map((r) => children(r).map(inside).join(', ')).join('; ')}]`;
+    case 'limLow':
+    case 'limUpp':
+      return `${part('e')}${el.localName === 'limLow' ? '_' : '^'}${small(part('lim'))}`;
+    case 'acc':
+    case 'groupChr':
+      return `${part('e')}${sign('chr') ?? (el.localName === 'acc' ? '\u0302' : '\u23df')}`;
+    case 'oMathPara':
+      return children(el).filter((c) => c.localName === 'oMath').map(equationText).join(' ');
+    default:
+      return inside(el);
+  }
+}
+
 /** A table as one line: cells split by " | ", rows by " / ". */
-function tableText(tbl: Element): string {
+function tableText(tbl: Element, equations: boolean): string {
   const rows: string[] = [];
   for (const tr of children(tbl).filter((c) => c.localName === 'tr')) {
     const cells = children(tr)
       .filter((c) => c.localName === 'tc' || c.localName === 'sdt')
       .map((tc) => {
-        const ts = tc.getElementsByTagNameNS(W, 't');
+        const all = tc.getElementsByTagName('*');
         let s = '';
-        for (let i = 0; i < ts.length; i++) s += ts[i].textContent ?? '';
+        for (let i = 0; i < all.length; i++) {
+          if (all[i].namespaceURI === W && all[i].localName === 't') s += all[i].textContent ?? '';
+          else if (equations && isEquation(all[i])) s += equationText(all[i]);
+        }
         return s.trim();
       });
     rows.push(cells.join(' | '));
