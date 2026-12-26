@@ -27,6 +27,12 @@ export interface Block {
    * alt text) is the same.
    */
   image?: string;
+  /**
+   * A stamp that's new each time an upload changes the paragraph's footnotes
+   * or endnotes, whose text isn't in `runs`. None means they're as they were
+   * when the paragraph was first saved.
+   */
+  notes?: string;
 }
 
 export type Doc = Block[];
@@ -45,7 +51,7 @@ export function formatKey(block: Block): string {
   return `${block.type}${block.level ?? ''}|${runs.join(',')}${block.image ? `|${block.image}` : ''}`;
 }
 
-/** True when two blocks have the same text, type and formatting. */
+/** True when two blocks have the same text, type and formatting. Footnotes don't count: they merge on their own, beside the words. */
 export function sameBlock(a: Block, b: Block): boolean {
   return blockText(a) === blockText(b) && formatKey(a) === formatKey(b);
 }

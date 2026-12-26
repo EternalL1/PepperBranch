@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { storeMergedFile } from '@/lib/docx/merged';
+import { markNotes } from '@/lib/docx/write';
 import { DocxError, docxMessage, readDocxLike } from '@/lib/docx/read';
 import { getDraftView, getMyDraft } from '@/lib/data';
 import { createHash } from 'node:crypto';
@@ -111,8 +112,8 @@ export async function deleteDraft(projectId: string, documentId: string, draftId
   redirect(`/projects/${projectId}/${documentId}`);
 }
 
-/** What a reviewer reads when the draft was withdrawn while they had it open. */
-const TAKEN_BACK = 'The author took this draft back to keep writing. You can review it again once they resubmit it.';
+/** What a reviewer reads when the draft left review while they had it open. It's private to its author again, so which way it left can't be told. */
+const NOT_WAITING = 'This draft isn’t waiting for review anymore. It was already sent back, or its author took it back to keep writing.';
 
 /**
  * The owner returns a submitted draft with a note on what to change. `seen` is
@@ -124,17 +125,18 @@ export async function sendBackDraft(projectId: string, documentId: string, draft
   if (!n) return { error: 'Say what to change first.' };
   if (n.length > 500) return { error: 'Keep the note under 500 characters.' };
   const supabase = await createClient();
-  const { data: draft, error: readError } = await supabase.from('drafts').select('head_version_id').eq('id', draftId).maybeSingle();
+  const { data: draft, error: readError } = await supabase.from('drafts').select('head_version_id, status').eq('id', draftId).maybeSingle();
   if (readError) {
     console.error('Send back failed:', readError.message);
     return { error: 'The draft couldn’t be sent back. Reload the page and try again.' };
   }
-  if (!draft) return { error: TAKEN_BACK };
+  if (!draft) return { error: NOT_WAITING };
+  if (draft.status === 'merged') return { error: 'This draft is already merged into the main document, so it can’t be sent back.' };
   if (draft.head_version_id !== seen) return { error: 'The author changed this draft after you opened it. Reload the page to read the newest text, then send it back if it still needs changes.' };
   const { error } = await supabase.rpc('send_back_draft', { p_draft: draftId, p_note: n });
   if (error) {
     console.error('Send back failed:', error.message);
-    return { error: error.code === '22023' ? TAKEN_BACK : 'The draft couldn’t be sent back. Reload the page and try again.' };
+    return { error: error.code === '22023' ? NOT_WAITING : 'The draft couldn’t be sent back. Reload the page and try again.' };
   }
   // It's private to its author again, so there's no draft page to stay on.
   revalidatePath(`/projects/${projectId}/${documentId}`);
@@ -151,7 +153,7 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
   const supabase = await createClient();
   for (let attempt = 0; attempt < 3; attempt++) {
     const view = await getDraftView(projectId, documentId, draftId);
-    if (!view) return { error: seen ? TAKEN_BACK : 'This draft couldn’t be found.' };
+    if (!view) return { error: seen ? NOT_WAITING : 'This draft couldn’t be found.' };
     if (!view.draft.mine && view.draft.version !== seen) return { error: 'The author changed this draft after you opened it. Reload the page to read the newest text, then merge.' };
     const preview = previewMerge(view.base.content, view.ours, view.main.content);
     if (!preview.merged) {
@@ -314,7 +316,7 @@ export async function checkGoogleDoc(projectId: string, documentId: string, draf
   let doc;
   try {
     const supabase = await createClient();
-    doc = matchIds(found.draft.content, await readDocxLike(await exportGoogleDoc(supabase, copy.file), found.draft.content, () => draftFile(supabase, found)));
+    doc = await readIntoDraft(supabase, found, await exportGoogleDoc(supabase, copy.file));
   } catch (e) {
     if (e instanceof DocxError) return { changed: true };
     if (!(e instanceof GoogleError)) throw e;
@@ -339,6 +341,13 @@ async function draftFile(supabase: Awaited<ReturnType<typeof createClient>>, fou
   const { data: version } = await supabase.from('versions').select('file').eq('id', found.draft.file.download).maybeSingle();
   const { data } = version?.file ? await supabase.storage.from('files').download(version.file as string) : { data: null };
   return data && new Uint8Array(await data.arrayBuffer());
+}
+
+/** A new file of the draft as text, matched to the draft's paragraphs, with the ones whose footnotes changed marked. */
+async function readIntoDraft(supabase: Awaited<ReturnType<typeof createClient>>, found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>, bytes: Uint8Array): Promise<Doc> {
+  const before = { bytes: await draftFile(supabase, found), content: found.draft.content };
+  const content = matchIds(before.content, await readDocxLike(bytes, before.content, async () => before.bytes));
+  return markNotes(before, { bytes, content });
 }
 
 /** Reads a stored Word file into the draft as its next version. A file that isn't saved is removed again. */
@@ -366,7 +375,7 @@ async function tryDraftFile(
   if (found.draft.status !== 'open' && found.draft.status !== 'sent_back') return { error: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' };
   let doc;
   try {
-    doc = matchIds(found.draft.content, await readDocxLike(bytes, found.draft.content, () => draftFile(supabase, found)));
+    doc = await readIntoDraft(supabase, found, bytes);
   } catch (e) {
     if (!(e instanceof DocxError)) throw e;
     return { error: docxMessage(name, e) };
@@ -389,5 +398,5 @@ async function tryDraftFile(
 }
 
 function sameText(before: Doc, after: Doc) {
-  return after.length === before.length && after.every((b, i) => b.id === before[i].id && sameBlock(b, before[i]));
+  return after.length === before.length && after.every((b, i) => b.id === before[i].id && sameBlock(b, before[i]) && b.notes === before[i].notes);
 }

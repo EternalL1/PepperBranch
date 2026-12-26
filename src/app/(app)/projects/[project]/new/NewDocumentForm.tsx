@@ -47,7 +47,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
     setFile(f);
     setFileError('');
     if (!title.trim()) {
-      setTitle(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+      setTitle(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 200));
       setTitleError(false);
     }
   }
@@ -203,6 +203,7 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
           type="text"
           placeholder="Survey paper"
           autoComplete="off"
+          maxLength={200}
           value={title}
           aria-invalid={titleError || undefined}
           aria-describedby={titleError ? 'title-error' : undefined}

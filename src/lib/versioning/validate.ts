@@ -36,6 +36,10 @@ export function parseDoc(input: unknown): Doc | null {
       if (typeof b.image !== 'string' || !/^[0-9a-f]{8}(,[0-9a-f]{8}){0,49}$/.test(b.image)) return null;
       block.image = b.image;
     }
+    if (b.notes !== undefined) {
+      if (typeof b.notes !== 'string' || !/^[0-9a-f]{8}$/.test(b.notes)) return null;
+      block.notes = b.notes;
+    }
     doc.push(block);
   }
   return doc;
