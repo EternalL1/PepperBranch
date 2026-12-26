@@ -201,3 +201,81 @@ describe('a swapped picture', () => {
     expect(strFromU8(parts[`word/${path}`])).toBe('NEW');
   });
 });
+
+describe('footnotes and endnotes', () => {
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const ref = (id: number) => `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${id}"/></w:r>`;
+  /** A file whose footnotes have these texts, with ids from 1, like Word's. */
+  function noted(body: string, notes: string[], noteRels = '') {
+    const parts = unzipSync(file(body, { rels: `<Relationship Id="rId5" Type="${REL}/footnotes" Target="footnotes.xml"/>` }));
+    const line = '<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>';
+    parts['word/footnotes.xml'] = strToU8(`<w:footnotes ${NS}>${line}${notes.map((t, i) => `<w:footnote w:id="${i + 1}">${p(t.startsWith('<') ? t : r(t))}</w:footnote>`).join('')}</w:footnotes>`);
+    if (noteRels) parts['word/_rels/footnotes.xml.rels'] = strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${noteRels}</Relationships>`);
+    return zipSync(parts);
+  }
+  /** The document's text with each footnote's text in brackets where its number is. */
+  function withNotes(bytes: Uint8Array) {
+    const parts = unzipSync(bytes);
+    const text = (xml: string) => [...xml.matchAll(/<w:t[ >][^<]*?>?([^<>]*)<\/w:t>/g)].map((m) => m[1]).join('');
+    const notes = new Map([...strFromU8(parts['word/footnotes.xml'] ?? new Uint8Array()).matchAll(/<w:footnote [^>]*w:id="(-?\d+)"[^>]*>(.*?)<\/w:footnote>/g)].map((m) => [m[1], text(m[2])]));
+    const xml = strFromU8(parts['word/document.xml']).replace(/<w:footnoteReference [^>]*w:id="(\d+)"[^>]*\/>/g, (_, id) => `<w:t>[${notes.get(id) ?? 'MISSING'}]</w:t>`);
+    return [...xml.matchAll(/<w:p[ >].*?<\/w:p>/g)].map((m) => text(m[0])).filter(Boolean);
+  }
+  function mergeFiles(start: Uint8Array, draft: Uint8Array, main: Uint8Array, combined?: string) {
+    const base = version(start);
+    const ours = version(draft, base.content);
+    const theirs = version(main, base.content);
+    const result = merge(base.content, ours.content, theirs.content);
+    const doc = resolve(result, new Map(combined ? [[result.conflicts[0].id, { combined }]] : [])).doc!;
+    return buildDocx(theirs, [ours, base], doc, base)!;
+  }
+  const START = p(r('Rain falls in spring.') + ref(1)) + p(r('The tank fills.')) + p(r('It ends.'));
+
+  it('keeps the footnotes of a paragraph the draft edited, and brings new ones', () => {
+    const draft = noted(p(r('Rain falls in late spring.') + ref(1)) + p(r('The tank fills up.') + ref(2)) + p(r('It ends.')), ['Smith 2020', 'Jones 2021']);
+    const main = noted(START.replace('It ends.', 'The end.') + p(r('Thanks.') + ref(2)), ['Smith 2020', 'Lee 2019']);
+    const out = mergeFiles(noted(START, ['Smith 2020']), draft, main);
+    expect(withNotes(out)).toEqual(['Rain falls in late spring.[Smith 2020]', 'The tank fills up.[Jones 2021]', 'The end.', 'Thanks.[Lee 2019]']);
+    // This file has no style for the number, so it's made superscript directly.
+    expect(documentXml(out)).toContain('<w:vertAlign w:val="superscript"/>');
+  });
+
+  it('starts a footnote list when the main file has none', () => {
+    const plain = p(r('Rain falls.')) + p(r('It ends.'));
+    const out = mergeFiles(file(plain), noted(p(r('Rain falls often.') + ref(1)) + p(r('It ends.')), ['Smith 2020']), file(plain.replace('It ends.', 'The end.')));
+    expect(withNotes(out)).toEqual(['Rain falls often.[Smith 2020]', 'The end.']);
+    const parts = unzipSync(out);
+    expect(strFromU8(parts['word/footnotes.xml'])).toContain('w:type="separator"');
+    expect(strFromU8(parts['word/_rels/document.xml.rels'])).toContain('Target="footnotes.xml"');
+    expect(strFromU8(parts['[Content_Types].xml'])).toContain('PartName="/word/footnotes.xml"');
+  });
+
+  it('merges footnotes changed on one side of a paragraph whose words the other side kept or changed', () => {
+    const start = noted(p(r('Rain falls. It pours.') + ref(1)) + p(r('Other.')), ['Ibid.']);
+    // The draft only adds a footnote, in the middle; the main document changes another paragraph.
+    const added = noted(p(r('Rain falls.') + ref(1) + r(' It pours.') + ref(2)) + p(r('Other.')), ['Smith 2020', 'Ibid.']);
+    expect(withNotes(mergeFiles(start, added, noted(p(r('Rain falls. It pours.') + ref(1)) + p(r('Another.')), ['Ibid.'])))).toEqual(['Rain falls.[Smith 2020] It pours.[Ibid.]', 'Another.']);
+    // The draft edits the words; the main document adds a second "Ibid.".
+    const words = noted(p(r('Rain falls. It really pours.') + ref(1)) + p(r('Other.')), ['Ibid.']);
+    const twice = noted(p(r('Rain falls.') + ref(1) + r(' It pours.') + ref(2)) + p(r('Other.')), ['Ibid.', 'Ibid.']);
+    expect(withNotes(mergeFiles(start, words, twice))[0].match(/Ibid/g)).toHaveLength(2);
+    // The draft removes it.
+    expect(withNotes(mergeFiles(start, noted(p(r('Rain falls. It pours.')) + p(r('Other.')), []), noted(p(r('Rain falls. It pours.') + ref(1)) + p(r('Another.')), ['Ibid.'])))).toEqual(['Rain falls. It pours.', 'Another.']);
+  });
+
+  it('keeps both sides’ footnotes in a combined paragraph', () => {
+    const start = noted(p(r('Rain falls in spring. The tank fills.') + ref(1)), ['Smith 2020']);
+    const draft = noted(p(r('Rain falls in May.') + ref(1) + r(' The tank fills.') + ref(2)), ['Jones 2021', 'Smith 2020']);
+    const main = noted(p(r('Rain falls in spring. The big tank fills.') + ref(1)), ['Smith 2020']);
+    expect(withNotes(mergeFiles(start, draft, main, 'Rain falls in May. The big tank fills.'))).toEqual(['Rain falls in May.[Jones 2021] The big tank fills.[Smith 2020]']);
+  });
+
+  it('brings a link inside a footnote', () => {
+    const link = `<w:hyperlink r:id="rId1">${r('example.edu')}</w:hyperlink>`;
+    const draft = noted(START.replace('Rain falls', 'Snow falls'), [link], `<Relationship Id="rId1" Type="${REL}/hyperlink" Target="https://example.edu/snow" TargetMode="External"/>`);
+    const parts = unzipSync(mergeFiles(noted(START, ['Smith 2020']), draft, noted(START.replace('It ends.', 'The end.'), ['Smith 2020'])));
+    const rels = strFromU8(parts['word/_rels/footnotes.xml.rels']);
+    const id = /Id="([^"]+)"[^>]*example\.edu\/snow/.exec(rels)![1];
+    expect(strFromU8(parts['word/footnotes.xml'])).toContain(`r:id="${id}"`);
+  });
+});

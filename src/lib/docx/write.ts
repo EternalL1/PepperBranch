@@ -11,6 +11,8 @@
  * - A paragraph with new text (one combined on Settle conflicts) keeps the
  *   look of the paragraph it replaces, with the new words in it.
  * - Empty paragraphs and page breaks in the main file stay where they were.
+ * - Footnotes and endnotes come along with their paragraph. One that either
+ *   side added, reworded or removed since the draft started is merged too.
  *
  * Returns null when there's no safe way to build one: the files don't match
  * their versions' text, or a table was given new words, which it can't take.
@@ -27,7 +29,8 @@ const CT = 'http://schemas.openxmlformats.org/package/2006/content-types';
 const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const XML = 'http://www.w3.org/XML/1998/namespace';
 const IMAGE = `${R}/image`;
-const DOC_RELS = 'word/_rels/document.xml.rels';
+const DOC = 'word/document.xml';
+const DOC_RELS = relsOf(DOC);
 const IMAGE_TYPES: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -55,6 +58,20 @@ interface Opened {
   pieces: { el: Element; id: string | null }[];
   byId: Map<string, { el: Element; block: Block }>;
   levels: Map<string, 1 | 2 | 3>;
+  /** The file's footnotes and endnotes, once looked at; null if it has none. */
+  notes: Map<NoteKind, NotesPart | null>;
+}
+
+type NoteKind = 'footnote' | 'endnote';
+type NotesPart = { path: string; dom: Document };
+
+/** A footnote or endnote in a paragraph. */
+interface Note {
+  /** Its kind and text, numbered when repeated ("Ibid."), so it can be found in another file. */
+  key: string;
+  /** The paragraph's text up to it. */
+  before: string;
+  ref: Element;
 }
 
 /** Opens a version's file and pairs its pieces with the version's blocks; null if they don't line up. */
@@ -81,14 +98,19 @@ function open(source: Source): Opened | null {
     pieces.push({ el: u.el, id: block.id });
   }
   if (i !== source.content.length) return null;
-  return { parts, dom: read.dom, body: read.body, pieces, byId, levels: headingLevels(parts['word/styles.xml']) };
+  return { parts, dom: read.dom, body: read.body, pieces, byId, levels: headingLevels(parts['word/styles.xml']), notes: new Map() };
 }
 
-export function buildDocx(main: Source, others: Source[], merged: Doc): Uint8Array | null {
+/**
+ * `others` are the draft's files, newest first, and `start` the version it
+ * started from (which may also be one of them).
+ */
+export function buildDocx(main: Source, others: Source[], merged: Doc, start?: Source): Uint8Array | null {
   const base = open(main);
   if (!base) return null;
-  const sources = others.map(open).filter((s): s is Opened => !!s);
-  const out = new Writer(base);
+  const opened = new Map([...others, ...(start ? [start] : [])].map((s) => [s, open(s)]));
+  const sources = others.map((s) => opened.get(s)).filter((s): s is Opened => !!s);
+  const out = new Writer(base, (start && opened.get(start)) ?? undefined);
 
   // Empty paragraphs, page breaks and the like stay after the paragraph they followed.
   // If that paragraph is gone, they follow the one before it.
@@ -123,15 +145,18 @@ export function buildDocx(main: Source, others: Source[], merged: Doc): Uint8Arr
 }
 
 class Writer {
-  private rels: Document;
+  /** Each part's relationships, by the part's path. */
+  private rels = new Map<string, Document>();
   private types: Document;
   private styleIds = new Set<string>();
   private numIds = new Set<string>();
   private relocated = new Map<Opened, Map<string, string | null>>();
   private n = 0;
 
-  constructor(private base: Opened) {
-    this.rels = parse(base.parts[DOC_RELS] ?? strToU8(`<Relationships xmlns="${PKG}"/>`));
+  constructor(
+    private base: Opened,
+    private start: Opened | undefined,
+  ) {
     this.types = parse(base.parts['[Content_Types].xml'] ?? strToU8(`<Types xmlns="${CT}"/>`));
     const styles = base.parts['word/styles.xml'];
     if (styles) for (const s of each(parse(styles), W, 'style')) this.styleIds.add(attr(s, 'styleId') ?? '');
@@ -142,10 +167,20 @@ class Writer {
   /** Null if the text is new and belongs in a table or content control, which can't take it. */
   pieceFor(block: Block, sources: Opened[]): Element | null {
     const inMain = this.base.byId.get(block.id);
-    if (inMain && sameBlock(inMain.block, block)) return inMain.el;
+    const inDraft = sources[0]?.byId.get(block.id);
+    if (inMain && sameBlock(inMain.block, block)) {
+      // The draft may have changed only a footnote here.
+      if (inDraft && sameBlock(inDraft.block, block)) this.mergeNotes(inMain.el, block.id, sources[0], inDraft.el);
+      return inMain.el;
+    }
     for (const s of sources) {
       const found = s.byId.get(block.id);
-      if (found && sameBlock(found.block, block)) return this.bring(s, found.el);
+      if (!found || !sameBlock(found.block, block)) continue;
+      const el = this.bring(s, found.el);
+      // The main document may have changed only a footnote here. If it changed the words too, you chose the draft's side.
+      const was = this.start?.byId.get(block.id);
+      if (inMain && (!was || sameBlock(inMain.block, was.block))) this.mergeNotes(el, block.id, this.base, inMain.el);
+      return el;
     }
     // New text: keep the look of the paragraph it replaces.
     let like: Element | undefined = inMain?.el;
@@ -159,24 +194,41 @@ class Writer {
       }
     }
     if (like && like.localName !== 'p') return null;
-    return this.rewrite(like ?? this.base.dom.createElementNS(W, 'w:p'), block);
+    const el = this.rewrite(like ?? this.base.dom.createElementNS(W, 'w:p'), block);
+    if (inMain && inDraft) this.mergeNotes(el, block.id, sources[0], inDraft.el);
+    return el;
   }
 
-  /** A piece from another file, made to fit this one. */
-  private bring(from: Opened, el: Element): Element {
-    const copy = this.base.dom.importNode(el, true) as Element;
+  /** A piece from another file, made to fit this one. `part` is where it's from and going, if not the document itself. */
+  private bring(from: Opened, el: Element, part = { from: DOC, to: DOC, dom: this.base.dom }): Element {
+    const copy = part.dom.importNode(el, true) as Element;
     const all = [copy, ...each(copy)];
     for (const e of all) {
       if (!e.parentNode && e !== copy) continue;
       if (e.namespaceURI === W) {
-        // Comments, bookmarks and notes belong to the other file.
+        // Comments and bookmarks belong to the other file.
         if (['commentRangeStart', 'commentRangeEnd', 'bookmarkStart', 'bookmarkEnd', 'proofErr', 'permStart', 'permEnd'].includes(e.localName ?? '')) {
           e.parentNode?.removeChild(e);
           continue;
         }
-        if (['commentReference', 'footnoteReference', 'endnoteReference'].includes(e.localName ?? '')) {
+        if (e.localName === 'commentReference') {
           drop(runOf(e));
           continue;
+        }
+        const kind = noteKind(e);
+        if (kind) {
+          const id = this.copyNote(from, kind, attr(e, 'id'));
+          const run = runOf(e);
+          if (!id) {
+            drop(run?.parentNode ? run : e);
+            continue;
+          }
+          e.setAttributeNS(W, 'w:id', id);
+          if (run) raise(run);
+        }
+        if (e.localName === 'footnoteRef' || e.localName === 'endnoteRef') {
+          const run = runOf(e);
+          if (run) raise(run);
         }
         if (['pStyle', 'rStyle', 'tblStyle'].includes(e.localName ?? '') && !this.styleIds.has(attr(e, 'val') ?? '')) {
           e.parentNode?.removeChild(e);
@@ -196,7 +248,7 @@ class Writer {
         if (a.namespaceURI === R) refs.push({ name: a.name, value: a.value });
       }
       for (const ref of refs) {
-        const id = this.relocate(from, ref.value);
+        const id = this.relocate(from, ref.value, part);
         if (id) e.setAttributeNS(R, ref.name, id);
         else drop(runOf(e) ?? e);
       }
@@ -204,20 +256,72 @@ class Writer {
     return copy;
   }
 
+  /** Copies one of the other file's notes into this file. Returns its new id, or null if it's not there. */
+  private copyNote(from: Opened, kind: NoteKind, id: string | null): string | null {
+    const source = notesOf(from, kind);
+    const note = source && findNote(source, kind, id);
+    if (!note) return null;
+    let own = notesOf(this.base, kind);
+    if (!own) {
+      // This file has no notes yet: start its list with the other file's separator lines.
+      own = { path: `word/${kind}s.xml`, dom: parse(from.parts[source.path]) };
+      for (const n of each(own.dom, W, kind)) if (!isSeparator(n)) drop(n);
+      this.base.notes.set(kind, own);
+      this.addRel(DOC, `${R}/${kind}s`, `${kind}s.xml`, false);
+      const type = this.types.createElementNS(CT, 'Override');
+      type.setAttribute('PartName', `/${own.path}`);
+      type.setAttribute('ContentType', `application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}s+xml`);
+      this.types.documentElement!.appendChild(type);
+    }
+    const next = String(Math.max(0, ...each(own.dom, W, kind).map((n) => Number(attr(n, 'id')) || 0)) + 1);
+    const copy = this.bring(from, note, { from: source.path, to: own.path, dom: own.dom });
+    copy.setAttributeNS(W, 'w:id', next);
+    own.dom.documentElement!.appendChild(copy);
+    return next;
+  }
+
+  /**
+   * Brings a paragraph's notes in line with the other side's: adds the ones
+   * the other side added since the draft started, and takes out the ones it
+   * removed. A reworded note is one of each.
+   */
+  private mergeNotes(el: Element, id: string, other: Opened, otherEl: Element) {
+    const was = this.start?.byId.get(id);
+    const before = new Set(was ? notesIn(this.start!, was.el).map((n) => n.key) : []);
+    const theirs = notesIn(other, otherEl);
+    const mine = notesIn(this.base, el);
+    const has = (notes: Note[], key: string) => notes.some((n) => n.key === key);
+    for (const n of theirs) {
+      if (before.has(n.key) || has(mine, n.key)) continue;
+      const run = noteRun(n.ref);
+      if (!run) continue;
+      const copy = other === this.base ? run : this.bring(other, run);
+      if (children(copy).some(noteKind)) insertAt(el, n.before, copy);
+    }
+    for (const n of mine) {
+      if (!before.has(n.key) || has(theirs, n.key)) continue;
+      const run = runOf(n.ref);
+      drop(n.ref);
+      if (run && !children(run).some((c) => c.localName !== 'rPr')) drop(run);
+    }
+  }
+
   /** Copies one of the other file's relationships (a link, or a picture and its image) into this file. */
-  private relocate(from: Opened, id: string): string | null {
+  private relocate(from: Opened, id: string, part: { from: string; to: string }): string | null {
     let known = this.relocated.get(from);
     if (!known) this.relocated.set(from, (known = new Map()));
-    if (known.has(id)) return known.get(id)!;
+    const key = `${part.from} ${id}`;
+    if (known.has(key)) return known.get(key)!;
     let result: string | null = null;
-    const rel = from.parts[DOC_RELS] && each(parse(from.parts[DOC_RELS]), PKG, 'Relationship').find((r) => r.getAttribute('Id') === id);
+    const rels = from.parts[relsOf(part.from)];
+    const rel = rels && each(parse(rels), PKG, 'Relationship').find((r) => r.getAttribute('Id') === id);
     if (rel) {
       const type = rel.getAttribute('Type') ?? '';
       const target = rel.getAttribute('Target') ?? '';
       if (rel.getAttribute('TargetMode') === 'External') {
-        result = this.addRel(type, target, true);
+        result = this.addRel(part.to, type, target, true);
       } else if (type === IMAGE) {
-        const bytes = from.parts[resolve('word', target)];
+        const bytes = from.parts[resolve(folderOf(part.from), target)];
         const ext = (/\.([a-z0-9]+)$/i.exec(target)?.[1] ?? '').toLowerCase();
         if (bytes && IMAGE_TYPES[ext]) {
           let name: string;
@@ -225,26 +329,27 @@ class Writer {
           while (this.base.parts[`word/${name}`]);
           this.base.parts[`word/${name}`] = bytes;
           this.ensureType(ext);
-          result = this.addRel(type, name, false);
+          result = this.addRel(part.to, type, folderOf(part.to) === 'word' ? name : `/word/${name}`, false);
         }
       }
     }
-    known.set(id, result);
+    known.set(key, result);
     return result;
   }
 
-  private addRel(type: string, target: string, external: boolean): string {
-    const root = this.rels.documentElement!;
-    const taken = new Set(each(this.rels, PKG, 'Relationship').map((r) => r.getAttribute('Id')));
+  private addRel(part: string, type: string, target: string, external: boolean): string {
+    let rels = this.rels.get(part);
+    if (!rels) this.rels.set(part, (rels = parse(this.base.parts[relsOf(part)] ?? strToU8(`<Relationships xmlns="${PKG}"/>`))));
+    const taken = new Set(each(rels, PKG, 'Relationship').map((r) => r.getAttribute('Id')));
     let id: string;
     do id = `rIdPb${++this.n}`;
     while (taken.has(id));
-    const rel = this.rels.createElementNS(PKG, 'Relationship');
+    const rel = rels.createElementNS(PKG, 'Relationship');
     rel.setAttribute('Id', id);
     rel.setAttribute('Type', type);
     rel.setAttribute('Target', target);
     if (external) rel.setAttribute('TargetMode', 'External');
-    root.appendChild(rel);
+    rels.documentElement!.appendChild(rel);
     return id;
   }
 
@@ -257,12 +362,13 @@ class Writer {
     this.types.documentElement!.appendChild(d);
   }
 
-  /** The paragraph with new words, keeping its paragraph settings and the look of its first run. */
+  /** The paragraph with new words, keeping its paragraph settings, its notes and the look of its first run. */
   private rewrite(p: Element, block: Block): Element {
     const dom = this.base.dom;
     const pPr = first(p, 'pPr');
     const firstRun = p.getElementsByTagNameNS(W, 'r')[0];
     const look = firstRun && first(firstRun, 'rPr');
+    const notes = notesIn(this.base, p).map((n) => ({ before: n.before, run: noteRun(n.ref) }));
     for (const c of children(p)) if (c !== pPr) p.removeChild(c);
 
     // Heading or not, as the merged text says.
@@ -278,6 +384,7 @@ class Writer {
       }
     }
     for (const run of block.runs) p.appendChild(this.run(run, look));
+    for (const n of notes) if (n.run) insertAt(p, n.before, n.run);
     return p;
   }
 
@@ -311,8 +418,9 @@ class Writer {
 
   finish(): Uint8Array {
     const parts = this.base.parts;
-    parts['word/document.xml'] = xmlBytes(this.base.dom);
-    parts[DOC_RELS] = xmlBytes(this.rels);
+    parts[DOC] = xmlBytes(this.base.dom);
+    for (const notes of this.base.notes.values()) if (notes) parts[notes.path] = xmlBytes(notes.dom);
+    for (const [part, rels] of this.rels) parts[relsOf(part)] = xmlBytes(rels);
     parts['[Content_Types].xml'] = xmlBytes(this.types);
     return zipSync(parts, { level: 6 });
   }
@@ -333,6 +441,148 @@ function runOf(el: Element): Element | null {
 
 function drop(el: Element | null) {
   el?.parentNode?.removeChild(el);
+}
+
+function noteKind(el: Element): NoteKind | null {
+  if (el.namespaceURI !== W) return null;
+  return el.localName === 'footnoteReference' ? 'footnote' : el.localName === 'endnoteReference' ? 'endnote' : null;
+}
+
+/** The line Word draws above the notes is kept as a note too. */
+function isSeparator(note: Element): boolean {
+  return !['normal', null].includes(attr(note, 'type'));
+}
+
+function notesOf(file: Opened, kind: NoteKind): NotesPart | null {
+  let part = file.notes.get(kind);
+  if (part === undefined) {
+    const rels = file.parts[DOC_RELS];
+    const rel = rels && each(parse(rels), PKG, 'Relationship').find((r) => r.getAttribute('Type')?.endsWith(`/${kind}s`));
+    const path = rel ? resolve('word', rel.getAttribute('Target') ?? '') : '';
+    part = file.parts[path] ? { path, dom: parse(file.parts[path]) } : null;
+    file.notes.set(kind, part);
+  }
+  return part;
+}
+
+function findNote(part: NotesPart, kind: NoteKind, id: string | null): Element | undefined {
+  return each(part.dom, W, kind).find((n) => attr(n, 'id') === id && !isSeparator(n));
+}
+
+/** The text a run's child stands for, as readDocx reads it. */
+function charsOf(el: Element): string {
+  if (el.namespaceURI !== W || (el.parentNode as Element | null)?.localName !== 'r') return '';
+  if (el.localName === 't') return el.textContent ?? '';
+  if (el.localName === 'tab') return '\t';
+  if (el.localName === 'noBreakHyphen') return '-';
+  return el.localName === 'br' && attr(el, 'type') !== 'page' ? ' ' : '';
+}
+
+/** The notes in a paragraph or table, in order. */
+function notesIn(file: Opened, el: Element): Note[] {
+  const out: Note[] = [];
+  const seen = new Map<string, number>();
+  let before = '';
+  for (const e of each(el)) {
+    const kind = noteKind(e);
+    if (!kind) {
+      before += charsOf(e);
+      continue;
+    }
+    const part = notesOf(file, kind);
+    const note = part && findNote(part, kind, attr(e, 'id'));
+    if (!note) continue;
+    const text = `${kind} ${each(note, W, 't').map((t) => t.textContent ?? '').join('').trim()}`;
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    out.push({ key: `${text} ${n}`, before, ref: e });
+  }
+  return out;
+}
+
+/** A copy of the run a note's number is in, with only the number in it. */
+function noteRun(ref: Element): Element | null {
+  const run = runOf(ref);
+  if (!run) return null;
+  const at = children(run).indexOf(ref);
+  const copy = run.cloneNode(true) as Element;
+  children(copy).forEach((c, i) => {
+    if (i !== at && c.localName !== 'rPr') copy.removeChild(c);
+  });
+  return copy;
+}
+
+/** Makes a note's number superscript if the style that did so isn't in this file. */
+function raise(run: Element) {
+  const props = first(run, 'rPr') ?? (run.insertBefore(run.ownerDocument!.createElementNS(W, 'w:rPr'), run.firstChild) as Element);
+  if (first(props, 'rStyle') || first(props, 'vertAlign')) return;
+  const el = run.ownerDocument!.createElementNS(W, 'w:vertAlign');
+  el.setAttributeNS(W, 'w:val', 'superscript');
+  props.insertBefore(el, children(props).find((c) => ['rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish'].includes(c.localName ?? '')) ?? null);
+}
+
+/** Puts a note's run into a paragraph after the words it followed, or at the end if those are gone. */
+function insertAt(el: Element, before: string, note: Element) {
+  const pieces = each(el).filter((e) => charsOf(e));
+  const at = placeOf(pieces.map(charsOf).join(''), before);
+  let end = 0;
+  for (const piece of pieces) {
+    const start = end;
+    end += charsOf(piece).length;
+    if (at > end || (at === 0 && before)) continue;
+    const run = runOf(piece)!;
+    if (at === 0) {
+      run.parentNode!.insertBefore(note, run);
+      return;
+    }
+    // Split the run where the note goes: what's left of this text, and everything after it, moves to a second run.
+    const rest: Element[] = children(run).slice(children(run).indexOf(piece) + 1);
+    if (at < end) {
+      const tail = piece.cloneNode(true) as Element;
+      tail.textContent = piece.textContent!.slice(at - start);
+      piece.textContent = piece.textContent!.slice(0, at - start);
+      for (const t of [piece, tail]) t.setAttributeNS(XML, 'xml:space', 'preserve');
+      rest.unshift(tail);
+    }
+    if (rest.length && !noteKind(rest[0])) {
+      const second = run.cloneNode(false) as Element;
+      const props = first(run, 'rPr');
+      if (props) second.appendChild(props.cloneNode(true));
+      for (const c of rest) second.appendChild(c);
+      run.parentNode!.insertBefore(second, run.nextSibling);
+    }
+    // After any notes already there, so several in one place keep their order.
+    let next = run.nextSibling;
+    while (next && next.nodeType === 1 && children(next as Element).some(noteKind)) next = next.nextSibling;
+    run.parentNode!.insertBefore(note, next);
+    return;
+  }
+  (el.localName === 'p' ? el : (each(el, W, 'p').at(-1) ?? el)).appendChild(note);
+}
+
+/** Where in `text` a note that followed `before` goes: after the longest ending of `before` still there. */
+function placeOf(text: string, before: string): number {
+  if (!before) return 0;
+  if (text.startsWith(before)) return before.length;
+  for (let n = Math.min(before.length, 60); n > 0; n--) {
+    const words = before.slice(-n);
+    // A few letters could be from any word; a full stop or comma is still a good place.
+    if (n < 4 && /[\p{L}\p{N}\s]/u.test(words)) continue;
+    let best = -1;
+    for (let i = text.indexOf(words); i >= 0; i = text.indexOf(words, i + 1)) {
+      if (best < 0 || Math.abs(i + n - before.length) < Math.abs(best - before.length)) best = i + n;
+    }
+    if (best >= 0) return best;
+  }
+  return text.length;
+}
+
+function folderOf(path: string): string {
+  return path.slice(0, path.lastIndexOf('/'));
+}
+
+function relsOf(part: string): string {
+  return `${folderOf(part)}/_rels/${part.slice(part.lastIndexOf('/') + 1)}.rels`;
 }
 
 /** A relationship target, from the folder its part is in. */

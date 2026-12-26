@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getMyDraft } from '@/lib/data';
-import { GoogleError, createGoogleDoc, googleDocUrl, hasGoogle } from '@/lib/google';
+import { GoogleError, createGoogleDoc, googleDocUrl, hasGoogle, isGoogleDocGone } from '@/lib/google';
 import { createClient } from '@/lib/supabase/server';
 
 /**
  * Opens your draft in Google Docs. The first time, and whenever the draft
  * changed some other way since, it copies the draft's Word file into your
- * Drive as a Google Doc; after that it opens the same copy.
+ * Drive as a Google Doc; after that it opens the same copy. If you deleted
+ * that copy, it makes a new one.
  *
  * A form posts here, so it opens in a new tab and only this site can start it.
  */
@@ -22,9 +23,18 @@ export async function POST(request: NextRequest) {
   const { draft: d, document } = found;
   if (d.status !== 'open' && d.status !== 'sent_back') return back('locked');
   if (!d.file) return back('no-file');
-  if (d.google?.current) return NextResponse.redirect(googleDocUrl(d.google.file), 303);
-
   const supabase = await createClient();
+  if (d.google?.current) {
+    try {
+      if (!(await isGoogleDocGone(supabase, d.google.file))) return NextResponse.redirect(googleDocUrl(d.google.file), 303);
+    } catch (e) {
+      if (!(e instanceof GoogleError)) throw e;
+      // Google didn't answer us, but the copy may well open for you.
+      if (e.problem === 'failed') return NextResponse.redirect(googleDocUrl(d.google.file), 303);
+      return back(e.problem);
+    }
+  }
+
   const { data: version } = await supabase.from('versions').select('file').eq('id', d.file.download).single();
   const { data: blob } = version?.file ? await supabase.storage.from('files').download(version.file as string) : { data: null };
   if (!blob) return back('failed');
