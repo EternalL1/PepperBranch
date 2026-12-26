@@ -68,6 +68,7 @@ export function WordRender({
   hidden,
   onState,
   marks,
+  texts,
   side = 'after',
   firstPage = false,
 }: {
@@ -76,6 +77,8 @@ export function WordRender({
   hidden: boolean;
   onState: (s: State) => void;
   marks?: Mark[];
+  /** The version's paragraphs, to find the marked ones by. */
+  texts?: string[];
   side?: 'before' | 'after';
   firstPage?: boolean;
 }) {
@@ -83,6 +86,7 @@ export function WordRender({
   const [ready, setReady] = useState(false);
   // Read when the pages are drawn, not each render: the marks don't change on their own.
   const marksRef = useRef(marks);
+  const textsRef = useRef(texts);
   const report = useRef(onState);
   useEffect(() => {
     report.current = onState;
@@ -135,7 +139,7 @@ export function WordRender({
           report.current('marking');
           const { markPages } = await import('./wordMarks');
           try {
-            markPages(el, bytes, marksRef.current, side);
+            markPages(el, bytes, marksRef.current, side, textsRef.current);
           } catch (e) {
             // The pages are still right; only the marks are missing.
             console.error('The changes couldn’t be marked on the pages:', e);

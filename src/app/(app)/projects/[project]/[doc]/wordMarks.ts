@@ -1,4 +1,4 @@
-import { W, readUnits, unzipDocx } from '@/lib/docx/read';
+import { W, isEquation, readUnits, readUnitsAs, unzipDocx } from '@/lib/docx/read';
 
 /** How a paragraph changed, on one side of a comparison, and where to find it. */
 export type Mark = {
@@ -22,11 +22,13 @@ export type Mark = {
  * docx-preview draws each as one element, in the same order, but may add or
  * skip one (bookmarks draw nothing, say). So they're paired by walking both in
  * order and matching their text and pictures, looking a little ahead on a
- * miss. A paragraph that can't be found just goes unmarked.
+ * miss. A paragraph that can't be found just goes unmarked. `texts` are
+ * the version's paragraphs, as an older one may have been read without its equations.
  */
-export function markPages(root: HTMLElement, bytes: Uint8Array, marks: Mark[], side: 'before' | 'after') {
+export function markPages(root: HTMLElement, bytes: Uint8Array, marks: Mark[], side: 'before' | 'after', texts?: string[]) {
   if (!marks.length) return;
-  const { units } = readUnits(unzipDocx(bytes));
+  const parts = unzipDocx(bytes);
+  const { units } = texts ? readUnitsAs(parts, texts) : readUnits(parts);
   const drawn = [...root.querySelectorAll('section.docx > article')].flatMap((a) => [...a.children]) as HTMLElement[];
   const drawnKeys = drawn.map(drawnKey);
   const byIndex = new Map(marks.map((m) => [m.index, m]));
@@ -54,19 +56,29 @@ export function markPages(root: HTMLElement, bytes: Uint8Array, marks: Mark[], s
 
 const norm = (s: string) => s.replace(/\s+/g, '');
 
-/** A paragraph's or table's text and number of pictures, from the file. */
+/** A paragraph's or table's text (less its equations, which are drawn with signs of their own) and number of pictures and equations, from the file. */
 function fileKey(el: import('@xmldom/xmldom').Element): string {
   const ts = el.getElementsByTagNameNS(W, 't');
   let text = '';
   for (let i = 0; i < ts.length; i++) text += ts[i].textContent ?? '';
   const pictures = el.getElementsByTagNameNS(W, 'drawing').length + el.getElementsByTagNameNS(W, 'pict').length;
-  return `${el.localName === 'tbl' ? 't' : 'p'}|${norm(text)}|${pictures}`;
+  const all = el.getElementsByTagName('*');
+  let equations = 0;
+  for (let i = 0; i < all.length; i++) if (isEquation(all[i])) equations += all[i].localName === 'oMath' ? 1 : [...all[i].childNodes].filter((c) => c.nodeName.endsWith('oMath')).length;
+  return `${el.localName === 'tbl' ? 't' : 'p'}|${norm(text)}|${pictures}|${equations}`;
 }
 
 /** The same, from the drawn page. */
 function drawnKey(el: HTMLElement): string {
   const tag = el.tagName === 'TABLE' ? 't' : 'p';
-  return `${tag}|${norm(el.textContent ?? '')}|${el.querySelectorAll('img, svg').length}`;
+  const equations = el.querySelectorAll('math').length;
+  let text = el.textContent ?? '';
+  if (equations) {
+    const copy = el.cloneNode(true) as HTMLElement;
+    for (const m of copy.querySelectorAll('math')) m.remove();
+    text = copy.textContent ?? '';
+  }
+  return `${tag}|${norm(text)}|${el.querySelectorAll('img, svg').length}|${equations}`;
 }
 
 function apply(el: HTMLElement, mark: Mark, text: string, side: 'before' | 'after') {

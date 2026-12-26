@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { storeMergedFile } from '@/lib/docx/merged';
-import { DocxError, docxMessage, readDocx } from '@/lib/docx/read';
+import { DocxError, docxMessage, readDocxLike } from '@/lib/docx/read';
 import { getDraftView, getMyDraft } from '@/lib/data';
 import { createHash } from 'node:crypto';
 import { rebuild } from '@/lib/docx/parts';
@@ -313,7 +313,8 @@ export async function checkGoogleDoc(projectId: string, documentId: string, draf
   if (!found || !copy?.current) return { changed: false };
   let doc;
   try {
-    doc = matchIds(found.draft.content, readDocx(await exportGoogleDoc(await createClient(), copy.file)));
+    const supabase = await createClient();
+    doc = matchIds(found.draft.content, await readDocxLike(await exportGoogleDoc(supabase, copy.file), found.draft.content, () => draftFile(supabase, found)));
   } catch (e) {
     if (e instanceof DocxError) return { changed: true };
     if (!(e instanceof GoogleError)) throw e;
@@ -331,6 +332,14 @@ export async function disconnectGoogle(path: string): Promise<void> {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The Word file of the draft as it stands, or null if it has none. */
+async function draftFile(supabase: Awaited<ReturnType<typeof createClient>>, found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>): Promise<Uint8Array | null> {
+  if (!found.draft.file) return null;
+  const { data: version } = await supabase.from('versions').select('file').eq('id', found.draft.file.download).maybeSingle();
+  const { data } = version?.file ? await supabase.storage.from('files').download(version.file as string) : { data: null };
+  return data && new Uint8Array(await data.arrayBuffer());
+}
 
 /** Reads a stored Word file into the draft as its next version. A file that isn't saved is removed again. */
 async function saveDraftFile(...args: Parameters<typeof tryDraftFile>) {
@@ -357,7 +366,7 @@ async function tryDraftFile(
   if (found.draft.status !== 'open' && found.draft.status !== 'sent_back') return { error: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' };
   let doc;
   try {
-    doc = matchIds(found.draft.content, readDocx(bytes));
+    doc = matchIds(found.draft.content, await readDocxLike(bytes, found.draft.content, () => draftFile(supabase, found)));
   } catch (e) {
     if (!(e instanceof DocxError)) throw e;
     return { error: docxMessage(name, e) };
