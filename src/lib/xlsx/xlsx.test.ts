@@ -143,6 +143,12 @@ group('comparing', () => {
     expect(describe(d.counts)).toBe('1 cell and 1 sheet');
     expect(d.sheets[0].was).toBe('Budget');
   });
+  it('tells apart renamed sheets that only differ in their formulas', () => {
+    const totals = (column: string, times: number): Value[][] => ['Rice', 'Corn', 'Beans'].map((k, i) => [k, { f: `SUM(Data!${column}${i + 1}:${column}${i + 9})`, v: (i + 1) * times }]);
+    const [north, south] = [totals('B', 10), totals('C', 25)];
+    expect(describe(compare({ North: north, South: south }, { 'South 2027': south, 'North 2027': north }).counts)).toBe('2 sheets');
+    expect(listChanges(compare({ North: north, South: south }, { 'South 2027': south }))).toEqual([['Sheet South', 'Sheet South 2027'], ['Sheet North, 3 rows', '']]);
+  });
   it('shows new and deleted sheets', () => {
     const d = compare({ A: people, Old: [['x', 'y']] }, { A: people, New: [['p', 'q'], ['r', 's']] });
     expect(listChanges(d)).toEqual([['', 'New sheet New, 2 rows'], ['Sheet Old, 1 row', '']]);

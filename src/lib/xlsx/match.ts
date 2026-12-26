@@ -38,8 +38,14 @@ export function matchSheets(before: Doc, after: Doc, makeId: () => string = newI
   // Renamed: a sheet left over on each side that shares at least half its rows. Not by their formulas' results: one edit can change those in every row.
   for (const n of now) {
     if (pairs.has(n)) continue;
-    const texts = new Set(n.rows.map(rowKey));
-    pair(n, [...left].find((o) => (o.rows.length || n.rows.length ? o.rows.filter((r) => texts.has(rowKey(r))).length * 2 >= Math.max(o.rows.length, n.rows.length) : left.size === 1)));
+    const shared = (o: Sheet, as: (row: Block) => string) => {
+      const texts = new Set(n.rows.map(as));
+      return o.rows.filter((r) => texts.has(as(r))).length;
+    };
+    const alike = [...left].filter((o) => (o.rows.length || n.rows.length ? shared(o, rowKey) * 2 >= Math.max(o.rows.length, n.rows.length) : left.size === 1));
+    // Sheets with the same labels and different formulas or results: the one with the most rows exactly the same.
+    const exactly = (r: Block) => JSON.stringify(r.cells);
+    pair(n, alike.length > 1 ? alike.map((o) => ({ o, rows: shared(o, exactly) })).reduce((a, b) => (b.rows > a.rows ? b : a)).o : alike[0]);
   }
   return now.flatMap((n) => {
     const o = pairs.get(n);

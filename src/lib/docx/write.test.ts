@@ -229,6 +229,19 @@ describe('a swapped picture', () => {
       const [one, two] = await prints(a, b);
       expect(two).toBe(one);
     });
+    it('still is one when only colours, brightness or which way up changed', async () => {
+      const bars = (left: string, right: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="120"><rect width="300" height="120" fill="white"/><rect x="20" y="30" width="40" height="80" fill="${left}"/><rect x="90" y="30" width="40" height="80" fill="${right}"/></svg>`);
+      const was = await sharp(bars('#36c', '#c33')).jpeg({ quality: 90 }).toBuffer();
+      const swapped = await Promise.all([
+        sharp(bars('#c33', '#36c')).jpeg({ quality: 80 }).toBuffer(),
+        sharp(was).modulate({ brightness: 0.85 }).jpeg({ quality: 80 }).toBuffer(),
+        sharp(was).withMetadata({ orientation: 3 }).jpeg({ quality: 90 }).toBuffer(),
+      ]);
+      for (const s of swapped) {
+        const [one, two] = await prints(was, s);
+        expect(two).not.toBe(one);
+      }
+    });
     it('still is one when a number in the picture changed', async () => {
       for (const kind of ['png', 'jpeg'] as const) {
         const [one, two] = await prints(await sharp(svg('4.31'))[kind]().toBuffer(), await sharp(svg('4.37'))[kind]().toBuffer());
