@@ -19,6 +19,8 @@ export type DiffRow =
   | { kind: 'changed'; id: string; before: Block; after: Block; moved: boolean; parts: WordPart[]; formatChanged: boolean }
   /** Same words, different formatting (bold, italic, or heading/paragraph). */
   | { kind: 'formatting'; id: string; before: Block; after: Block; moved: boolean }
+  /** Same words and formatting, different footnotes or endnotes. */
+  | { kind: 'notes'; id: string; before: Block; after: Block; moved: boolean }
   | { kind: 'added'; id: string; after: Block }
   | { kind: 'removed'; id: string; before: Block };
 
@@ -70,7 +72,7 @@ function compareBlocks(before: Block, after: Block, moved: boolean): DiffRow {
   const textB = blockText(after);
   const formatChanged = formatKey(before) !== formatKey(after);
   if (textA === textB) {
-    return formatChanged ? { kind: 'formatting', id, before, after, moved } : { kind: 'same', id, before, after, moved };
+    return { kind: formatChanged ? 'formatting' : before.notes !== after.notes ? 'notes' : 'same', id, before, after, moved };
   }
   return { kind: 'changed', id, before, after, moved, parts: wordDiff(textA, textB), formatChanged };
 }

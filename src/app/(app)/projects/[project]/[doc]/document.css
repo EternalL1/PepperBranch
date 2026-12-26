@@ -241,7 +241,7 @@
       .diff-row { grid-template-columns: 1fr; }
       .diff-row > div { padding-inline: 26px 18px; }
       .diff-row[data-kind="same"] > div + div, .diff-row[data-kind="added"] > div:first-child, .diff-row[data-kind="removed"] > div:last-child { display: none; }
-      .diff-row[data-kind="changed"] > div:first-child, .diff-row[data-kind="formatting"] > div:first-child { padding-bottom: 4px; }
+      .diff-row[data-kind="changed"] > div:first-child, .diff-row:is([data-kind="formatting"], [data-kind="notes"]) > div:first-child { padding-bottom: 4px; }
       .diff-row[data-kind]:not([data-kind="same"]) > div > .doc { margin-left: -14px; padding-left: 11px; }
     }
   }

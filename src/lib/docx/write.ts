@@ -14,6 +14,8 @@
  * - Empty paragraphs and page breaks in the main file stay where they were.
  * - Footnotes and endnotes come along with their paragraph. One that either
  *   side added, reworded or removed since the draft started is merged too.
+ * - Word comments come along too, on the words they're about. One that was
+ *   deleted from the main document since the draft started stays deleted.
  *
  * Returns null when there's no safe way to build one: the files don't match
  * their versions' text, or a table or an equation on its own line was given new
@@ -23,7 +25,7 @@
 import { type Document, type Element, XMLSerializer } from '@xmldom/xmldom';
 import { strToU8, zipSync } from 'fflate';
 import { type Block, type Doc, type Run, blockText, sameBlock } from '../versioning/types';
-import { W, attr, children, equationText, first, headingLevels, isEquation, parse, readUnitsAs, unzipDocx } from './read';
+import { W, attr, children, equationText, fingerprint, first, headingLevels, isEquation, parse, readUnitsAs, unzipDocx } from './read';
 
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -64,7 +66,8 @@ interface Opened {
   notes: Map<NoteKind, NotesPart | null>;
 }
 
-type NoteKind = 'footnote' | 'endnote';
+/** Word keeps comments the way it keeps notes: a list in a part of its own, by id. */
+type NoteKind = 'footnote' | 'endnote' | 'comment';
 type NotesPart = { path: string; dom: Document };
 
 /** A footnote or endnote in a paragraph. */
@@ -74,6 +77,33 @@ interface Note {
   /** The paragraph's text up to it. */
   before: string;
   ref: Element;
+}
+
+/** What a paragraph has of a comment: its text up to where the comment's words start and end, and up to its mark. A comment can span paragraphs. */
+interface Comment {
+  id: string;
+  start?: string;
+  end?: string;
+  mark?: string;
+}
+
+/**
+ * A new version's text, with a new stamp on each paragraph whose footnotes or
+ * endnotes aren't as they were in the version `before` it. `before` has no
+ * bytes when that version has no file; then nothing can be told.
+ */
+export function markNotes(before: { bytes: Uint8Array | null; content: Doc }, after: Source): Doc {
+  const stamps = new Map(before.content.map((b) => [b.id, b.notes]));
+  const was = before.bytes && open({ bytes: before.bytes, content: before.content });
+  const now = was && open(after);
+  // Google Docs turns endnotes into footnotes, and may space their text differently. Neither is a change.
+  const text = (file: Opened, el: Element) => notesIn(file, el).map((n) => n.key.replace(/^\w+ /, '').replace(/[\s\u00a0]+/g, ' ')).join('\n');
+  return after.content.map((b) => {
+    const from = was?.byId.get(b.id);
+    const to = now?.byId.get(b.id);
+    const notes = from && to && text(was!, from.el) !== text(now!, to.el) ? fingerprint(strToU8(text(now!, to.el))) : stamps.get(b.id);
+    return notes ? { ...b, notes } : b;
+  });
 }
 
 /** Opens a version's file and pairs its pieces with the version's blocks; null if they don't line up. */
@@ -177,8 +207,10 @@ class Writer {
     const inMain = this.base.byId.get(block.id);
     const inDraft = sources[0]?.byId.get(block.id);
     if (inMain && sameBlock(inMain.block, block)) {
-      // The draft may have changed only a footnote here.
-      if (inDraft && sameBlock(inDraft.block, block)) this.mergeNotes(inMain.el, block.id, sources[0], inDraft.el);
+      // The draft may have changed only a footnote here. If it changed the words too, you chose the main document's side.
+      const was = this.start?.byId.get(block.id);
+      if (inDraft && [block, was?.block].some((b) => b && sameBlock(inDraft.block, b))) this.mergeNotes(inMain.el, block.id, sources[0], inDraft.el);
+      if (inDraft) this.addComments(inMain.el, sources[0], inDraft.el);
       return inMain.el;
     }
     for (const s of sources) {
@@ -188,6 +220,7 @@ class Writer {
       // The main document may have changed only a footnote here. If it changed the words too, you chose the draft's side.
       const was = this.start?.byId.get(block.id);
       if (inMain && (!was || sameBlock(inMain.block, was.block))) this.mergeNotes(el, block.id, this.base, inMain.el);
+      if (inMain) this.addComments(el, this.base, inMain.el);
       return el;
     }
     // New text: keep the look of the paragraph it replaces.
@@ -209,7 +242,10 @@ class Writer {
     const unread = [...(mine && like ? equationsIn(like).filter((e) => !blockText(mine.block).includes(e.text)) : []), ...equations.filter((e) => inDraft && !blockText(inDraft.block).includes(e.text))];
     const el = this.rewrite(like ?? this.base.dom.createElementNS(W, 'w:p'), block, equations);
     for (const e of unread) if (!equationsIn(el).some((x) => x.text === e.text)) insertAt(el, e.words, e.el);
-    if (inMain && inDraft) this.mergeNotes(el, block.id, sources[0], inDraft.el);
+    if (inMain && inDraft) {
+      this.mergeNotes(el, block.id, sources[0], inDraft.el);
+      this.addComments(el, sources[0], inDraft.el);
+    }
     return el;
   }
 
@@ -220,13 +256,15 @@ class Writer {
     for (const e of all) {
       if (!e.parentNode && e !== copy) continue;
       if (e.namespaceURI === W) {
-        // Comments and bookmarks belong to the other file.
-        if (['commentRangeStart', 'commentRangeEnd', 'bookmarkStart', 'bookmarkEnd', 'proofErr', 'permStart', 'permEnd'].includes(e.localName ?? '')) {
+        // Bookmarks belong to the other file.
+        if (['bookmarkStart', 'bookmarkEnd', 'proofErr', 'permStart', 'permEnd'].includes(e.localName ?? '')) {
           e.parentNode?.removeChild(e);
           continue;
         }
-        if (e.localName === 'commentReference') {
-          drop(runOf(e));
+        if (isCommentMark(e)) {
+          const id = part.to === DOC ? this.commentId(from, attr(e, 'id')) : null;
+          if (id) e.setAttributeNS(W, 'w:id', id);
+          else drop(e);
           continue;
         }
         const kind = noteKind(e);
@@ -320,6 +358,59 @@ class Writer {
     }
   }
 
+  /** The id in this file of one of the other file's comments, copied here if it's new. Null if the main document deleted it. */
+  private commentId(from: Opened, id: string | null): string | null {
+    const key = commentKeys(from).get(id ?? '');
+    if (!key) return null;
+    for (const [own, k] of commentKeys(this.base)) if (k === key) return own;
+    if (this.start && [...commentKeys(this.start).values()].includes(key)) return null;
+    return this.copyNote(from, 'comment', id);
+  }
+
+  /** Adds the comments the other side put on a paragraph since the draft started. None are taken out: some editors drop comments when they save. */
+  private addComments(el: Element, other: Opened, otherEl: Element) {
+    const found = commentsIn(otherEl);
+    if (!found.length) return;
+    const keys = commentKeys(other);
+    const before = new Set(this.start ? commentKeys(this.start).values() : []);
+    const mine = new Set(commentsIn(el).map((c) => c.id));
+    for (const c of found) {
+      if (before.has(keys.get(c.id) ?? '')) continue;
+      const id = other === this.base ? c.id : this.commentId(other, c.id);
+      if (id && !mine.has(id)) this.placeComment(el, { ...c, id });
+    }
+  }
+
+  private placeComment(el: Element, c: Comment) {
+    const mark = (name: string) => {
+      const e = this.base.dom.createElementNS(W, `w:${name}`);
+      e.setAttributeNS(W, 'w:id', c.id);
+      return e;
+    };
+    // Each goes in right after the words before it, so the last one placed comes first.
+    if (c.mark !== undefined) {
+      const run = this.base.dom.createElementNS(W, 'w:r');
+      run.appendChild(mark('commentReference'));
+      insertAt(el, c.mark, run);
+    }
+    if (c.end !== undefined) insertAt(el, c.end, mark('commentRangeEnd'));
+    if (c.start !== undefined) insertAt(el, c.start, mark('commentRangeStart'));
+  }
+
+  /** Word wants each comment marked once, and its words to have a start and then an end. A comment across paragraphs may have lost one. */
+  private tidyComments() {
+    const marks = each(this.base.body).filter(isCommentMark);
+    const at = (name: string, id: string | null) => marks.findIndex((e) => e.localName === name && attr(e, 'id') === id);
+    const extra = marks.filter((e, i) => {
+      const id = attr(e, 'id');
+      if (at(e.localName!, id) !== i) return true;
+      if (e.localName === 'commentReference') return false;
+      const start = at('commentRangeStart', id);
+      return at('commentReference', id) < 0 || start < 0 || at('commentRangeEnd', id) < start;
+    });
+    for (const e of extra) drop(e);
+  }
+
   /** Copies one of the other file's relationships (a link, or a picture and its image) into this file. */
   private relocate(from: Opened, id: string, part: { from: string; to: string }): string | null {
     let known = this.relocated.get(from);
@@ -376,13 +467,14 @@ class Writer {
     this.types.documentElement!.appendChild(d);
   }
 
-  /** The paragraph with new words, keeping its paragraph settings, its notes and equations, and the look of its first run. `more` are equations from the other side. */
+  /** The paragraph with new words, keeping its paragraph settings, its notes, comments and equations, and the look of its first run. `more` are equations from the other side. */
   private rewrite(p: Element, block: Block, more: Equation[] = []): Element {
     const dom = this.base.dom;
     const pPr = first(p, 'pPr');
     const firstRun = p.getElementsByTagNameNS(W, 'r')[0];
     const look = firstRun && first(firstRun, 'rPr');
     const notes = notesIn(this.base, p).map((n) => ({ before: n.before, run: noteRun(n.ref) }));
+    const comments = commentsIn(p);
     const equations = equationsIn(p);
     for (const e of more) if (!equations.some((x) => x.text === e.text)) equations.push(e);
     for (const c of children(p)) if (c !== pPr) p.removeChild(c);
@@ -401,6 +493,7 @@ class Writer {
     }
     for (const piece of withEquations(block.runs, equations)) p.appendChild('text' in piece ? this.run(piece, look) : piece.el);
     for (const n of notes) if (n.run) insertAt(p, n.before, n.run);
+    for (const c of comments) this.placeComment(p, c);
     return p;
   }
 
@@ -434,6 +527,7 @@ class Writer {
 
   finish(): Uint8Array {
     const parts = this.base.parts;
+    this.tidyComments();
     parts[DOC] = xmlBytes(this.base.dom);
     for (const notes of this.base.notes.values()) if (notes) parts[notes.path] = xmlBytes(notes.dom);
     for (const [part, rels] of this.rels) parts[relsOf(part)] = xmlBytes(rels);
@@ -483,6 +577,30 @@ function notesOf(file: Opened, kind: NoteKind): NotesPart | null {
 
 function findNote(part: NotesPart, kind: NoteKind, id: string | null): Element | undefined {
   return each(part.dom, W, kind).find((n) => attr(n, 'id') === id && !isSeparator(n));
+}
+
+function isCommentMark(el: Element): boolean {
+  return el.namespaceURI === W && ['commentRangeStart', 'commentRangeEnd', 'commentReference'].includes(el.localName ?? '');
+}
+
+/** The file's comments by id: who wrote each, when, and what it says, so one can be found in another file. */
+function commentKeys(file: Opened): Map<string, string> {
+  const part = notesOf(file, 'comment');
+  return new Map((part ? each(part.dom, W, 'comment') : []).map((c) => [attr(c, 'id') ?? '', [attr(c, 'author'), attr(c, 'date'), each(c, W, 't').map((t) => t.textContent ?? '').join('')].join('\n')]));
+}
+
+function commentsIn(el: Element): Comment[] {
+  const out = new Map<string, Comment>();
+  let before = '';
+  for (const e of each(el)) {
+    before += charsOf(e);
+    const id = isCommentMark(e) ? attr(e, 'id') : null;
+    if (id === null) continue;
+    const c = out.get(id) ?? { id };
+    c[e.localName === 'commentRangeStart' ? 'start' : e.localName === 'commentRangeEnd' ? 'end' : 'mark'] ??= before;
+    out.set(id, c);
+  }
+  return [...out.values()];
 }
 
 /** The text a run's child stands for, as readDocx reads it. */

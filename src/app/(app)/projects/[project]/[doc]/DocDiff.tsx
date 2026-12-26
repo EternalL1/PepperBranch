@@ -63,7 +63,7 @@ export function DocDiff({
 
 function Row({ row }: { row: DiffRow }) {
   const picture = row.kind === 'formatting' && row.before.image !== row.after.image;
-  const label = picture ? 'Picture changed' : { same: '', changed: 'Changed', formatting: 'Formatting changed', added: 'Added', removed: 'Removed' }[row.kind];
+  const label = picture ? 'Picture changed' : { same: '', changed: 'Changed', formatting: 'Formatting changed', notes: 'Footnotes changed', added: 'Added', removed: 'Removed' }[row.kind];
   return (
     <>
       <div className="diff-row" data-kind={row.kind} aria-label={label || undefined}>
@@ -97,6 +97,7 @@ function Row({ row }: { row: DiffRow }) {
             <Text block={row.after} />
           )}
           {picture && <span className="meta block">New picture</span>}
+          {row.kind === 'notes' && <span className="meta block">Footnotes changed</span>}
           {'moved' in row && row.moved && <span className="meta block">Moved</span>}
         </div>
       </div>

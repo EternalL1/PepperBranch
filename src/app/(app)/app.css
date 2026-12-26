@@ -92,6 +92,8 @@
        instead of stretching them to its height. */
     h1 { margin: 0; font-family: var(--font-ui); font-size: 34px; line-height: 1.12; font-weight: 700; letter-spacing: -0.025em; }
     main.wide h1 { font-size: 30px; }
+    /* A name or note with no spaces breaks instead of running off the page. */
+    :is(h1, h2, h3, .lede, .proj p, .notice p, .done p, .toast p, .empty p, .rows .grow, .vmeta) { overflow-wrap: anywhere; }
     .lede { margin: 6px 0 0; color: var(--muted); }
     .meta { color: var(--muted); font-size: .87em; }
     .doc { margin: 0; font-family: var(--font-doc); font-size: var(--text-doc); line-height: 1.55; }
@@ -153,6 +155,7 @@
     .notice { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: var(--radius); box-shadow: inset 3px 0 0 var(--pc, var(--accent)), var(--shadow); }
     .notice h2 { margin: 0 0 2px; font-size: 1em; font-weight: 600; }
     .notice p { margin: 0; color: var(--muted); }
+    .notice > div { min-width: 0; }
     .notice, .done { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
     .done { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 20px 24px; border-radius: var(--radius); background: var(--ok-bg); color: var(--ok-ink); }
     .done svg { flex: none; }

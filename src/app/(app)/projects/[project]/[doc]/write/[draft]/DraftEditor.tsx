@@ -318,7 +318,7 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
         <section className="notice review-note">
           <div>
             <h2>Sent back to you</h2>
-            <p className="doc text-[17px] text-ink">“{draft.reviewNote}”</p>
+            <p className="doc whitespace-pre-line text-[17px] text-ink">“{draft.reviewNote}”</p>
           </div>
         </section>
       )}
