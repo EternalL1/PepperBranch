@@ -67,9 +67,9 @@
     /* A button that reads as a link, for actions inside a sentence. */
     button.link { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; transition: text-decoration-color var(--state) ease; }
     @media (hover: hover) and (pointer: fine) { button.link:hover { text-decoration-color: currentColor; } }
-    /* Who's signed in: a pill around your initial and address, linking to your profile. */
-    .who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border-radius: var(--radius-pill); color: var(--muted); text-decoration: none; transition: background-color var(--state) ease, color var(--state) ease; }
-    @media (hover: hover) and (pointer: fine) { .who:hover { background: var(--hover); color: var(--ink); } }
+    /* Who's signed in: your initial and address, linking to your profile. */
+    .who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border-radius: var(--radius-pill); color: var(--muted); text-decoration: none; transition: color var(--state) ease; }
+    @media (hover: hover) and (pointer: fine) { .who:hover { color: var(--ink); } }
     .av.lg { width: 52px; height: 52px; font-size: 21px; }
 
     /* Tabs: a segmented pill; the current tab is a brighter pill */
