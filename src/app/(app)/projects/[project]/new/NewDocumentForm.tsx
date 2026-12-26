@@ -33,6 +33,8 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
   const [at, setAt] = useState<number | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  // The title the last file filled in: another file replaces it, unless you changed it.
+  const filled = useRef('');
 
   function take(f: File) {
     if (!OK_TYPES.test(f.name)) {
@@ -47,8 +49,9 @@ export function NewDocumentForm({ project }: { project: { id: string; name: stri
     }
     setFile(f);
     setFileError('');
-    if (!title.trim()) {
-      setTitle(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 200));
+    if (!title.trim() || title === filled.current) {
+      filled.current = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 200);
+      setTitle(filled.current);
       setTitleError(false);
     }
   }

@@ -210,6 +210,12 @@ export function DraftUpload({
       </button>
     </form>
   );
+  // Connected or not: the steps for doing it by hand go through Google Sheets too.
+  const extrasWarning = extras && !copy && (
+    <p className="m-0 mb-3 text-[.9em]">
+      <strong>This file has {extras}.</strong> Google Sheets may change or drop them. To keep them safe, edit it in Excel instead.
+    </p>
+  );
 
   return (
     <main className="wide" inert={!!busy}>
@@ -287,11 +293,7 @@ export function DraftUpload({
                         ? `Your draft changed since you last opened it in ${F.google}, so the button at the top opens a new copy of how it is now.`
                         : 'The button at the top makes a copy of your draft in your Google Drive and opens it.'}
                   </p>
-                  {extras && !copy && (
-                    <p className="m-0 mb-3 text-[.9em]">
-                      <strong>This file has {extras}.</strong> Google Sheets may change or drop them. To keep them safe, edit it in Excel instead.
-                    </p>
-                  )}
+                  {extrasWarning}
                   {copy && openInGoogle('btn small')}
                   <p className={`meta m-0${copy ? ' mt-3' : ''}`}>
                     {google.account.email ? `Connected as ${google.account.email}. ` : 'Google Drive is connected. '}
@@ -303,6 +305,7 @@ export function DraftUpload({
               ) : (
                 <>
                   <p className="meta m-0 mb-3">Connect once, then open your draft in {F.google} and bring it back with one click. vDocs can only see the files it makes in your Drive.</p>
+                  {extrasWarning}
                   <a className="btn small" href={`/google/connect?next=${encodeURIComponent(path)}`}>
                     Connect Google Drive
                   </a>
@@ -320,6 +323,7 @@ export function DraftUpload({
           {writable && !google?.account && (
             <section className="card card-b">
               <h2 className="m-0 mb-3 text-[1em] font-semibold">{google ? `Or use ${F.a}` : 'Update your draft'}</h2>
+              {!google && extrasWarning}
               <ol className="steps">
                 <li>
                   <a className="btn small" href={`${documentHref}/download?version=${draft.file!.download}`}>
