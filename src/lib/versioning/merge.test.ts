@@ -128,3 +128,37 @@ describe('merging again after someone else merged first', () => {
     expect([...carryOverChoices(again, choices).keys()]).toEqual(['intro']);
   });
 });
+
+describe('a paragraph the main document deleted and the draft kept', () => {
+  const paper = ['a', 'b', 'c', 'd', 'e'].map((id) => p(id, `Paragraph ${id}.`));
+  const mine = (doc: Doc) => {
+    const result = merge(paper, doc, main);
+    return resolve(result, new Map(result.conflicts.map((c) => [c.id, { take: c.ours ? 'ours' : 'theirs' } as Choice]))).doc!.map((b) => b.id);
+  };
+  // The main document edits c and deletes d.
+  const main = [paper[0], paper[1], p('c', 'Paragraph c, edited.'), paper[4]];
+  const d = p('d', 'Paragraph d, edited.');
+
+  it('goes back below the paragraph the draft deleted above it', () => {
+    expect(mine([paper[0], paper[1], d, paper[4]])).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(mine([d, paper[4]])).toEqual(['c', 'd', 'e']);
+  });
+
+  it('stays below what the draft added above it', () => {
+    expect(mine([paper[0], paper[1], p('n', 'New.'), d, paper[4]])).toEqual(['a', 'b', 'n', 'c', 'd', 'e']);
+  });
+});
+
+describe('footnote changes', () => {
+  const noted = (b: (typeof base)[number], notes: string) => ({ ...b, notes });
+  const main = [base[0], p('method', 'We surveyed 120 students.'), base[2]];
+
+  it('merge beside the other side’s words, without a conflict', () => {
+    const out = resolve(merge(base, [base[0], noted(base[1], 'aaaaaaaa'), base[2]], main), new Map()).doc!;
+    expect(out[1]).toEqual(noted(main[1], 'aaaaaaaa'));
+  });
+
+  it('are asked about when the other side deleted the paragraph', () => {
+    expect(merge(base, [base[0], noted(base[1], 'aaaaaaaa'), base[2]], [base[0], base[2]]).conflicts.map((c) => c.kind)).toEqual(['changed-deleted']);
+  });
+});

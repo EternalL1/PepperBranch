@@ -75,6 +75,7 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
         <input
           id="name"
           type="text"
+          maxLength={80}
           value={name}
           autoComplete="name"
           aria-invalid={error || undefined}

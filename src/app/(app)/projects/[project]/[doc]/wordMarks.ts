@@ -5,7 +5,7 @@ export type Mark = {
   /** Its place among the version's paragraphs (the version's content, in order). */
   index: number;
   /** `same` only anchors changes from the other side; it isn't marked. */
-  kind: 'changed' | 'formatting' | 'picture' | 'moved' | 'added' | 'removed' | 'same';
+  kind: 'changed' | 'formatting' | 'notes' | 'picture' | 'moved' | 'added' | 'removed' | 'same';
   /** Its place in the list of changes, for the arrows; anchors for the other side are listed in `anchorFor`. */
   order?: number;
   /** Changes on the other side that have no paragraph here line up with this one. */
@@ -68,16 +68,19 @@ function fileKey(el: import('@xmldom/xmldom').Element): string {
   return `${el.localName === 'tbl' ? 't' : 'p'}|${norm(text)}|${pictures}|${equations}`;
 }
 
+/** A drawn paragraph's text without some of its parts. A <sup> is a footnote's number, which isn't in the file's text; words set as superscript are drawn another way. */
+function drawnText(el: HTMLElement, without: string): string {
+  if (!el.querySelector(without)) return el.textContent ?? '';
+  const copy = el.cloneNode(true) as HTMLElement;
+  for (const e of copy.querySelectorAll(without)) e.remove();
+  return copy.textContent ?? '';
+}
+
 /** The same, from the drawn page. */
 function drawnKey(el: HTMLElement): string {
   const tag = el.tagName === 'TABLE' ? 't' : 'p';
   const equations = el.querySelectorAll('math').length;
-  let text = el.textContent ?? '';
-  if (equations) {
-    const copy = el.cloneNode(true) as HTMLElement;
-    for (const m of copy.querySelectorAll('math')) m.remove();
-    text = copy.textContent ?? '';
-  }
+  const text = drawnText(el, 'math, sup');
   return `${tag}|${norm(text)}|${el.querySelectorAll('img, svg').length}|${equations}`;
 }
 
@@ -88,14 +91,14 @@ function apply(el: HTMLElement, mark: Mark, text: string, side: 'before' | 'afte
   }
   if (mark.order !== undefined) el.dataset.order = String(mark.order);
   if (mark.anchorFor?.length) el.dataset.anchor = mark.anchorFor.join(' ');
-  if (mark.words?.length && el.textContent === text) wrap(el, mark.words, side === 'before' ? 'del' : 'ins');
+  if (mark.words?.length && drawnText(el, 'sup') === text) wrap(el, mark.words, side === 'before' ? 'del' : 'ins');
 }
 
 /** Wraps character ranges of an element's text in <del> or <ins>, across however many text nodes they span. */
 function wrap(el: HTMLElement, ranges: [number, number][], tag: 'del' | 'ins') {
   const nodes: Text[] = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest('sup')) nodes.push(walker.currentNode as Text);
   let offset = 0;
   const spans = nodes.map((n) => {
     const start = offset;

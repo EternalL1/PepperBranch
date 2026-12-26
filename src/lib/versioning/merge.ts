@@ -57,6 +57,7 @@ export function merge(base: Doc, ours: Doc, theirs: Doc): MergeResult {
   const order = theirs.map((b) => b.id).filter((id) => decided.has(id));
   const movedByOurs = moved(base, ours);
   const reorderedByTheirs = reordered(base, theirs);
+  const wasAt = new Map(base.map((b, i) => [b.id, i]));
   let prev: string | null = null;
   for (const b of ours) {
     const id = b.id;
@@ -65,7 +66,13 @@ export function merge(base: Doc, ours: Doc, theirs: Doc): MergeResult {
     if (place) {
       const at = order.indexOf(id);
       if (at !== -1) order.splice(at, 1);
-      order.splice(prev === null ? 0 : order.indexOf(prev) + 1, 0, id);
+      let to = prev === null ? 0 : order.indexOf(prev) + 1;
+      // The main document deleted this one. It goes back below any paragraph it was below that the draft deleted.
+      const was = movedByOurs.has(id) ? undefined : wasAt.get(id);
+      if (was !== undefined) {
+        for (let i = to; i < order.length && !O.has(order[i]); i++) if ((wasAt.get(order[i]) ?? Infinity) < was) to = i + 1;
+      }
+      order.splice(to, 0, id);
     }
     prev = id;
   }
@@ -82,22 +89,38 @@ function decide(id: string, base?: Block, ours?: Block, theirs?: Block): Slot | 
     conflict: { id, kind, base, ours, theirs, key: conflictKey(ours, theirs) },
   });
   const same = (a?: Block, b?: Block) => !!a && !!b && sameBlock(a, b);
+  const untouched = (a: Block) => same(a, base) && a.notes === base!.notes;
 
   if (ours && theirs) {
-    if (same(ours, theirs)) return block(theirs);
-    if (same(ours, base)) return block(theirs);
-    if (same(theirs, base)) return block(ours);
+    // Footnotes merge beside the words, as buildDocx does in the file.
+    const notes = mergedNotes(base, ours, theirs);
+    if (same(ours, theirs)) return block(withNotes(theirs, notes));
+    if (same(ours, base)) return block(withNotes(theirs, notes));
+    if (same(theirs, base)) return block(withNotes(ours, notes));
     return conflict('both-changed');
   }
   if (ours) {
     if (!base) return block(ours); // added in the draft
-    return same(ours, base) ? null : conflict('changed-deleted');
+    return untouched(ours) ? null : conflict('changed-deleted');
   }
   if (theirs) {
     if (!base) return block(theirs); // added to the main document
-    return same(theirs, base) ? null : conflict('deleted-changed');
+    return untouched(theirs) ? null : conflict('deleted-changed');
   }
   return null;
+}
+
+/** The stamp of a paragraph with both sides' footnote changes. If both changed them, the draft's will do: it differs from the main document's. */
+function mergedNotes(base?: Block, ours?: Block, theirs?: Block): string | undefined {
+  return ours && (!theirs || ours.notes !== base?.notes) ? ours.notes : theirs?.notes;
+}
+
+function withNotes(block: Block, notes: string | undefined): Block {
+  if (block.notes === notes) return block;
+  const out = { ...block };
+  if (notes) out.notes = notes;
+  else delete out.notes;
+  return out;
 }
 
 /**
@@ -114,7 +137,7 @@ export function resolve(result: MergeResult, choices: Map<string, Choice>): { do
     const choice = choices.get(c.id)!;
     if ('combined' in choice) {
       const shape = c.ours ?? c.theirs!;
-      doc.push({ id: c.id, type: shape.type, ...(shape.level ? { level: shape.level } : {}), runs: [{ text: choice.combined }] });
+      doc.push(withNotes({ id: c.id, type: shape.type, ...(shape.level ? { level: shape.level } : {}), runs: [{ text: choice.combined }] }, mergedNotes(c.base, c.ours, c.theirs)));
     } else {
       const picked = choice.take === 'ours' ? c.ours : c.theirs;
       if (picked) doc.push(picked);

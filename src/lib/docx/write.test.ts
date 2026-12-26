@@ -5,7 +5,7 @@ import { diffDocs } from '../versioning/diff';
 import { merge, resolve } from '../versioning/merge';
 import { type Doc, blockText } from '../versioning/types';
 import { readDocx, readDocxLike } from './read';
-import { type Source, buildDocx } from './write';
+import { type Source, buildDocx, markNotes } from './write';
 
 const NS = [
   'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',
@@ -147,7 +147,7 @@ describe('buildDocx', () => {
     expect(strFromU8(parts['[Content_Types].xml'])).toContain('Extension="png"');
   });
 
-  it('drops list numbering and styles the main file doesn’t have, and comments and bookmarks', () => {
+  it('drops list numbering and styles the main file doesn’t have, bookmarks, and comments its file doesn’t have', () => {
     const ben = V1.replace(
       p(r('Many students write papers in groups.')),
       p(`<w:bookmarkStart w:id="0" w:name="intro"/><w:commentRangeStart w:id="1"/>${r('Many students write papers in groups, often online.')}<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r><w:bookmarkEnd w:id="0"/>`, 'FancyBody', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="9"/></w:numPr>'),
@@ -270,6 +270,32 @@ describe('footnotes and endnotes', () => {
     expect(withNotes(mergeFiles(start, draft, main, 'Rain falls in May. The big tank fills.'))).toEqual(['Rain falls in May.[Jones 2021] The big tank fills.[Smith 2020]']);
   });
 
+  it('keeps a footnote the draft added to a paragraph the main document reworded', () => {
+    const start = noted(p(r('Rain falls.')) + p(r('Other.')), []);
+    const draft = noted(p(r('Rain falls.') + ref(1)) + p(r('Other.')), ['Smith 2020']);
+    const main = noted(p(r('Heavy rain falls.')) + p(r('Other.')), []);
+    expect(withNotes(mergeFiles(start, draft, main))).toEqual(['Heavy rain falls.[Smith 2020]', 'Other.']);
+  });
+
+  it('marks the paragraphs whose footnotes an upload changed, and only those', () => {
+    const start = version(noted(START, ['Smith 2020']));
+    const upload = (body: string, notes: string[]) => {
+      const next = version(noted(body, notes), start.content);
+      const content = markNotes(start, next);
+      return { content, rows: diffDocs(start.content, content).rows.map((x) => x.kind) };
+    };
+    expect(upload(START, ['Smith  2020 ']).rows).toEqual(['same', 'same', 'same']);
+    expect(upload(START.replace(r('The tank fills.'), r('The tank fills.') + ref(2)), ['Smith 2020', 'Jones 2021']).rows).toEqual(['same', 'notes', 'same']);
+    expect(upload(START, ['Smith 2024']).rows).toEqual(['notes', 'same', 'same']);
+    expect(upload(START.replace(ref(1), ''), []).rows).toEqual(['notes', 'same', 'same']);
+    // The next upload with the same footnotes keeps the mark, and isn't a change of its own.
+    const first = noted(START, ['Smith 2024']);
+    const { content } = upload(START, ['Smith 2024']);
+    const again = version(first, content);
+    expect(markNotes({ bytes: first, content }, again)).toEqual(content);
+    expect(markNotes({ bytes: null, content }, again)).toEqual(content);
+  });
+
   it('brings a link inside a footnote', () => {
     const link = `<w:hyperlink r:id="rId1">${r('example.edu')}</w:hyperlink>`;
     const draft = noted(START.replace('Rain falls', 'Snow falls'), [link], `<Relationship Id="rId1" Type="${REL}/hyperlink" Target="https://example.edu/snow" TargetMode="External"/>`);
@@ -355,5 +381,69 @@ describe('equations in a merged file', () => {
       expect(count(out)).toBe(2);
       expect(texts(out)[0]).toContain('c^2');
     });
+  });
+});
+
+describe('Word comments in a merged file', () => {
+  type C = { id: number; text: string };
+  const start = (id: number) => `<w:commentRangeStart w:id="${id}"/>`;
+  const end = (id: number) => `<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`;
+  function commented(body: string, comments: C[]) {
+    const parts = unzipSync(file(body, { rels: '<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>' }));
+    parts['word/comments.xml'] = strToU8(`<w:comments ${NS}>${comments.map((c) => `<w:comment w:id="${c.id}" w:author="Reyes" w:date="2026-01-01T00:00:00Z">${p(r(c.text))}</w:comment>`).join('')}</w:comments>`);
+    return zipSync(parts);
+  }
+  /** The document's text with each comment around its words: {words|comment}. */
+  function read(bytes: Uint8Array) {
+    const parts = unzipSync(bytes);
+    const words = (xml: string) => [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+    const all = new Map([...strFromU8(parts['word/comments.xml'] ?? new Uint8Array()).matchAll(/<w:comment [^>]*w:id="(\d+)"[^>]*>(.*?)<\/w:comment>/g)].map((m) => [m[1], words(m[2])]));
+    const t = (s: string) => `<w:t>${s}</w:t>`;
+    const xml = strFromU8(parts['word/document.xml'])
+      .replace(/<w:commentRangeStart[^>]*>/g, t('{'))
+      .replace(/<w:commentRangeEnd[^>]*>/g, t('|'))
+      .replace(/<w:commentReference [^>]*w:id="(\d+)"[^>]*>/g, (_, id) => t(`${all.get(id) ?? 'MISSING'}}`));
+    return [...xml.matchAll(/<w:p[ >].*?<\/w:p>/g)].map((m) => words(m[0])).filter(Boolean);
+  }
+  function mergeFiles(from: Uint8Array, draft: Uint8Array, main: Uint8Array, combined?: string) {
+    const base = version(from);
+    const ours = version(draft, base.content);
+    const theirs = version(main, base.content);
+    const result = merge(base.content, ours.content, theirs.content);
+    const doc = resolve(result, new Map(combined ? [[result.conflicts[0].id, { combined }]] : [])).doc!;
+    return read(buildDocx(theirs, [ours, base], doc, base)!);
+  }
+  const A = 'Rain falls in spring.';
+  const plain = (a: string, b = 'It ends.') => p(r(a)) + p(r(b));
+
+  it('brings a comment on a paragraph the draft edited, into a file with none and into one that uses its number', () => {
+    const draft = commented(p(r('Rain ') + start(0) + r('falls') + end(0) + r(' in late spring.')) + p(r('It ends.')), [{ id: 0, text: 'Source?' }]);
+    expect(mergeFiles(file(plain(A)), draft, file(plain(A, 'The end.')))).toEqual(['Rain {falls|Source?} in late spring.', 'The end.']);
+    const main = commented(p(r(A)) + p(start(0) + r('The end.') + end(0)), [{ id: 0, text: 'Too short' }]);
+    expect(mergeFiles(file(plain(A)), draft, main)).toEqual(['Rain {falls|Source?} in late spring.', '{The end.|Too short}']);
+  });
+
+  it('keeps comments either side added to a paragraph the other one kept or edited', () => {
+    const noted = commented(p(r('Rain ') + start(0) + r('falls') + end(0) + r(' in spring.')) + p(r('It ends.')), [{ id: 0, text: 'Source?' }]);
+    // The draft only comments; the main document rewords. Then the other way round.
+    expect(mergeFiles(file(plain(A)), noted, file(plain('Heavy rain falls in spring.')))[0]).toBe('Heavy rain {falls|Source?} in spring.');
+    expect(mergeFiles(file(plain(A)), file(plain('Rain falls in late spring.')), noted)[0]).toBe('Rain {falls|Source?} in late spring.');
+  });
+
+  it('has a comment both sides still have once, and leaves out one the main document deleted', () => {
+    const had = (a: string) => commented(p(start(3) + r(a) + end(3)) + p(r('It ends.')), [{ id: 3, text: 'Check' }]);
+    expect(mergeFiles(had(A), had('Rain falls in late spring.'), had(A).slice())[0]).toBe('{Rain falls in late spring.|Check}');
+    expect(mergeFiles(had(A), had('Rain falls in late spring.'), file(plain(A, 'The end.')))).toEqual(['Rain falls in late spring.', 'The end.']);
+  });
+
+  it('keeps both sides’ comments in a combined paragraph', () => {
+    const draft = commented(p(start(0) + r('Rain') + end(0) + r(' falls in May.')) + p(r('It ends.')), [{ id: 0, text: 'Mine' }]);
+    const main = commented(p(r('Rain falls in the ') + start(0) + r('spring') + end(0) + r('.')) + p(r('It ends.')), [{ id: 0, text: 'Theirs' }]);
+    expect(mergeFiles(file(plain(A)), draft, main, 'Rain falls in the spring, in May.')[0]).toBe('{Rain|Mine} falls in the {spring|Theirs}, in May.');
+  });
+
+  it('keeps a comment across paragraphs whole when one of them is edited', () => {
+    const across = (a: string, b: string) => commented(p(start(1) + r(a)) + p(r(b) + end(1)), [{ id: 1, text: 'Both' }]);
+    expect(mergeFiles(across(A, 'It ends.'), across(A, 'It ends well.'), across('Heavy rain falls in spring.', 'It ends.'))).toEqual(['{Heavy rain falls in spring.', 'It ends well.|Both}']);
   });
 });

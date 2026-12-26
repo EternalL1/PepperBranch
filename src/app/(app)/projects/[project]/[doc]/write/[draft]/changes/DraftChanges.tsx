@@ -111,7 +111,7 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
           </span>
           <div>
             <h2>{who} sent this back</h2>
-            <p className="doc text-[17px] text-ink">“{draft.reviewNote}”</p>
+            <p className="doc whitespace-pre-line text-[17px] text-ink">“{draft.reviewNote}”</p>
           </div>
         </section>
       )}
