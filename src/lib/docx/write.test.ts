@@ -1,10 +1,12 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { matchIds } from '../versioning/match';
 import { diffDocs } from '../versioning/diff';
 import { merge, resolve } from '../versioning/merge';
 import { type Doc, blockText } from '../versioning/types';
 import { readDocx, readDocxLike } from './read';
+import { keepPictures } from './pictures';
 import { type Source, buildDocx, markNotes } from './write';
 
 const NS = [
@@ -22,7 +24,7 @@ const STYLES = `<w:styles ${NS}>
 const p = (inner: string, style?: string, extra = '') => `<w:p w14:paraId="00AA">${style || extra ? `<w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${extra}</w:pPr>` : ''}${inner}</w:p>`;
 const r = (text: string, props = '') => `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
 
-function file(body: string, opts: { rels?: string; media?: Record<string, string>; styles?: string; numbering?: string } = {}) {
+function file(body: string, opts: { rels?: string; media?: Record<string, string | Uint8Array>; styles?: string; numbering?: string } = {}) {
   const parts: Record<string, Uint8Array> = {
     '[Content_Types].xml': strToU8(
       '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
@@ -36,7 +38,7 @@ function file(body: string, opts: { rels?: string; media?: Record<string, string
     ),
   };
   if (opts.numbering) parts['word/numbering.xml'] = strToU8(opts.numbering);
-  for (const [name, data] of Object.entries(opts.media ?? {})) parts[`word/${name}`] = strToU8(data);
+  for (const [name, data] of Object.entries(opts.media ?? {})) parts[`word/${name}`] = typeof data === 'string' ? strToU8(data) : new Uint8Array(data);
   return zipSync(parts);
 }
 
@@ -176,7 +178,7 @@ describe('buildDocx', () => {
 describe('a swapped picture', () => {
   const picture = (rId: string) => `<w:r><w:drawing><wp:inline><wp:docPr id="1" name="Chart" descr="Survey chart"/><a:graphic><a:graphicData><a:blip r:embed="${rId}"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   const rel = (rId: string, name: string) => `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`;
-  const withChart = (data: string, rId = 'rId7', name = 'image1.png') => file(V1 + p(picture(rId)), { rels: rel(rId, name), media: { [`media/${name}`]: data } });
+  const withChart = (data: string | Uint8Array, rId = 'rId7', name = 'image1.png') => file(V1 + p(picture(rId)), { rels: rel(rId, name), media: { [`media/${name}`]: data } });
 
   it('gets the same fingerprint for the same picture, whatever its name, and a new one for a new picture', () => {
     const [a, b, c] = [withChart('OLD'), withChart('OLD', 'rId9', 'chart.png'), withChart('NEW')].map((f) => readDocx(f).at(-1)!);
@@ -199,6 +201,40 @@ describe('a swapped picture', () => {
     const target = /r:embed="([^"]+)"/.exec(strFromU8(parts['word/document.xml']))![1];
     const path = new RegExp(`Id="${target}"[^>]*Target="([^"]+)"`).exec(strFromU8(parts['word/_rels/document.xml.rels']))![1];
     expect(strFromU8(parts[`word/${path}`])).toBe('NEW');
+  });
+
+  describe('saved again by Google Docs', () => {
+    const svg = (score: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="120"><rect width="300" height="120" fill="white"/><rect x="20" y="30" width="40" height="80" fill="#36c"/><text x="80" y="60" font-size="12">Mean score ${score} of 5</text></svg>`);
+    /** The fingerprint each upload in turn ends up with. */
+    async function prints(...files: Uint8Array[]) {
+      let was = version(withChart(files[0]));
+      const out = [was.content.at(-1)!.image];
+      for (const f of files.slice(1)) {
+        const now = version(withChart(f, 'rId9', 'image2.png'), was.content);
+        was = { ...now, content: await keepPictures(was, now) };
+        out.push(was.content.at(-1)!.image);
+      }
+      return out;
+    }
+
+    it('isn’t a change for a PNG with the same pixels, however often it’s saved', async () => {
+      const [a, b, c] = await Promise.all([9, 1, 0].map((compressionLevel) => sharp(svg('4.31')).png({ compressionLevel }).toBuffer()));
+      expect(a.equals(b)).toBe(false);
+      const [one, two, three] = await prints(a, b, c);
+      expect([two, three]).toEqual([one, one]);
+    });
+    it('isn’t a change for a JPEG compressed again', async () => {
+      const a = await sharp(svg('4.31')).jpeg({ quality: 90 }).toBuffer();
+      const b = await sharp(a).jpeg({ quality: 78 }).toBuffer();
+      const [one, two] = await prints(a, b);
+      expect(two).toBe(one);
+    });
+    it('still is one when a number in the picture changed', async () => {
+      for (const kind of ['png', 'jpeg'] as const) {
+        const [one, two] = await prints(await sharp(svg('4.31'))[kind]().toBuffer(), await sharp(svg('4.37'))[kind]().toBuffer());
+        expect(two).not.toBe(one);
+      }
+    });
   });
 });
 

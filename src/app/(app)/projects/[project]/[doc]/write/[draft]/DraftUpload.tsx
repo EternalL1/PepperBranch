@@ -15,6 +15,7 @@ import { changedFile } from './changedFile';
 import '../../document.css';
 import { SideColumn } from '@/components/app/SideColumn';
 import { DeleteDraft } from './DeleteDraft';
+import { OpenInGoogle } from './OpenInGoogle';
 import { toast } from '@/components/app/Toaster';
 
 /**
@@ -71,6 +72,14 @@ export function DraftUpload({
   const [edited, setEdited] = useState<boolean | null>(null);
   const [googleError, setGoogleError] = useState('');
   const asked = useRef(0);
+  // From pressing Connect until Google's page opens. Pressing Back there can
+  // bring this page back as it was, so the loading screen goes then.
+  const [connecting, setConnecting] = useState(false);
+  useEffect(() => {
+    const shown = () => setConnecting(false);
+    window.addEventListener('pageshow', shown);
+    return () => window.removeEventListener('pageshow', shown);
+  }, []);
 
   // When you come back from Google Docs: pick up a copy you just opened, and
   // see whether you edited it. At most every 10 seconds, so tab-hopping stays cheap.
@@ -200,16 +209,7 @@ export function DraftUpload({
     </label>
   );
   // The one black button: Google Docs once it's connected, else uploading a Word file.
-  const openInGoogle = (className: string) => (
-    <form method="post" action="/google/open" target="_blank">
-      <input type="hidden" name="project" value={ids.project} />
-      <input type="hidden" name="document" value={ids.document} />
-      <input type="hidden" name="draft" value={draft.id} />
-      <button type="submit" className={className}>
-        Open in {F.google}
-      </button>
-    </form>
-  );
+  const openInGoogle = (className: string) => <OpenInGoogle ids={{ ...ids, draft: draft.id }} google={F.google} copied={!!copy} className={className} />;
   // Connected or not: the steps for doing it by hand go through Google Sheets too.
   const extrasWarning = extras && !copy && (
     <p className="m-0 mb-3 text-[.9em]">
@@ -218,8 +218,9 @@ export function DraftUpload({
   );
 
   return (
-    <main className="wide" inert={!!busy}>
+    <main className="wide" inert={!!busy || connecting}>
       {busy && stage && <BusyScreen hint={HINT} {...stage} />}
+      {connecting && <BusyScreen title="Connecting to Google Drive" steps={['Opening Google’s sign-in page']} hint="This can take a moment on a slow connection." />}
       <div className="page-head">
         <div>
           <h1>{draft.name}</h1>
@@ -306,7 +307,12 @@ export function DraftUpload({
                 <>
                   <p className="meta m-0 mb-3">Connect once, then open your draft in {F.google} and bring it back with one click. vDocs can only see the files it makes in your Drive.</p>
                   {extrasWarning}
-                  <a className="btn small" href={`/google/connect?next=${encodeURIComponent(path)}`}>
+                  <a
+                    className="btn small"
+                    href={`/google/connect?next=${encodeURIComponent(path)}`}
+                    // Not when it opens in another tab: this page stays as it is.
+                    onClick={(e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && setConnecting(true)}
+                  >
                     Connect Google Drive
                   </a>
                 </>

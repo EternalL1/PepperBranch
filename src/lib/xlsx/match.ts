@@ -35,11 +35,11 @@ export function matchSheets(before: Doc, after: Doc, makeId: () => string = newI
     left.delete(o);
   };
   for (const n of now) pair(n, [...left].find((o) => blockText(o.head) === blockText(n.head)));
-  // Renamed: a sheet left over on each side that shares at least half its rows.
+  // Renamed: a sheet left over on each side that shares at least half its rows. Not by their formulas' results: one edit can change those in every row.
   for (const n of now) {
     if (pairs.has(n)) continue;
-    const texts = new Set(n.rows.map(blockText));
-    pair(n, [...left].find((o) => (o.rows.length || n.rows.length ? o.rows.filter((r) => texts.has(blockText(r))).length * 2 >= Math.max(o.rows.length, n.rows.length) : left.size === 1)));
+    const texts = new Set(n.rows.map(rowKey));
+    pair(n, [...left].find((o) => (o.rows.length || n.rows.length ? o.rows.filter((r) => texts.has(rowKey(r))).length * 2 >= Math.max(o.rows.length, n.rows.length) : left.size === 1)));
   }
   return now.flatMap((n) => {
     const o = pairs.get(n);
@@ -53,6 +53,9 @@ const key = (row: Block, column: number) => {
   const c = row.cells!.find(([n]) => n === column);
   return c ? (c[2] ? '=' : c[1]) : '';
 };
+
+/** A whole row, compared that way. */
+const rowKey = (row: Block) => JSON.stringify(row.cells!.map(([n, text, formula]) => [n, formula ? '=' : text]));
 
 /** Rows this alike are the same row, edited. */
 const SIMILAR = 0.5;

@@ -137,6 +137,12 @@ group('comparing', () => {
     expect(describe(d.counts)).toBe('1 sheet');
     expect(listChanges(d)).toEqual([['Sheet Data', 'Sheet Raw data']]);
   });
+  it('follows a renamed sheet when one edit changed the formulas in every row', () => {
+    const shares = (a: number): Value[][] => [['a', a], ['b', 2], ['c', 5]].map(([k, n]) => [k, n, { f: 'B1/SUM(B$1:B$3)', v: (n as number) / (a + 7) }]) as Value[][];
+    const d = compare({ Budget: shares(3) }, { 'Budget 2027': shares(7) });
+    expect(describe(d.counts)).toBe('1 cell and 1 sheet');
+    expect(d.sheets[0].was).toBe('Budget');
+  });
   it('shows new and deleted sheets', () => {
     const d = compare({ A: people, Old: [['x', 'y']] }, { A: people, New: [['p', 'q'], ['r', 's']] });
     expect(listChanges(d)).toEqual([['', 'New sheet New, 2 rows'], ['Sheet Old, 1 row', '']]);
