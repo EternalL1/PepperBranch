@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ProjectSkeleton } from '@/components/app/Skeleton';
 import { Crumbs, TopBar } from '@/components/app/TopBar';
+import { TutorialInvite } from '@/components/app/Tutorial';
 import { getDocumentPreviews, listProjectWaiting, getProject } from '@/lib/data';
 import { listProjects as sampleProjects } from '@/lib/demo';
 import { ProjectTabs } from './ProjectTabs';
@@ -68,6 +69,8 @@ async function ProjectBody({ params }: Props) {
         </div>
       </div>
       <ProjectTabs project={project} previews={previews} />
+      {/* With one project you land here, not on Your projects. */}
+      {project.live && <TutorialInvite />}
     </>
   );
 }
