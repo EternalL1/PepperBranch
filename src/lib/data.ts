@@ -227,6 +227,8 @@ export type LiveDraft = {
     name: string;
     status: DraftStatus;
     reviewNote: string;
+    /** Changes whenever the draft does. A save says which one it started from. */
+    rev: string;
     startedFrom: number;
     content: Doc;
     versions: DraftVersionRow[];
@@ -255,7 +257,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
     getClaimedUser(supabase),
     supabase
       .from('drafts')
-      .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, google_file, google_from')
+      .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, rev, google_file, google_from')
       .eq('id', draftId)
       .eq('document_id', documentId)
       .maybeSingle(),
@@ -284,6 +286,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
       name: d.name as string,
       status: d.status as DraftStatus,
       reviewNote: d.review_note as string,
+      rev: d.rev as string,
       startedFrom: base.number as number,
       content,
       versions: (versions ?? []).map((v) => ({ id: v.id as string, note: v.note as string, when: clock(v.created_at as string) })),
@@ -296,7 +299,7 @@ export async function getMyDraft(projectId: string, documentId: string, draftId:
 export type DraftView = {
   project: Project;
   document: { id: string; title: string };
-  draft: { id: string; name: string; status: DraftStatus; reviewNote: string; when: string; author: Project['members'][number] | undefined; mine: boolean; /** Its newest saved version: what a submitted draft says. */ version: string | null };
+  draft: { id: string; name: string; status: DraftStatus; reviewNote: string; when: string; author: Project['members'][number] | undefined; mine: boolean; /** Its newest saved version: what a submitted draft says. */ version: string | null; /** Changes whenever the draft does. */ rev: string };
   /** The main version the draft started from. */
   base: { id: string; number: number; content: Doc };
   /** What the draft says now: the autosave, else its newest version, else where it started. */
@@ -326,7 +329,7 @@ export async function getDraftView(projectId: string, documentId: string, draftI
     getClaimedUser(supabase),
     supabase
       .from('drafts')
-      .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, updated_at')
+      .select('id, name, status, review_note, author_id, working, base_version_id, head_version_id, rev, updated_at')
       .eq('id', draftId)
       .eq('document_id', documentId)
       .maybeSingle(),
@@ -356,6 +359,7 @@ export async function getDraftView(projectId: string, documentId: string, draftI
       author: found.project.members.find((m) => m.id === d.author_id),
       mine: d.author_id === user.id,
       version: d.head_version_id as string | null,
+      rev: d.rev as string,
     },
     base: { id: base.id as string, number: base.number as number, content: base.content as Doc },
     ours: (d.working as Doc | null) ?? (head?.content as Doc | undefined) ?? (base.content as Doc),

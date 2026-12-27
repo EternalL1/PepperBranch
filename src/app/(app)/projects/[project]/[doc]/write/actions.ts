@@ -41,35 +41,46 @@ export async function startDraft(projectId: string, documentId: string, name: st
   redirect(`/projects/${projectId}/${documentId}/write/${data as string}`);
 }
 
-/** Autosave. Returns false if it wasn't saved. */
-export async function saveDraft(draftId: string, content: unknown): Promise<boolean> {
+/**
+ * Which draft a save started from: every rev it could be at now, as a save
+ * whose reply was lost may have worked. `rev` is what this save makes it.
+ */
+export type SaveStep = { from: string[]; rev: string };
+/** 'changed': the draft was changed somewhere else since, so nothing was saved over it. */
+export type Saved = 'saved' | 'changed' | 'failed';
+
+/** Autosave. */
+export async function saveDraft(draftId: string, content: unknown, { from, rev }: SaveStep): Promise<Saved> {
   const doc = parseDoc(content);
-  if (!doc || isSample(draftId)) return false;
+  if (!doc || isSample(draftId)) return 'failed';
   const supabase = await signedInClient();
-  const { error } = await supabase.rpc('save_draft', { p_draft: draftId, p_content: doc });
-  if (error) console.error('Autosave failed:', error.message);
-  return !error;
+  const { error } = await supabase.rpc('save_draft', { p_draft: draftId, p_content: doc, p_from: from, p_rev: rev });
+  if (!error) return 'saved';
+  if (error.code === '40001') return 'changed';
+  console.error('Autosave failed:', error.message);
+  return 'failed';
 }
 
-export type SavedVersion = { id: string; note: string } | { error: string };
+export type SavedVersion = { id: string; note: string } | { error: string; changed?: true };
 
 /** "Name this version": what's on the page now, with a short note. */
-export async function saveVersion(draftId: string, content: unknown, note: string): Promise<SavedVersion> {
+export async function saveVersion(draftId: string, content: unknown, note: string, { from, rev }: SaveStep): Promise<SavedVersion> {
   const doc = parseDoc(content);
   const n = note.trim();
   if (!n) return { error: 'Add a short note first.' };
   if (n.length > 200) return { error: 'Keep the note under 200 characters.' };
   if (!doc || isSample(draftId)) return { error: 'This draft couldn’t be read. Reload the page and try again.' };
   const supabase = await signedInClient();
-  const { data, error } = await supabase.rpc('save_draft_version', { p_draft: draftId, p_content: doc, p_note: n });
+  const { data, error } = await supabase.rpc('save_draft_version', { p_draft: draftId, p_content: doc, p_note: n, p_from: from, p_rev: rev });
   if (error) {
+    if (error.code === '40001') return { error: 'This draft changed somewhere else, so this version wasn’t saved.', changed: true };
     console.error('Save version failed:', error.message);
     return { error: 'The version couldn’t be saved. Try again in a moment.' };
   }
   return { id: data as string, note: n };
 }
 
-export type ReviewResult = { error: string };
+export type ReviewResult = { error: string; /** The draft changed somewhere else, so the page should show how it is now. */ changed?: true };
 
 const draftHref = (projectId: string, documentId: string, draftId: string) => `/projects/${projectId}/${documentId}/write/${draftId}`;
 
@@ -148,7 +159,7 @@ export async function sendBackDraft(projectId: string, documentId: string, draft
 
 /**
  * Merge a draft into the main document: work out the merged text here, then
- * save it as the next main version. If someone merged in between, merge again.
+ * save it as the next main version. If someone merged in between, or the draft changed, merge again.
  * A reviewer passes `seen`, the draft's version on their screen: if the author
  * has resubmitted since, nothing is merged that the reviewer hasn't read.
  */
@@ -170,7 +181,7 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
     // When the main document moved on, the merged text needs a file of its own. Otherwise the draft's file is it.
     const stored = view.main.id === view.base.id ? { file: null } : await storeMergedFile(supabase, projectId, view, preview.merged);
     if ('failed' in stored) return { error: 'The merged Word file couldn’t be made, so nothing was merged. Try again in a moment. If it keeps happening, start a new draft from the newest version and upload your file there.' };
-    const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged, p_file: stored.file });
+    const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged, p_file: stored.file, p_from: view.draft.rev });
     if (!error) {
       revalidatePath(`/projects/${projectId}/${documentId}`);
       redirect(`/projects/${projectId}/${documentId}?merged=${draftId}`);
@@ -180,7 +191,7 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
       return { error: error.code === '42501' || error.code === '22023' ? error.message : 'The draft couldn’t be merged. Try again in a moment.' };
     }
   }
-  return { error: 'Others are merging into this document right now. Try again in a moment.' };
+  return { error: 'This document or draft is changing right now. Try again in a moment.' };
 }
 
 /**
@@ -205,10 +216,10 @@ export async function settleConflicts(projectId: string, documentId: string, dra
   }
   const stored = await storeMergedFile(supabase, projectId, view, out.doc);
   if ('failed' in stored) return { error: 'The Word file couldn’t be updated with your choices, so nothing was saved. Try again in a moment. If you combined a table or a text box, keep one side instead.' };
-  const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc, p_file: stored.file });
+  const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc, p_file: stored.file, p_from: view.draft.rev });
   if (error) {
     console.error('Settling conflicts failed:', error.message);
-    if (error.code === '40001') return { error: 'Someone merged into the main document just now. Reload the page to see their changes, then settle again.' };
+    if (error.code === '40001') return { error: 'The main document or your draft changed just now. Reload the page to see how they are now, then settle again.' };
     return { error: error.code === '22023' ? error.message : 'Your draft couldn’t be updated. Try again in a moment.' };
   }
   redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
@@ -219,7 +230,7 @@ export async function settleConflicts(projectId: string, documentId: string, dra
  * file in storage; here it's read back, its paragraphs are matched to your
  * draft's so the changes line up, and it's saved. Then your changes open.
  */
-export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string; version?: string }): Promise<ReviewResult> {
+export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string; version?: string; /** The draft's rev on your page. */ rev: string }): Promise<ReviewResult> {
   const supabase = await signedInClient();
   const found = await getMyDraft(projectId, documentId, draftId);
   if (!found) return { error: 'This draft couldn’t be found.' };
@@ -230,7 +241,7 @@ export async function uploadDraftVersion(projectId: string, documentId: string, 
     console.error('Reading the upload failed:', downloadError?.message);
     return { error: `${file.name} couldn’t be read. Try uploading it again.` };
   }
-  const saved = await saveDraftFile(supabase, found, new Uint8Array(await data.arrayBuffer()), file.path, file.name, `Uploaded ${file.name}`, file.version);
+  const saved = await saveDraftFile(supabase, found, new Uint8Array(await data.arrayBuffer()), file.path, file.name, `Uploaded ${file.name}`, file.rev, file.version);
   if ('error' in saved) return saved;
   revalidatePath(`/projects/${projectId}/${documentId}`);
   redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
@@ -277,7 +288,7 @@ export async function uploadDraftParts(projectId: string, documentId: string, dr
     console.error('Saving the upload failed:', upError.message);
     return { retry: true };
   }
-  const saved = await saveDraftFile(supabase, found, bytes, path, name, `Uploaded ${name}`, String(form.get('version') ?? ''));
+  const saved = await saveDraftFile(supabase, found, bytes, path, name, `Uploaded ${name}`, String(form.get('rev') ?? ''), String(form.get('version') ?? ''));
   if ('error' in saved) return saved;
   revalidatePath(`/projects/${projectId}/${documentId}`);
   redirect(`${draftHref(projectId, documentId, draftId)}/changes`);
@@ -307,7 +318,7 @@ export async function updateFromGoogle(projectId: string, documentId: string, dr
     console.error('Saving the Google Doc failed:', upError.message);
     return { error: `Y${yours.slice(1)} couldn’t be saved. Try again in a moment.` };
   }
-  const saved = await saveDraftFile(supabase, found, bytes, path, `Y${yours.slice(1)}`, `Updated from ${google}`);
+  const saved = await saveDraftFile(supabase, found, bytes, path, `Y${yours.slice(1)}`, `Updated from ${google}`, found.draft.rev);
   if ('error' in saved) return saved;
   // The copy now matches the draft again, so the next update can come from it too.
   await supabase.rpc('set_draft_google', { p_draft: draftId, p_file: copy.file, p_from: saved.version });
@@ -374,6 +385,11 @@ async function saveDraftFile(...args: Parameters<typeof tryDraftFile>) {
   return saved;
 }
 
+const CHANGED: ReviewResult = {
+  error: 'Your draft changed in another tab or on another device after you opened this page, so this file wasn’t added. The page now shows your newest draft. If your file should come after it, upload it again.',
+  changed: true,
+};
+
 async function tryDraftFile(
   supabase: Awaited<ReturnType<typeof createClient>>,
   found: NonNullable<Awaited<ReturnType<typeof getMyDraft>>>,
@@ -381,9 +397,12 @@ async function tryDraftFile(
   path: string,
   name: string,
   note: string,
+  /** The draft's rev this file goes after. */
+  rev: string,
   /** The new version's id, made by the browser so it can keep the file under it. */
   id?: string,
-): Promise<{ error: string } | { version: string }> {
+): Promise<ReviewResult | { version: string }> {
+  if (found.draft.rev !== rev) return CHANGED;
   if (found.draft.status !== 'open' && found.draft.status !== 'sent_back') return { error: 'This draft is waiting for review, so it can’t be changed now. Withdraw it first.' };
   let doc;
   try {
@@ -403,7 +422,9 @@ async function tryDraftFile(
     p_file: path,
     p_note: note.slice(0, 200),
     p_id: id && UUID.test(id) ? id : crypto.randomUUID(),
+    p_from: rev,
   });
+  if (error?.code === '40001') return CHANGED;
   if (error) {
     console.error('Saving the upload failed:', error.message);
     return { error: error.code === '22023' ? error.message : 'Your file couldn’t be saved. Try again in a moment.' };
