@@ -40,7 +40,7 @@ export default function PrivacyPage() {
         </ul>
         <h3>Small things your browser keeps</h3>
         <ul>
-          <li>Cookies that keep you signed in, and a short-lived cookie (10 minutes) used only while you connect Google Drive.</li>
+          <li>Cookies that keep you signed in until 24 hours pass without you using vDocs, and a short-lived cookie (10 minutes) used only while you connect Google Drive.</li>
           <li>Your choice of dark mode, and where you are in the tutorial.</li>
           <li>A copy of the Word files you open, so they open faster next time. It&apos;s removed when you sign out.</li>
         </ul>
