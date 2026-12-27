@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Contact, LegalPage } from '@/components/LegalPage';
+import { PRIVACY_UPDATED } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Privacy policy · vDocs',
   description: 'What vDocs collects, why, who can see it, and how to remove it.',
 };
-
-const UPDATED = 'December 26, 2026';
 
 /*
  * Written from what the app really does: Supabase holds accounts, projects
@@ -16,7 +15,7 @@ const UPDATED = 'December 26, 2026';
  */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated={UPDATED}>
+    <LegalPage title="Privacy policy" updated={PRIVACY_UPDATED}>
         <p>
           vDocs helps groups write a paper together without overwriting each other. This page explains what we keep about you, why, who can see it,
           and how to remove it. In short: we keep only what the app needs to work, we never sell it, and we show no ads and use no tracking.
@@ -26,6 +25,7 @@ export default function PrivacyPage() {
         <h3>Your account</h3>
         <ul>
           <li>Your email address and the name you give. Your password is stored only as a secure hash; nobody can read it, including us.</li>
+          <li>When you agreed to our terms and this policy, and which versions they were.</li>
         </ul>
         <h3>What you write and upload</h3>
         <ul>

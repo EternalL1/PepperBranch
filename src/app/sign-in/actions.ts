@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { homePath } from '@/lib/home';
+import { AGREE_FIRST, PRIVACY_UPDATED, TERMS_UPDATED } from '@/lib/legal';
 import { safeNext } from '@/lib/safeNext';
 import { endSession, startSession } from '@/lib/session';
 import { MIN_PASSWORD, hasSupabase } from '@/lib/supabase/config';
@@ -11,7 +12,7 @@ import { createClient } from '@/lib/supabase/server';
 export type AuthState =
   | { status: 'idle' }
   /** Something to fix in the form; `field` is where focus goes. */
-  | { status: 'error'; field: 'email' | 'password' | null; message: string; email: string }
+  | { status: 'error'; field: 'email' | 'password' | 'agree' | null; message: string; email: string }
   /** Account made, but Supabase wants the address confirmed first (only if "Confirm email" is on). */
   | { status: 'confirm'; email: string }
   /** The reset link is on its way. `sure` is false when we couldn't check there's an account. */
@@ -31,7 +32,7 @@ function read(formData: FormData) {
   return { email: String(formData.get('email') ?? '').trim(), password: String(formData.get('password') ?? ''), next: safeNext(formData.get('next')) };
 }
 
-const err = (field: 'email' | 'password' | null, message: string, email: string): AuthState => ({ status: 'error', field, message, email });
+const err = (field: 'email' | 'password' | 'agree' | null, message: string, email: string): AuthState => ({ status: 'error', field, message, email });
 
 /** Sign in with your email and password. Without Supabase, any valid address signs you straight in. */
 export async function signIn(_previous: AuthState, formData: FormData): Promise<AuthState> {
@@ -56,13 +57,22 @@ export async function signIn(_previous: AuthState, formData: FormData): Promise<
 export async function signUp(_previous: AuthState, formData: FormData): Promise<AuthState> {
   const { email, password, next } = read(formData);
   if (!EMAIL.test(email)) return err('email', 'Enter a full email, like name@school.edu', email);
+  if (hasSupabase && password.length < MIN_PASSWORD) return err('password', `Use at least ${MIN_PASSWORD} characters.`, email);
+  if (!formData.has('agree')) return err('agree', AGREE_FIRST, email);
   if (!hasSupabase) {
     await startSession(email);
     redirect(next);
   }
-  if (password.length < MIN_PASSWORD) return err('password', `Use at least ${MIN_PASSWORD} characters.`, email);
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(next)}` } });
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(next)}`,
+      // What you agreed to and when, kept with the account.
+      data: { agreed: { at: new Date().toISOString(), terms: TERMS_UPDATED, privacy: PRIVACY_UPDATED } },
+    },
+  });
   if (error) {
     if (error.code === 'user_already_exists') return err('email', 'There’s already an account with this email. Sign in instead.', email);
     if (error.code === 'weak_password') return err('password', 'Choose a harder password to guess.', email);
