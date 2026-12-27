@@ -1,5 +1,5 @@
 -- Stops a draft open in two tabs, or on two devices, from overwriting itself.
--- Run once in the Supabase SQL editor, after 20270106000000_remove_members_files.sql,
+-- Run once in the Supabase SQL editor, after 20270106000001_remove_members_files.sql,
 -- before releasing the app that uses it. The app before it keeps working.
 --
 -- Every change to a draft gives it a new `rev`. Whoever saves says which rev

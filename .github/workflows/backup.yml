@@ -1,0 +1,44 @@
+name: Backup
+
+# Once a day, a locked copy of the live database and files goes to a private Cloudflare R2 bucket.
+# Setting it up, and restoring: README, "Automatic backups".
+on:
+  schedule:
+    # 2:23 am in Manila and Singapore. Not on the hour, when GitHub is busiest and may skip a run.
+    - cron: '23 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+
+jobs:
+  backup:
+    # Off until it's set up, so it doesn't fail every night before then.
+    if: vars.BACKUP_READY == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Its secrets can only be used from main.
+    environment: backup
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.8.0
+      - run: scripts/backup.sh
+        env:
+          DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          FILES_URL: ${{ secrets.BACKUP_FILES_URL }}
+          FILES_REGION: ap-southeast-1
+          FILES_KEY_ID: ${{ secrets.BACKUP_FILES_KEY_ID }}
+          FILES_SECRET: ${{ secrets.BACKUP_FILES_SECRET }}
+          BACKUP_URL: ${{ secrets.BACKUP_R2_URL }}
+          BACKUP_REGION: auto
+          BACKUP_BUCKET: vdocs-backup
+          BACKUP_KEY_ID: ${{ secrets.BACKUP_R2_KEY_ID }}
+          BACKUP_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          BACKUP_CERT: ${{ secrets.BACKUP_CERT }}
