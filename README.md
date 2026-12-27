@@ -66,10 +66,62 @@ The database enforces who can delete, not only the buttons. Every merged version
 
 Supabase's Free plan has no backups, and on any plan its backups leave out the uploaded Word files. So:
 
-- Keep your own copy of anything important.
+- [Automatic backups](#automatic-backups) save both every day, once they're set up. Keep your own copy of anything important too.
 - Supabase's free plan pauses a project after a week without use. `vercel.json` calls `/keep-alive` once a day, which makes one small read. It only runs on the live site.
 - Export the data before running a new migration. The export holds people's emails and password hashes: never commit it.
 - Don't delete a user in the Supabase dashboard without checking. Their drafts go too.
+
+### Automatic backups
+
+`.github/workflows/backup.yml` runs `scripts/backup.sh` every day at about 2:23 am in Manila and Singapore. It copies the live database and the uploaded files to a private Cloudflare R2 bucket. Everything is locked (encrypted) first, and only your private key opens it. It does nothing until these steps are done.
+
+**1. Make your key.** On your Mac, outside this folder. It asks you to make up a password:
+
+```bash
+mkdir -p ~/vdocs-backup-key && cd ~/vdocs-backup-key && openssl req -x509 -newkey rsa:4096 -keyout private.pem -out public.pem -days 36500 -subj "/CN=vDocs backup"
+```
+
+Keep `private.pem` and its password in two safe places, such as a password manager and a USB drive. **Without both, no backup can ever be opened.** Never commit or send `private.pem`.
+
+**2. Make the bucket.** In Cloudflare → R2 (it asks for a card; the first 10 GB is free), create a bucket named `vdocs-backup`, with public access off. In its Settings, add:
+
+| Rule | Applies to (prefix) | Setting |
+| --- | --- | --- |
+| Object lifecycle | `db/` | Delete after 30 days |
+| Object lifecycle | `files/` | Delete after 65 days |
+| Bucket lock | everything | Keep for 29 days, so nobody can delete new backups |
+
+Files are kept longer because each month has its own full copy, and the oldest database copy may still need last month's.
+
+**3. Make the R2 token.** R2 → API Tokens → Object Read & Write, for `vdocs-backup` only.
+
+**4. Get the Supabase details.** Connect → **Session pooler** gives the database address; put the database password in it. Storage → S3 gives the endpoint and a new access key.
+
+**5. Give them to GitHub.** In the repo's Settings → Environments, make one named `backup`, and under Deployment branches allow only `main`. Add these as its secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `BACKUP_DB_URL` | The session pooler address, with the password |
+| `BACKUP_FILES_URL` | Supabase's S3 endpoint |
+| `BACKUP_FILES_KEY_ID`, `BACKUP_FILES_SECRET` | Supabase's S3 access key |
+| `BACKUP_R2_URL` | `https://<account id>.r2.cloudflarestorage.com` |
+| `BACKUP_R2_KEY_ID`, `BACKUP_R2_SECRET` | The R2 token |
+| `BACKUP_CERT` | Everything in `public.pem` (not `private.pem`) |
+
+**6. Turn it on.** Settings → Secrets and variables → Actions → Variables: add `BACKUP_READY` with the value `yes`. Then run it once: Actions → Backup → Run workflow.
+
+GitHub emails you if a backup fails. It also switches daily jobs off when a public repo has had no activity for 60 days, so look at the Actions page now and then.
+
+### Restoring a backup
+
+Always restore into a new project, never the live one:
+
+1. Make a new Supabase project and run every file in `supabase/migrations/`, as in [Connecting Supabase](#connecting-supabase). If a migration is newer than the backup, leave it out and run it after step 3.
+2. On your Mac, install the tools: `brew install awscli libpq openssl`, and put `psql` on your path as Homebrew says.
+3. Set `DB_URL`, `FILES_URL`, `FILES_REGION`, `FILES_KEY_ID` and `FILES_SECRET` for the **new** project, `BACKUP_URL`, `BACKUP_REGION=auto`, `BACKUP_BUCKET=vdocs-backup`, `BACKUP_KEY_ID` and `BACKUP_SECRET` for the bucket, and `BACKUP_PRIVATE_KEY` to where `private.pem` is. Then run `scripts/restore.sh`.
+4. Point the live site at the new project, and turn on its sign-in and email settings again.
+
+People keep their passwords. `.github/workflows/backup-test.yml` does a whole backup and restore with made-up data whenever a migration or one of these scripts changes.
 
 ## Checks
 

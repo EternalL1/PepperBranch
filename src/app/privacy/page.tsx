@@ -105,6 +105,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Google</strong>, only if you connect Google Drive.
           </li>
+          <li>
+            <strong>Cloudflare</strong> keeps our backups, and <strong>GitHub</strong> runs the job that makes them each day. Backups are encrypted before
+            they are stored, with a key that neither company has.
+          </li>
           <li>The company that hosts this website, which keeps short technical logs (such as IP addresses) to run it and keep it secure.</li>
         </ul>
         <p>They process data for us under their own security and privacy terms, and only to provide their service.</p>
@@ -120,6 +124,10 @@ export default function PrivacyPage() {
           We keep your account and work while your account exists, so your group&apos;s history stays complete. To delete your account and the data tied to
           it, <Contact label="email us" /> from the address you signed up with. Versions you saved in a shared
           project are part of that project&apos;s history; ask us and we&apos;ll remove your name from them.
+        </p>
+        <p>
+          What you delete can stay in our encrypted backups for up to about two months, until those copies are deleted. We use backups only to bring
+          vDocs back if something goes wrong.
         </p>
 
         <h2>Children</h2>
