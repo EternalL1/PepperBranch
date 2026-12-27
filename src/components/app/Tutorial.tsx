@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Orchid } from '@/components/Orchid';
 import { HOME, isAt, LEVELS, petals, STEPS } from '@/lib/tutorial';
 import './tutorial.css';
@@ -76,13 +76,25 @@ export function TutorialInvite() {
 /** Next keeps pages you've left in the document, hidden; only what's on screen counts. */
 const onScreen = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0);
 
-/** The guide: says what to do next, highlights where, and moves on once you've done it. */
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Brings what to press into view when it's off the screen, or under the bar or the guide's card. */
+function reveal(target: HTMLElement, card: HTMLElement | null) {
+  const { top, bottom } = target.getBoundingClientRect();
+  const phone = window.innerWidth <= 900;
+  const floor = window.innerHeight - (phone ? (card?.offsetHeight ?? 0) + 24 : 24);
+  if (top < 90 || bottom > floor) window.scrollBy({ top: top - Math.max(100, (floor - (bottom - top)) / 2), behavior: calm() ? 'auto' : 'smooth' });
+}
+
+/** The guide: says what to do next, highlights where, and moves on once you've done it. Until then, nothing else on the page works. */
 export function Tutorial() {
   const path = usePathname();
   const saved = useSyncExternalStore(subscribe, () => read('sessionStorage', STEP), () => null);
   const index = saved === null ? -1 : Number(saved);
   const step = STEPS[index];
   const card = useRef<HTMLElement>(null);
+  // The step on which you last pressed something that's off.
+  const [strayed, setStrayed] = useState(-1);
 
   useEffect(() => {
     if (!step) return;
@@ -104,14 +116,7 @@ export function Tutorial() {
       marked = target;
       if (!target) return;
       target.setAttribute('data-quest', '');
-      // Bring it into view when it's off the screen, or under the bar or this card.
-      const { top, bottom } = target.getBoundingClientRect();
-      const phone = window.innerWidth <= 900;
-      const floor = window.innerHeight - (phone ? (card.current?.offsetHeight ?? 0) + 24 : 24);
-      if (top < 90 || bottom > floor) {
-        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        window.scrollBy({ top: top - Math.max(100, (floor - (bottom - top)) / 2), behavior: calm ? 'auto' : 'smooth' });
-      }
+      reveal(target, card.current);
     };
     look();
     const watch = new MutationObserver(look);
@@ -122,7 +127,33 @@ export function Tutorial() {
     };
   }, [path, index, step]);
 
-  if (index < 0 || !path.startsWith(HOME)) return null;
+  // Only the highlighted part works, so you can't click your way out of the tutorial by mistake.
+  const practising = !!step && path.startsWith(HOME);
+  useEffect(() => {
+    if (!practising) return;
+    const guard = (e: Event) => {
+      // What the page does by itself isn't you straying.
+      if (!e.isTrusted || !(e.target instanceof Element)) return;
+      const control = e.target.closest('a, button, input, textarea, select, label, summary');
+      if (!control || card.current?.contains(control)) return;
+      // Arrow keys switch tabs without a click.
+      if (e instanceof KeyboardEvent && !(e.key.startsWith('Arrow') && control.matches('[role="tab"]'))) return;
+      const target = onScreen(step.target);
+      if (isAt(path, step.at) && (target?.contains(control) || (step.also && control.closest(step.also)))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setStrayed(index);
+      if (target) reveal(target, card.current);
+      if (!calm()) card.current?.animate({ transform: ['none', 'scale(1.02)', 'none'] }, { duration: 200, easing: 'ease-out' });
+    };
+    // Before the page's own handlers. auxclick: the middle button opens links too.
+    const kinds = ['click', 'auxclick', 'keydown'];
+    kinds.forEach((kind) => window.addEventListener(kind, guard, true));
+    return () => kinds.forEach((kind) => window.removeEventListener(kind, guard, true));
+  }, [practising, path, index, step]);
+
+  // Left with the browser's own buttons: the way back stays on screen, and your own pages work as usual.
+  if (index < 0 || (!step && !path.startsWith(HOME))) return null;
   const finished = !step;
   const lost = step && !isAt(path, step.at) && !(step.to && isAt(path, step.to));
   return (
@@ -135,9 +166,10 @@ export function Tutorial() {
           {finished
             ? 'Write in a draft, check it, merge it. The same steps work in your own projects.'
             : lost
-              ? 'You’ve left this step’s page. Look around as long as you like, then come back.'
+              ? 'You’ve left this step’s page. Go back to carry on, or press × to leave the tutorial.'
               : step.body}
         </p>
+        {strayed === index && !lost && <p className="quest-stray">For now, only the highlighted part works. To leave the tutorial, press ×.</p>}
       </div>
       {lost && (
         <Link className="btn small" href={step.at.endsWith('/') ? `${step.at}carl` : step.at}>

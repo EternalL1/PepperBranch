@@ -16,6 +16,8 @@ export type Step = {
   at: string;
   /** What to press, highlighted on the page. */
   target: string;
+  /** What else works on this step: everything outside the highlight is off, so you can't wander away. It also lets you redo what a reload undid. */
+  also?: string;
   /** Finished by arriving at an address that starts with this… */
   to?: string;
   /** …or once this shows on the page. */
@@ -53,6 +55,7 @@ export const STEPS: Step[] = [
     body: 'Red was removed and green was added. Ana changed one of the same sentences, so you choose what it says. Scroll up and press Settle 1 conflict.',
     at: `${PAPER}/review`,
     target: '.page-head .btn.primary',
+    also: '.diff-nav',
     to: `${PAPER}/conflict`,
   },
   {
@@ -61,6 +64,7 @@ export const STEPS: Step[] = [
     body: 'Keep your sentence, keep Ana’s, or write one that says both.',
     at: `${PAPER}/conflict`,
     target: '.sides',
+    also: '.combine',
     shows: '.result .doc',
   },
   {
@@ -69,6 +73,7 @@ export const STEPS: Step[] = [
     body: 'Merging puts your changes into the main document, where the whole group can read them.',
     at: `${PAPER}/conflict`,
     target: '.result .btn.primary',
+    also: '.sides, .combine',
     shows: '.done',
   },
   {
@@ -77,6 +82,7 @@ export const STEPS: Step[] = [
     body: 'Every version of the main document is kept. Press View history.',
     at: `${PAPER}/conflict`,
     target: '.done a',
+    also: '.sides, .combine, .result .btn.primary',
     to: `${PAPER}/history`,
   },
   {
@@ -93,6 +99,7 @@ export const STEPS: Step[] = [
     body: 'You can compare or restore old versions here. Now a teammate needs you: press the highlighted link at the top.',
     at: `${PAPER}/history`,
     target: `.crumbs a[href="${HOME}"]`,
+    also: '.vcard',
     to: HOME,
   },
   {
@@ -109,6 +116,7 @@ export const STEPS: Step[] = [
     body: 'Carl finished a draft and submitted it. Press Review draft.',
     at: HOME,
     target: '#panel-reviews a.btn',
+    also: '#tab-reviews',
     to: `${PAPER}/drafts/`,
   },
   {
@@ -117,6 +125,8 @@ export const STEPS: Step[] = [
     body: 'Merge Carl’s draft, or send it back with a note about what to change.',
     at: `${PAPER}/drafts/`,
     target: '.page-head .actions',
+    // The note to Carl.
+    also: '.field',
     shows: '.done',
   },
 ];
