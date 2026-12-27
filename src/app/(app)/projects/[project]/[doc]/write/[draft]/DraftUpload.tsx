@@ -132,6 +132,11 @@ export function DraftUpload({
       setStage(null);
       setError(message);
     };
+    // On a problem. If the draft changed somewhere else, the page shows how it is now.
+    const problem = (r: { error: string; changed?: true }) => {
+      if (r.changed) router.refresh();
+      fail(r.error);
+    };
     startTransition(async () => {
       // The new version's id, made here so the file is kept under it, and your
       // changes open without downloading it back.
@@ -141,20 +146,21 @@ export function DraftUpload({
       const from = draft.file?.download;
       const changed = kind === 'word' && from && (await changedFile(file, `${documentHref}/download?version=${from}`, from, version));
       if (changed) {
+        changed.form.set('rev', draft.rev);
         // One request sends and saves them, so they're one step.
         setStage({ title, steps: ['Checking what changed', `Sending your changes (${size(changed.size)}) and saving them`], at: 1 });
         // On success the action opens your changes, so this only returns a problem, or "send it all".
         const result = await attempt(() => uploadDraftParts(ids.project, ids.document, draft.id, changed.form), (error) => ({ error }));
         if (!result) return; // Saved: your changes are opening.
-        if ('error' in result) return fail(result.error);
+        if ('error' in result) return problem(result);
       }
       setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 1 });
       const sent = await uploadFile(ids.project, file);
       if ('error' in sent) return fail(sent.error);
       setStage({ title, steps: steps(`Sending the whole file (${size(file.size)})`), at: 2 });
       // On success the action opens your changes, so this only returns a problem.
-      const result = await attempt(() => uploadDraftVersion(ids.project, ids.document, draft.id, { name: file.name, path: sent.path, version }), (error) => ({ error }));
-      if (result) fail(result.error);
+      const result = await attempt(() => uploadDraftVersion(ids.project, ids.document, draft.id, { name: file.name, path: sent.path, version, rev: draft.rev }), (error) => ({ error }));
+      if (result) problem(result);
     });
   }
 
