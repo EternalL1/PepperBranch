@@ -38,7 +38,7 @@ Without Supabase the app runs on a stand-in: any email signs you straight in, an
    ```html
    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/new-password">Set a new password</a>
    ```
-7. Restart `npm run dev`. People sign in with an email and password, and your projects come from the database.
+7. Restart `npm run dev`. People sign in with an email and password, and your projects come from the database. After 24 hours without use they're signed out (`IDLE_LIMIT` in `src/lib/supabase/proxy.ts`).
 
 ### Optional settings
 
