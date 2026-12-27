@@ -2,6 +2,7 @@
 .app .quest { position: fixed; right: 20px; bottom: 20px; z-index: 45; display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: start; width: min(380px, calc(100vw - 24px)); padding: 18px 48px 18px 18px; border: 1px solid var(--glass-edge); border-radius: var(--radius); background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -18px rgb(0 0 0 / .35); animation: quest-in 260ms var(--ease-out); }
 .app .quest h2 { margin: 2px 0 4px; font-size: 1.1em; font-weight: 700; letter-spacing: -0.01em; }
 .app .quest p { margin: 0; text-wrap: pretty; }
+.app .quest .quest-stray { margin-top: 8px; font-weight: 600; }
 .app .quest > .btn, .app .quest > .btn-row { grid-column: 2; justify-self: start; }
 .app .quest-close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; transition: background-color var(--state) ease; }
 @media (hover: hover) and (pointer: fine) { .app .quest-close:hover { background: var(--hover); color: var(--ink); } }
