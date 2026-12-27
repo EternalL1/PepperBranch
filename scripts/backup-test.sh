@@ -39,7 +39,7 @@ project=$(rpc "$ana" create_project '{"p_name":"Tést project — ñ"}')
 head -c 300000 /dev/urandom > "$work/one"; head -c 2000 /dev/urandom > "$work/two"
 one="$project/$(cat /proc/sys/kernel/random/uuid).docx"; two="$project/$(cat /proc/sys/kernel/random/uuid).docx"
 [ "$(upload "$ana" "$one" "$work/one")" = 200 ] || fail "uploading"
-paper=$(rpc "$ana" create_document "$(jq -n --arg p "$project" --arg f "$one" '{p_project: $p, p_title: "Paper", p_file: $f, p_content: {title: "Paper", blocks: [{id: "a", type: "paragraph", runs: [{text: "Tab\there, \\n and “quotes”"}]}]}}')")
+paper=$(rpc "$ana" create_document "$(jq -n --arg p "$project" --arg f "$one" '{p_project: $p, p_title: "Paper", p_file: $f, p_content: [{id: "a", type: "paragraph", runs: [{text: "Tab\there, \\n and “quotes”"}]}]}')")
 rpc "$ana" start_draft "{\"p_document\":\"$paper\",\"p_name\":\"Draft\"}" > /dev/null
 
 openssl req -x509 -newkey rsa:3072 -nodes -keyout "$work/private" -out "$work/cert" -days 2 -subj /CN=test 2>/dev/null
