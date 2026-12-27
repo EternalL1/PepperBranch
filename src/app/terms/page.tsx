@@ -1,17 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Contact, LegalPage } from '@/components/LegalPage';
+import { TERMS_UPDATED } from '@/lib/legal';
 
 export const metadata: Metadata = {
   title: 'Terms of service · vDocs',
   description: 'The rules for using vDocs: your account, your writing, and what we promise.',
 };
 
-const UPDATED = 'December 26, 2026';
-
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of service" updated={UPDATED}>
+    <LegalPage title="Terms of service" updated={TERMS_UPDATED}>
       <p>
         These terms are the agreement between you and vDocs when you use the app. By creating an account or using vDocs, you agree to them.
         Please read them with our <Link href="/privacy">privacy policy</Link>, which explains what we keep about you.
