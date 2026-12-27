@@ -63,8 +63,10 @@ pass "refuses a project in use"
 
 supabase db reset --no-seed > /dev/null 2>&1 || supabase db reset
 [ "$(sql -c 'select count(*) from auth.users')" = 0 ] || fail "wiping"
-s3 s3api create-bucket --bucket vdocs-backup > /dev/null 2>&1 || true
-s3 s3 sync --only-show-errors "$work/bucket" s3://vdocs-backup
+# Under another name: the restored database still lists the first bucket's files, and would clash with them.
+export BACKUP_BUCKET=vdocs-backup-2
+s3 s3api create-bucket --bucket vdocs-backup-2 > /dev/null
+s3 s3 sync --only-show-errors "$work/bucket" s3://vdocs-backup-2
 for _ in $(seq 30); do curl -sf "$API_URL/auth/v1/health" -H "apikey: $key" > /dev/null && break; sleep 1; done
 
 scripts/restore.sh
