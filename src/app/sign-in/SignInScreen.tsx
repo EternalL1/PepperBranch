@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
 import { MIN_PASSWORD, hasSupabase } from '@/lib/supabase/config';
 import { attempt } from '@/lib/attempt';
+import { AGREE_FIRST } from '@/lib/legal';
 import { signIn, signUp, type AuthState } from './actions';
 
 const button =
@@ -79,15 +80,28 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
   );
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const agreeRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLHeadingElement>(null);
+  // The form empties itself after each try; this keeps your tick.
+  const [agreed, setAgreed] = useState(false);
+  const [missedTick, setMissedTick] = useState(false);
   // An error clears as soon as you edit, and returns if the next try is wrong too.
   const [editedAfter, setEditedAfter] = useState<AuthState | null>(null);
-  const error = state.status === 'error' && editedAfter !== state ? state : null;
+  const error = missedTick ? { field: 'agree', message: AGREE_FIRST } : state.status === 'error' && editedAfter !== state ? state : null;
+
+  // Caught before the form is sent, which would empty the password too.
+  function checkTick(e: FormEvent) {
+    if (mode === 'sign-in' || agreed) return;
+    e.preventDefault();
+    setMissedTick(true);
+    agreeRef.current?.focus();
+  }
+
 
   // Move focus to what needs you: the field with the problem, or the "check your email" step.
   useEffect(() => {
     if (state.status === 'confirm') confirmRef.current?.focus();
-    else if (state.status === 'error') (state.field === 'password' ? passwordRef : emailRef).current?.focus();
+    else if (state.status === 'error') ({ password: passwordRef, agree: agreeRef, email: emailRef })[state.field ?? 'email'].current?.focus();
   }, [state]);
 
   const other = mode === 'sign-up' ? { text: 'Already have an account?', label: 'Sign in', href: '/sign-in' } : { text: 'New to vDocs?', label: 'Create an account', href: '/get-started' };
@@ -120,7 +134,16 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
       <h1 className="text-[28px] leading-tight font-bold tracking-[-0.03em]">{heading}</h1>
       <p className="mt-2 text-pretty text-muted">Write papers together without overwriting each other.</p>
 
-      <form action={send} noValidate className="mt-8 flex flex-col gap-3 text-left" onInput={() => setEditedAfter(state)}>
+      <form
+        action={send}
+        noValidate
+        className="mt-8 flex flex-col gap-3 text-left"
+        onSubmit={checkTick}
+        onInput={() => {
+          setEditedAfter(state);
+          setMissedTick(false);
+        }}
+      >
         <input type="hidden" name="next" value={next} />
         <div className="relative">
           <input
@@ -170,6 +193,33 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
             Forgot your password?
           </Link>
         )}
+        {mode === 'sign-up' && (
+          <label className="flex cursor-pointer items-start gap-2.5 px-5 py-1 text-[0.93em] text-pretty text-muted">
+            <input
+              ref={agreeRef}
+              name="agree"
+              type="checkbox"
+              required
+              defaultChecked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              aria-invalid={(error?.field === 'agree') || undefined}
+              aria-describedby={error?.field === 'agree' ? 'auth-error' : undefined}
+              className="mt-0.5 size-[18px] flex-none cursor-pointer accent-accent"
+            />
+            {/* In a new tab, so what you typed here stays. */}
+            <span>
+              I agree to the{' '}
+              <Link href="/terms" target="_blank" className="text-ink underline">
+                terms
+              </Link>{' '}
+              and have read the{' '}
+              <Link href="/privacy" target="_blank" className="text-ink underline">
+                privacy policy
+              </Link>
+              .
+            </span>
+          </label>
+        )}
         {error && (
           <p id="auth-error" role="alert" className="m-0 px-5 text-[0.93em] text-pretty text-danger">
             {error.message}
@@ -190,19 +240,6 @@ function Flow({ heading, mode }: { heading: string; mode: Mode }) {
       ) : (
         // Honest while the stand-in is in place (no Supabase in .env.local).
         <p className="mt-6 text-[0.9em] text-pretty text-muted">Sign-in isn’t connected yet, so for now any email signs you straight in.</p>
-      )}
-      {mode === 'sign-up' && (
-        <p className="mt-3 text-[0.85em] text-pretty text-muted">
-          By creating an account, you agree to our{' '}
-          <Link href="/terms" className="text-muted underline">
-            terms
-          </Link>{' '}
-          and{' '}
-          <Link href="/privacy" className="text-muted underline">
-            privacy policy
-          </Link>
-          .
-        </p>
       )}
     </>
   );
