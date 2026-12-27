@@ -19,7 +19,11 @@ pass() { echo "ok: $1"; }
 fail() { echo "FAILED: $1"; exit 1; }
 
 sign() { curl -sS -X POST "$API_URL/auth/v1/$1" -H "apikey: $key" -H 'Content-Type: application/json' -d "{\"email\":\"$2@example.com\",\"password\":\"made-up-pass-1\"}" | jq -r '.access_token // empty'; }
-rpc() { curl -sS --fail-with-body -X POST "$API_URL/rest/v1/rpc/$2" -H "apikey: $key" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' -d "$3" | jq -r .; }
+rpc() {
+  local out
+  out=$(curl -sS --fail-with-body -X POST "$API_URL/rest/v1/rpc/$2" -H "apikey: $key" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' -d "$3") || { echo "$2: $out" >&2; return 1; }
+  jq -r . <<< "$out"
+}
 upload() { curl -sS -o /dev/null -w '%{http_code}' -X POST "$API_URL/storage/v1/object/files/$2" -H "apikey: $key" -H "Authorization: Bearer $1" -H "Content-Type: $word" --data-binary "@$3"; }
 download() { curl -sS -o "$3" -w '%{http_code}' "$API_URL/storage/v1/object/authenticated/files/$2" -H "apikey: $key" -H "Authorization: Bearer $1"; }
 # Every row of every table of ours, and the accounts and file owners, as one line each.
