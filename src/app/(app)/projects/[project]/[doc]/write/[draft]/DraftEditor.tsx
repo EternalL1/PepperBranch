@@ -2,21 +2,21 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { SavedCloud } from '@/components/SavedCloud';
 import { toast, toastProblem } from '@/components/app/Toaster';
 import type { DraftVersionRow, LiveDraft } from '@/lib/data';
 import { newId } from '@/lib/versioning/ids';
 import { type Block, type Doc, normalizeRuns } from '@/lib/versioning/types';
-import { attempt } from '@/lib/attempt';
-import { saveDraft, saveVersion } from '../actions';
+import { SIGN_IN_AGAIN, attempt } from '@/lib/attempt';
+import { type SavedVersion, saveDraft, saveVersion } from '../actions';
 import { caretOffset, nodeToRuns, onEdgeLine, placeCaret, runsToHtml } from './blocks';
 import '../../document.css';
 import { SideColumn } from '@/components/app/SideColumn';
 import { DeleteDraft } from './DeleteDraft';
 
 type Style = 'paragraph' | 'h1' | 'h2' | 'h3';
-type Status = 'saved' | 'saving' | 'error';
+type Status = 'saved' | 'saving' | 'error' | 'signed-out' | 'changed';
 /**
  * What React renders: one row per block, with its runs as they were when its
  * element was built. `rev` changes when the element must be rebuilt.
@@ -36,6 +36,12 @@ const textLength = (b: Block) => b.runs.reduce((n, r) => n + r.text.length, 0);
  * line up. What you type is autosaved; "Name this version" keeps a named copy.
  */
 export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']; documentHref: string }) {
+  // The page keeps what you type when it gets the draft again, so a newer draft needs a new editor.
+  const [shown, setShown] = useState(draft);
+  return <Editor key={shown.rev} draft={shown} latest={draft} documentHref={documentHref} onNewer={setShown} />;
+}
+
+function Editor({ draft, latest, documentHref, onNewer }: { draft: LiveDraft['draft']; latest: LiveDraft['draft']; documentHref: string; onNewer: (d: LiveDraft['draft']) => void }) {
   const writable = draft.status === 'open' || draft.status === 'sent_back';
   // The text shows before the page's script runs. Typing waits for it, or those words would never be saved.
   const ready = useSyncExternalStore(never, () => true, () => false);
@@ -51,6 +57,12 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // Which rev the draft could be at: its last known one, then any save whose reply never came.
+  const revs = useRef([draft.rev]);
+  // Every rev this page has seen or made. Any other means the draft changed somewhere else.
+  const known = useRef(new Set([draft.rev]));
+  // It did, so nothing more is saved from here: that would undo the newer changes.
+  const stopped = useRef(false);
 
   const [versions, setVersions] = useState<DraftVersionRow[]>(draft.versions);
   const [asking, setAsking] = useState(false);
@@ -60,24 +72,56 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
   const noteRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  const [opening, startOpening] = useTransition();
+  // Why the last save didn't work, for when you try to leave.
+  const problem = useRef<'error' | 'signed-out'>('error');
+
+  const nextRev = useCallback(() => {
+    const step = { from: [...revs.current], rev: crypto.randomUUID() as string };
+    revs.current.push(step.rev);
+    known.current.add(step.rev);
+    return step;
+  }, []);
+
+  const stop = useCallback(() => {
+    clearTimeout(timer.current);
+    stopped.current = true;
+    dirty.current = true;
+    setStatus('changed');
+  }, []);
+
+  // The server sent a newer draft (after you withdrew it, say). With nothing unsaved here, show it.
+  useEffect(() => {
+    if (!known.current.has(latest.rev) && !dirty.current) onNewer(latest);
+  }, [latest, onNewer]);
 
   // Saves run one after another, so an older save never lands after a newer one.
   const flush = useCallback(() => {
     clearTimeout(timer.current);
-    if (!dirty.current) return queue.current;
-    dirty.current = false;
-    const snapshot = structuredClone(doc.current);
+    if (!dirty.current || stopped.current) return queue.current;
     queue.current = queue.current.then(async () => {
+      // The save before this one may have taken these words with it, or found a newer draft.
+      if (!dirty.current || stopped.current) return;
+      dirty.current = false;
+      const step = nextRev();
       // A dropped connection throws. Uncaught, it would end the queue and no later save would run.
-      const ok = await saveDraft(draft.id, snapshot).catch(() => false);
-      if (!dirty.current) setStatus(ok ? 'saved' : 'error');
-      if (!ok) dirty.current = true;
+      const saved = await attempt(() => saveDraft(draft.id, structuredClone(doc.current), step), (message) => (message === SIGN_IN_AGAIN ? 'signed-out' : 'failed'));
+      if (saved === 'changed') return stop();
+      if (saved === 'saved') {
+        revs.current = [step.rev];
+        if (!dirty.current) setStatus('saved');
+        return;
+      }
+      dirty.current = true;
+      problem.current = saved === 'signed-out' ? 'signed-out' : 'error';
+      setStatus(problem.current);
     });
     return queue.current;
-  }, [draft.id]);
+  }, [draft.id, nextRev, stop]);
 
   const changed = useCallback(() => {
     dirty.current = true;
+    if (stopped.current) return;
     setStatus('saving');
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 900);
@@ -263,10 +307,12 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     await flush();
     if (dirty.current) {
       setLeaving(false);
-      toastProblem('Your latest changes aren’t saved yet. Check your connection and try again.');
+      if (!stopped.current) toastProblem(problem.current === 'signed-out' ? SIGN_IN_AGAIN : 'Your latest changes aren’t saved yet. Check your connection and try again.');
       return;
     }
-    router.push(`${documentHref}/write/${draft.id}/changes`);
+    // The page is kept as it was for when you come back, so the button must be ready again.
+    setLeaving(false);
+    startOpening(() => router.push(`${documentHref}/write/${draft.id}/changes`));
   }
 
   async function keepVersion() {
@@ -277,22 +323,39 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
     }
     setSavingVersion(true);
     clearTimeout(timer.current);
-    await queue.current;
-    const result = await attempt(() => saveVersion(draft.id, structuredClone(doc.current), note), (error) => ({ error }));
+    // In line with the autosaves. What you type meanwhile is dirty again, so the next autosave takes it.
+    const work = queue.current.then(async (): Promise<SavedVersion | undefined> => {
+      if (stopped.current) return;
+      const unsaved = dirty.current;
+      dirty.current = false;
+      const step = nextRev();
+      const result: SavedVersion = await attempt(() => saveVersion(draft.id, structuredClone(doc.current), note, step), (error) => ({ error }));
+      if (!('error' in result)) {
+        revs.current = [step.rev];
+        if (!dirty.current) setStatus('saved');
+      } else if (result.changed) stop();
+      else if (unsaved || dirty.current) {
+        dirty.current = true;
+        problem.current = result.error === SIGN_IN_AGAIN ? 'signed-out' : 'error';
+        setStatus(problem.current);
+      }
+      return result;
+    });
+    queue.current = work;
+    const result = await work;
     setSavingVersion(false);
+    if (!result) return;
     if ('error' in result) {
       setNoteError(result.error);
       return;
     }
-    dirty.current = false;
-    setStatus('saved');
     setVersions((v) => [{ id: result.id, note: result.note, when: 'Just now' }, ...v]);
     toast(`Named this version “${result.note}”`);
     setNote('');
     setAsking(false);
   }
 
-  const statusText = { saved: 'Saved', saving: 'Saving…', error: 'Not saved. Check your connection.' }[status];
+  const statusText = { saved: 'Saved', saving: 'Saving…', error: 'Not saved. Check your connection.', 'signed-out': 'Not saved. You’re signed out.', changed: 'Not saved.' }[status];
 
   return (
     <main className="wide">
@@ -305,15 +368,34 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
         </div>
         {writable && (
           <div className="actions">
-            <button className="btn" type="button" onClick={() => setAsking(true)} aria-expanded={asking}>
+            <button className="btn" type="button" disabled={status === 'changed'} onClick={() => setAsking(true)} aria-expanded={asking}>
               Name this version
             </button>
-            <button className="btn primary" type="button" disabled={leaving} onClick={() => void reviewChanges()}>
-              {leaving ? 'Saving…' : 'Review changes'}
+            <button className="btn primary" type="button" disabled={leaving || opening || status === 'changed'} onClick={() => void reviewChanges()}>
+              {leaving ? 'Saving…' : opening ? 'Opening…' : 'Review changes'}
             </button>
           </div>
         )}
       </div>
+
+      {status === 'changed' && (
+        <section className="notice scroll-mt-24 max-sm:flex-col" role="alert" id="newer-draft">
+          <div>
+            <h2>This draft changed somewhere else</h2>
+            <p>You edited it in another tab or on another device, so what you type here isn’t saved anymore. Copy anything you want to keep, then open the newest draft.</p>
+          </div>
+          <button
+            className="btn primary"
+            type="button"
+            onClick={() => {
+              dirty.current = false;
+              window.location.reload();
+            }}
+          >
+            Open the newest draft
+          </button>
+        </section>
+      )}
 
       {draft.status === 'sent_back' && draft.reviewNote && (
         <section className="notice review-note">
@@ -385,11 +467,19 @@ export function DraftEditor({ draft, documentHref }: { draft: LiveDraft['draft']
                   <em>I</em>
                 </button>
               </div>
-              <span className={`saved${status === 'error' ? ' text-danger' : ''}`} role="status">
-                {status !== 'error' && <SavedCloud saving={status === 'saving'} size={18} />}
+              <span className={`saved${status === 'saved' || status === 'saving' ? '' : ' text-danger'}`} role="status">
+                {(status === 'saved' || status === 'saving') && <SavedCloud saving={status === 'saving'} size={18} />}
                 <span>
                   {statusText}
                   {status === 'error' && <span className="wide-only"> It will try again as you type.</span>}
+                  {status === 'signed-out' && <span className="wide-only"> Sign in again in a new tab, then keep typing here.</span>}
+                  {/* In a long draft the note about it is off screen, above. */}
+                  {status === 'changed' && (
+                    <>
+                      {' '}
+                      <a href="#newer-draft">See why</a>
+                    </>
+                  )}
                 </span>
               </span>
             </div>

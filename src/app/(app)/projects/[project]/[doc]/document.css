@@ -184,7 +184,7 @@
   .app .compare dd { margin: 4px 0 0; display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: baseline; }
   .app .compare dd.meta { display: block; }
   .app .compare .when { color: var(--muted); font-size: .8em; text-transform: uppercase; letter-spacing: .04em; }
-  .app .compare .doc { margin: 0; font-size: 16px; line-height: 1.5; }
+  .app .compare .doc { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 1.5; }
 }
 
 @keyframes v-rise { from { opacity: 0; transform: translateY(8px); } }
