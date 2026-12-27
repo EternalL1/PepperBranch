@@ -204,7 +204,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
       {tab === 'members' && (
         <section className="card" role="tabpanel" id="panel-members" aria-labelledby="tab-members">
           <div className="card-h">
-            <h2>Members</h2>
+            <h2 className="[overflow-wrap:normal]">Members</h2>
             {project.inviteCode && (
               <div className="invite">
                 {project.inviteUntil && <span className="meta">Works until {project.inviteUntil}</span>}

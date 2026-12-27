@@ -186,6 +186,8 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
       revalidatePath(`/projects/${projectId}/${documentId}`);
       redirect(`/projects/${projectId}/${documentId}?merged=${draftId}`);
     }
+    // The author took it back, or it was sent back, at this very moment.
+    if (seen && error.code === 'P0002') return { error: NOT_WAITING };
     if (error.code !== '40001') {
       console.error('Merge failed:', error.message);
       return { error: error.code === '42501' || error.code === '22023' ? error.message : 'The draft couldn’t be merged. Try again in a moment.' };
@@ -210,8 +212,8 @@ export async function settleConflicts(projectId: string, documentId: string, dra
     // its text changed, since the page loaded.
     return {
       error: out.unresolved.some((id) => saved.has(id))
-        ? 'Someone merged into the main document while you were choosing, and it changed a paragraph you settled. Reload the page to see their version, then choose again.'
-        : 'Someone merged into the main document while you were choosing, and it changed another paragraph you edited. Reload the page to see it, then choose again.',
+        ? 'A paragraph you settled changed while you were choosing, in the main document or in your draft. Reload the page to see it, then choose again.'
+        : 'Another paragraph now needs a choice: the main document or your draft changed while you were choosing. Reload the page to see it, then choose again.',
     };
   }
   const stored = await storeMergedFile(supabase, projectId, view, out.doc);
@@ -233,8 +235,11 @@ export async function settleConflicts(projectId: string, documentId: string, dra
 export async function uploadDraftVersion(projectId: string, documentId: string, draftId: string, file: { name: string; path: string; version?: string; /** The draft's rev on your page. */ rev: string }): Promise<ReviewResult> {
   const supabase = await signedInClient();
   const found = await getMyDraft(projectId, documentId, draftId);
-  if (!found) return { error: 'This draft couldn’t be found.' };
   if (!file.path.startsWith(`${projectId}/`)) return { error: 'That file isn’t in this project.' };
+  if (!found) {
+    await removeFiles(supabase, [file.path], 'a missing draft’s');
+    return { error: 'This draft couldn’t be found.' };
+  }
   if (kindOf(file.path) !== found.draft.file?.kind) return { error: `${file.name} isn’t ${FILES[found.draft.file?.kind ?? 'word'].a}, like this draft.` };
   const { data, error: downloadError } = await supabase.storage.from('files').download(file.path);
   if (downloadError || !data) {
@@ -386,7 +391,7 @@ async function saveDraftFile(...args: Parameters<typeof tryDraftFile>) {
 }
 
 const CHANGED: ReviewResult = {
-  error: 'Your draft changed in another tab or on another device after you opened this page, so this file wasn’t added. The page now shows your newest draft. If your file should come after it, upload it again.',
+  error: 'Your draft changed after this page opened, maybe in another tab or on another device, so nothing was added. The page now shows your newest draft. If this should come after it, try again.',
   changed: true,
 };
 
