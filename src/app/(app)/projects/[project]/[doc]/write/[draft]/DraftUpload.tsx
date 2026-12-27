@@ -112,8 +112,9 @@ export function DraftUpload({
     setFile(F.copy);
     setStage({ title: `Updating from ${F.google}`, steps: [`Getting ${F.copy}`, 'Saving it and opening your changes'], at: 0 });
     startTransition(async () => {
-      const result = await attempt(() => updateFromGoogle(ids.project, ids.document, draft.id), (error) => ({ error }));
+      const result: { error: string; changed?: true } | undefined = await attempt(() => updateFromGoogle(ids.project, ids.document, draft.id), (error) => ({ error }));
       if (!result) return;
+      if (result.changed) router.refresh();
       setStage(null);
       setError(result.error);
     });
