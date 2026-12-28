@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LoadingCard } from '@/components/app/BusyScreen';
 import { loadFirstPage, loadWordFile } from './wordFile';
 import { showBullet } from './bullets';
+import { spaceLines } from './lineSpacing';
 import { keepElementsInside, keepInside, outside } from './outside';
 import type { Mark } from './wordMarks';
 import './word.css';
@@ -141,6 +142,8 @@ export function WordRender({
         dropUnsafeLinks(pages);
         el.replaceChildren(...pages.childNodes);
         tidyStyles(el, name);
+        await spaceLines(el);
+        if (stop) return;
         if (el.querySelector('img')) {
           const { placeCrops, placePagePictures, placeWidePictures } = await import('./wordPictures');
           if (stop) return;
