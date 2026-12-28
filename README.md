@@ -1,18 +1,24 @@
 # vDocs
 
-Like GitHub, but for documents. A group writes in Word or Google Docs, each person in their own private draft, and vDocs brings the changes together into one paper.
+Like GitHub, but for documents. A group writes in Word, Excel, Google Docs or Google Sheets, each person in their own private draft, and vDocs brings the changes together into one shared document.
 
-**Live:** [vdocs-write.vercel.app](https://vdocs-write.vercel.app)
+**Live:** [vdocs.site](https://vdocs.site)
 
 - **Private drafts:** nobody else can change yours.
 - **Side-by-side changes:** see what's different before it goes in.
 - **Merging, paragraph by paragraph:** you choose only when two people changed the same one.
+- **Spreadsheets, cell by cell:** see which cells and rows changed. Two people's edits to the same spreadsheet can't be combined yet, so the second person starts again from the newest version.
+- **Google Docs and Sheets:** open a draft there, edit it, and bring the changes back.
 - **Reviews:** the project's owner can check drafts before they're merged.
 - **History:** every version is kept, and earlier ones can be brought back.
+
+New here? Play the short tutorial in the app, or read the [user guide](<vDocs User Guide.docx>).
 
 Built with Next.js, Supabase and Tailwind CSS.
 
 ## Running it
+
+You need [Node.js](https://nodejs.org) 24.
 
 ```bash
 npm install
@@ -31,7 +37,7 @@ Without Supabase the app runs on a stand-in: any email signs you straight in, an
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
    ```
 3. Open the SQL editor and run every file in `supabase/migrations/` once, in order of its name.
-4. Authentication → URL Configuration: set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/**` under **Redirect URLs** (add your deployed address too, later).
+4. Authentication → URL Configuration: set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/**` under **Redirect URLs** (when you deploy, set **Site URL** to your live address and add it under **Redirect URLs** too).
 5. Authentication → Sign In / Providers → **Email**: turn **Confirm email** off for now. Supabase's built-in email sender only sends a couple of emails an hour, and only to your Supabase team. Turn it back on once you've set up your own email provider.
 6. For **Forgot your password?** to reach everyone, set up your own email provider (Authentication → Emails → SMTP Settings). Then, in the **Reset password** template, point the link at the app, so it works on any device:
 
@@ -46,11 +52,11 @@ Add these to `.env.local`, and to your host's environment settings when you depl
 
 | Setting | What it's for |
 | --- | --- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Docs: from Google Cloud → Google Auth Platform → Clients, a Web application client. The redirect URI is `<your address>/google/callback`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Docs and Sheets. In Google Cloud, turn on the Google Drive API, then go to Google Auth Platform → Clients and make a Web application client. Add `<your address>/google/callback` as a redirect URI for each address you use, such as `http://localhost:3000/google/callback`. |
 | `GOOGLE_TOKEN_KEY` | Any long random string (`openssl rand -base64 32`). It encrypts the Google sign-ins stored in the database. Keep it the same, or everyone has to reconnect. |
 | `CONTACT_EMAIL` | The contact address shown on `/privacy` and `/terms`. |
 
-Without the three Google settings, the Google Docs card stays hidden.
+Without the three Google settings, the Google card on a draft stays hidden.
 
 ## Deleting and backups
 
@@ -64,7 +70,7 @@ Deleting is permanent: there is no undo.
 
 The database enforces who can delete, not only the buttons. Every merged version stays in History, and an earlier one can be brought back.
 
-Supabase's Free plan has no backups, and on any plan its backups leave out the uploaded Word files. So:
+Supabase's Free plan has no backups, and on any plan its backups leave out the uploaded Word and Excel files. So:
 
 - [Automatic backups](#automatic-backups) save both every day, once they're set up. Keep your own copy of anything important too.
 - Supabase's free plan pauses a project after a week without use. `vercel.json` calls `/keep-alive` once a day, which makes one small read. It only runs on the live site.
@@ -163,6 +169,10 @@ Every branch uses the same database, so a migration reaches the live site as soo
 | --- | --- |
 | `src/app` | The pages, and the server actions behind them |
 | `src/lib/versioning` | Comparing, matching and merging documents, with its tests |
+| `src/lib/docx`, `src/lib/xlsx` | Reading Word and Excel files, building merged Word files, and comparing spreadsheets |
+| `src/lib/google.ts` | Connecting Google Drive, and opening and reading back Docs and Sheets |
 | `src/lib/supabase` | Signing in and talking to the database |
+| `src/components` | Parts shared between pages, such as the tutorial and the loading screens |
 | `supabase/migrations` | The database: tables, access rules and functions |
+| `scripts` | Backing up and restoring |
 | `design` | The colour theme the app uses (`theme.css`), and the first mockups of each screen |
