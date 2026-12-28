@@ -164,6 +164,23 @@ export function WordRender({
             console.error('The changes couldn’t be marked on the pages:', e);
           }
         }
+        // A card shows only the top of the first page.
+        if (!firstPage) {
+          const { splitPages } = await import('./wordBreaks');
+          if (stop) return;
+          try {
+            await splitPages(el);
+          } catch (e) {
+            // Everything is still there; a page may only be too long.
+            console.error('The pages couldn’t be split:', e);
+          }
+          try {
+            const { numberPages } = await import('./pageNumbers');
+            numberPages(el, bytes);
+          } catch (e) {
+            console.error('The pages couldn’t be numbered:', e);
+          }
+        }
         if (stop) return;
         setReady(true);
         report.current('ready');
