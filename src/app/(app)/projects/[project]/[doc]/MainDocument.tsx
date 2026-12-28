@@ -51,10 +51,20 @@ export function MainDocument({
       <div className="page-head">
         <div>
           <h1>{title}</h1>
-          <p className="lede">
-            The main document, version {main.number}
-            {main.by ? `, saved by ${main.by.name}` : ''}. {main.when}.
-          </p>
+          <div className={`lede saved-by ${main.by ? colour(main.by) : ''}`}>
+            {main.by && (
+              <span className="av" aria-hidden="true">
+                {main.by.name[0]}
+              </span>
+            )}
+            <div>
+              <p>
+                <strong>Version {main.number}</strong>
+                {main.by ? `, saved by ${main.by.name}` : ''}. {main.when}.
+              </p>
+              {main.note && main.number > 1 && <p>“{main.note}”</p>}
+            </div>
+          </div>
         </div>
         <div className="actions">
           {main.file && (
@@ -113,20 +123,6 @@ export function MainDocument({
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-          {main.by && (
-            <section className={`notice ${colour(main.by)}`}>
-              <span className="av" aria-hidden="true">
-                {main.by.name[0]}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2>Version {main.number}</h2>
-                {main.note && main.number > 1 && <p className="text-ink">“{main.note}”</p>}
-                <p>
-                  Saved by {main.by.name}. {main.when}.
-                </p>
-              </div>
             </section>
           )}
           <p className="meta m-0 px-1">
