@@ -44,7 +44,7 @@ export function DocDiff({
         <div>
           <strong>{after.title}</strong>
           <span className="meta">{after.meta}</span>
-          {diff.changes > 0 && <DiffTools />}
+          {diff.changes > 0 && <DiffTools total={diff.changes} />}
         </div>
       </div>
       {files && marks ? (
@@ -66,7 +66,7 @@ function Row({ row }: { row: DiffRow }) {
   const label = picture ? 'Picture changed' : { same: '', changed: 'Changed', formatting: 'Formatting changed', notes: 'Footnotes changed', added: 'Added', removed: 'Removed' }[row.kind];
   return (
     <>
-      <div className="diff-row" data-kind={row.kind} aria-label={label || undefined}>
+      <div className="diff-row" data-kind={row.kind} data-change={row.kind !== 'same' || row.moved || undefined} aria-label={label || undefined}>
         <div>
           {row.kind === 'added' ? null : row.kind === 'changed' ? (
             <Text block={row.before}>

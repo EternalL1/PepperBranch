@@ -53,7 +53,7 @@ export function DraftChanges({ ids, draft, action, reviewer, changes, conflicts,
 
   const summary =
     changes === 0
-      ? 'You haven’t changed anything yet.'
+      ? `You haven’t changed anything yet${sheet ? '' : ', so both versions are the same'}.`
       : sheet
         ? `Your changes: ${sheet.what}.`
       : `You changed ${changes === 1 ? '1 paragraph' : `${changes} paragraphs`}. ${

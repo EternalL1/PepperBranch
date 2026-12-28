@@ -205,7 +205,8 @@
     .diff-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--page-gap); align-items: baseline; min-height: 34px; margin-bottom: 8px; }
     .diff-cols > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-inline: 4px; }
     .diff-cols .meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .diff-cols .diff-tools { margin-left: auto; align-self: center; }
+    .diff-cols .diff-tools { display: flex; flex: none; align-items: center; gap: 10px; margin-left: auto; align-self: center; }
+    .diff-place { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .diff-pages { position: relative; isolation: isolate; padding: 44px 0 52px; }
     .diff-pages::before, .diff-pages::after { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; width: calc(50% - var(--page-gap) / 2); border: 1px solid var(--line); border-radius: 8px; background: var(--surface-strong); }
