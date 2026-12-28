@@ -29,6 +29,15 @@
   display: inline;
   max-width: none;
 }
+/* The rest of a paragraph a page ended in (wordBreaks): not a new paragraph, so no indent, bullet or number. */
+.word-pages p.word-rest {
+  text-indent: 0 !important;
+  margin-top: 0 !important;
+  counter-increment: none !important;
+}
+.word-pages p.word-rest::before {
+  content: none !important;
+}
 /* Where the pages will be, while they load (WordWait): the card sits near the top, so it's seen
    without scrolling, and the space keeps the page from jumping when the pages arrive. */
 .word-wait {
