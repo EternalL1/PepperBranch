@@ -152,7 +152,7 @@
     .chip.by::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pc); }
 
     /* ── Notices ── */
-    .notice { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: var(--radius); box-shadow: inset 3px 0 0 var(--pc, var(--accent)), var(--shadow); }
+    .notice { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: var(--radius); }
     .notice h2 { margin: 0 0 2px; font-size: 1em; font-weight: 600; }
     .notice p { margin: 0; color: var(--muted); }
     .notice > div { min-width: 0; }
