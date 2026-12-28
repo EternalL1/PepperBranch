@@ -1,4 +1,4 @@
-import { type Piece, pageBreaks } from './pageBreaks';
+import { type Piece, fits, pageBreak } from './pageBreaks';
 
 /** Where a piece starts: a block (paragraph or table) of an article, and how far into it. */
 type Spot = { block: HTMLElement; /** A paragraph's line, by its place on the page. */ line?: number; row?: HTMLTableRowElement };
@@ -25,24 +25,28 @@ export async function splitPages(root: HTMLElement) {
     // The file's own fonts and pictures change where lines end.
     void bench.offsetHeight;
     await Promise.all([document.fonts.ready, ...[...wrapper.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))]);
-    for (const page of [...wrapper.children]) if (page instanceof HTMLElement && page.tagName === 'SECTION') splitPage(page);
+    for (const page of [...wrapper.children]) {
+      if (!(page instanceof HTMLElement) || page.tagName !== 'SECTION') continue;
+      // Measured again after each page: text a picture pushed down moves up once the picture is on the page before.
+      for (let next: HTMLElement | null = page; next; ) next = splitPage(next);
+    }
   } finally {
     root.append(wrapper);
     bench.remove();
   }
 }
 
-function splitPage(page: HTMLElement) {
+/** Moves what doesn't fit on a page to a new one after it, and returns that; null if it all fits. */
+function splitPage(page: HTMLElement): HTMLElement | null {
   const height = parseFloat(getComputedStyle(page).minHeight);
-  if (!height || page.getBoundingClientRect().height <= height + 1) return;
+  if (!height || page.getBoundingClientRect().height <= height + 1) return null;
   const articles = [...page.querySelectorAll<HTMLElement>(':scope > article')];
   // Footnotes, then endnotes, which stay on the last page.
-  const list = articles.at(-1)?.nextElementSibling;
-  const items = list?.tagName === 'OL' ? ([...list.children] as HTMLElement[]) : [];
-  const refs = articles.flatMap((a) => [...a.querySelectorAll('sup')]).filter((s) => !s.closest('header, footer'));
-  const isFootnotes = items.length > 0 && refs.length >= items.length;
-  const itemHeights = items.map((i) => i.getBoundingClientRect().height);
-  const noteOf = new Map(isFootnotes ? refs.slice(0, items.length).map((r, i) => [r as Element, i]) : []);
+  const lists = [...page.querySelectorAll<HTMLOListElement>(':scope > ol')];
+  const items = lists.length ? ([...lists[0].children] as HTMLElement[]) : [];
+  const refs = articles.flatMap((a) => [...a.querySelectorAll('sup')]);
+  const footnotes = items.length > 0 && refs.length >= items.length ? lists.shift()! : null;
+  const noteOf = new Map<Element, HTMLElement>(footnotes ? items.map((item, i) => [refs[i], item]) : []);
 
   const { paddingTop, paddingBottom } = getComputedStyle(page);
   let room = height - parseFloat(paddingTop) - parseFloat(paddingBottom);
@@ -51,8 +55,29 @@ function splitPage(page: HTMLElement) {
     const { marginTop, marginBottom } = getComputedStyle(el);
     room -= Math.max(0, el.getBoundingClientRect().height + parseFloat(marginTop) + parseFloat(marginBottom));
   }
-  if (room < 100) return;
+  if (room < 100) return null;
+  const around = footnotes && getComputedStyle(footnotes);
+  const gap = around ? parseFloat(around.marginTop) + parseFloat(around.marginBottom) : 0;
 
+  const spot = firstOver(articles, noteOf, room, gap);
+  if (!spot) return null;
+  const next = cut(page, spot, spot.line === undefined ? null : lineStart(spot.block, spot.line));
+  page.after(next);
+  const text = next.querySelector(':scope > article:last-of-type')!;
+  text.after(...lists);
+  const moved = refs.filter((r) => next.contains(r)).flatMap((r) => noteOf.get(r) ?? []);
+  if (footnotes && moved.length) {
+    const notes = footnotes.cloneNode(false) as HTMLOListElement;
+    notes.start = footnotes.start + items.indexOf(moved[0]);
+    notes.append(...moved);
+    text.after(notes);
+    if (!footnotes.children.length) footnotes.remove();
+  }
+  return next;
+}
+
+/** Where the next page starts, or null if everything fits. */
+function firstOver(articles: HTMLElement[], noteOf: Map<Element, HTMLElement>, room: number, gap: number): Spot | null {
   const pieces: Piece[] = [];
   const spots: Spot[] = [];
   let heading = false;
@@ -64,41 +89,22 @@ function splitPage(page: HTMLElement) {
       const parts = columns ? [] : inside(block);
       const own: Piece[] = parts.length ? parts.map((p) => p.piece) : [{ top: box.top, bottom: Math.max(box.bottom, ...pictures(block)) }];
       if (heading) own[0].glued = true;
-      for (const ref of block.querySelectorAll('sup')) {
+      for (const ref of noteOf.size ? block.querySelectorAll('sup') : []) {
         const note = noteOf.get(ref);
-        if (note === undefined) continue;
+        if (!note) continue;
         const y = ref.getBoundingClientRect().bottom;
         const piece = own.find((p) => p.bottom >= y - 1) ?? own.at(-1)!;
-        piece.notes = (piece.notes ?? 0) + itemHeights[note];
+        piece.notes = (piece.notes ?? 0) + note.getBoundingClientRect().height;
       }
-      pieces.push(...own);
-      spots.push(...(parts.length ? parts.map((p) => p.spot) : [{ block }]));
+      for (const [i, piece] of own.entries()) {
+        pieces.push(piece);
+        spots.push(parts[i]?.spot ?? { block });
+        if (!fits(pieces, room, gap)) return spots[pageBreak(pieces)];
+      }
       heading = /_heading\d/i.test(block.className) && !!block.textContent?.trim();
     }
   }
-
-  const around = isFootnotes ? getComputedStyle(list!) : null;
-  const gap = around ? parseFloat(around.marginTop) + parseFloat(around.marginBottom) : 0;
-  const cuts = pageBreaks(pieces, room, gap).map((i) => spots[i]);
-  // Where each line starts in its text, found while everything is still in place.
-  const offsets = cuts.map((c) => (c.line === undefined ? null : lineStart(c.block, c.line)));
-  // Last to first, so what's still to cut stays where it was measured.
-  const added: HTMLElement[] = [];
-  for (let i = cuts.length - 1; i >= 0; i--) added.unshift(cut(page, cuts[i], offsets[i]));
-  for (const [i, next] of added.entries()) (added[i - 1] ?? page).after(next);
-  if (!list || list.tagName !== 'OL') return;
-  const endnotes = isFootnotes ? list.nextElementSibling : list;
-  if (endnotes?.tagName === 'OL') added.at(-1)?.querySelector(':scope > article:last-of-type')!.after(endnotes);
-  if (!isFootnotes) return;
-  for (const next of added) {
-    const mine = refs.filter((r) => next.contains(r) && noteOf.has(r)).map((r) => noteOf.get(r)!);
-    if (!mine.length) continue;
-    const notes = list.cloneNode(false) as HTMLOListElement;
-    notes.start = mine[0] + 1;
-    notes.append(...mine.map((n) => items[n]));
-    next.querySelector(':scope > article:last-of-type')!.after(notes);
-  }
-  if (!list.children.length) list.remove();
+  return null;
 }
 
 /** Where the pictures text wraps around end: they can reach below their paragraph. One placed anywhere on the page takes no room. */
