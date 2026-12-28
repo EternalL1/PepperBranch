@@ -43,6 +43,12 @@
     /* Opening a document: its card answers the click at once, then stays put, without fading in again, until the pages are drawn. */
     .opening .upload-card { animation-delay: 0ms; }
     .opened .upload-card { animation: none; }
+    /* Who saved this version, when, and their note, under the title. */
+    .saved-by { display: flex; gap: 10px; margin-top: 10px; }
+    .saved-by > div { min-width: 0; }
+    .saved-by p { margin: 0; }
+    .saved-by p:first-child { padding-block: 2px; }
+    .saved-by strong { color: var(--ink); font-weight: 600; }
     /* On a phone the likeliest next step comes first, on a line of its own. */
     @media (max-width: 720px) { .opened .page-head .actions > .btn.primary { order: -1; flex: 1 0 100%; } }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } aside { position: static; } .sheet { padding: 28px 20px; } }
