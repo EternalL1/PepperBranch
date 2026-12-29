@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Orchid } from '@/components/Orchid';
 import { AuthorRing, RingLogo } from '@/components/landing/AuthorRing';
@@ -13,6 +14,11 @@ import { Reveal } from '@/components/landing/Reveal';
  *   4. A last call to start
  * Headlines carry the message; an italic phrase marks the part to remember.
  */
+
+export const metadata: Metadata = {
+  title: 'vDocs: write group papers together',
+  alternates: { canonical: '/' },
+};
 
 const primary =
   'inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 font-medium text-on-primary no-underline transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]';

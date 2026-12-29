@@ -5,7 +5,7 @@ import { getSignedInEmail } from '@/lib/session';
 import { hasSupabase } from '@/lib/supabase/config';
 import { NewPassword } from './NewPassword';
 
-export const metadata: Metadata = { title: 'Set a new password · vDocs' };
+export const metadata: Metadata = { title: 'Set a new password · vDocs', robots: { index: false } };
 
 /** Where the reset email's link ends up, by way of /auth/confirm, which signs you in. */
 export default function NewPasswordPage() {
