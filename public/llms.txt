@@ -4,6 +4,8 @@
 
 vDocs is made for students writing a thesis, research paper or report as a group, and for any small group that shares documents. No knowledge of Git is needed.
 
+vDocs is free to use. It runs in a web browser, and people sign up with an email address.
+
 ## The problem it solves
 
 Groups often email copies of a file around, or all edit one shared document at once. Work gets overwritten, and it's hard to tell who changed what. In vDocs, nothing reaches the main document until it's merged.

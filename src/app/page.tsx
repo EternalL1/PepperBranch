@@ -30,6 +30,8 @@ const ABOUT = {
     'A web app for writing group papers together. Each person edits their own private draft in Word, Excel, Google Docs or Google Sheets, and vDocs brings the changes together into one shared document.',
   applicationCategory: 'EducationalApplication',
   operatingSystem: 'Any (runs in a web browser)',
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
 const primary =
@@ -132,6 +134,7 @@ function Hero() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
           </a>
         </div>
+        <p className="mt-4 text-sm text-muted">Free to use.</p>
       </Reveal>
       <Reveal delay={150} className="mt-20 w-full">
         <ProductPreview />
