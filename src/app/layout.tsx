@@ -7,8 +7,12 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const sourceSerif = Source_Serif_4({ subsets: ['latin'], variable: '--font-source-serif' });
 
 export const metadata: Metadata = {
+  // The main address: canonical links and the preview image point here, even from the old vercel.app one.
+  metadataBase: new URL('https://vdocs.site'),
   title: 'vDocs',
   description: 'vDocs brings your group’s changes together, like GitHub but for documents. Keep writing in Word or Google Docs.',
+  // What a shared link shows, with opengraph-image.png beside this file.
+  openGraph: { siteName: 'vDocs', type: 'website' },
 };
 
 /*

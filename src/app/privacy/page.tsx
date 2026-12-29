@@ -6,6 +6,7 @@ import { PRIVACY_UPDATED } from '@/lib/legal';
 export const metadata: Metadata = {
   title: 'Privacy policy · vDocs',
   description: 'What vDocs collects, why, who can see it, and how to remove it.',
+  alternates: { canonical: '/privacy' },
 };
 
 /*
