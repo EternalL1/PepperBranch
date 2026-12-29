@@ -53,7 +53,7 @@ export default function TermsPage() {
         <li>break the law, or upload anything you don&apos;t have the right to share;</li>
         <li>harass, threaten or deceive other people;</li>
         <li>upload malware, or try to break into accounts, projects or our systems;</li>
-        <li>overload the service, or copy it with bots or scrapers.</li>
+        <li>overload the service, or use bots to collect private pages or other people&apos;s work. Search engines and AI tools may read our public pages.</li>
       </ul>
       <p>
         vDocs shows who wrote each change, but following your school&apos;s rules on group work, citation and academic honesty is up to you.
