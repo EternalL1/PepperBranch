@@ -20,6 +20,18 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 };
 
+/** The same facts for search engines and AI tools, in the form they read (schema.org). public/llms.txt says more. */
+const ABOUT = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'vDocs',
+  url: 'https://vdocs.site',
+  description:
+    'A web app for writing group papers together. Each person edits their own private draft in Word, Excel, Google Docs or Google Sheets, and vDocs brings the changes together into one shared document.',
+  applicationCategory: 'EducationalApplication',
+  operatingSystem: 'Any (runs in a web browser)',
+};
+
 const primary =
   'inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 font-medium text-on-primary no-underline transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]';
 const textLink = 'inline-flex min-h-11 items-center gap-1 font-medium text-accent no-underline hover:underline';
@@ -29,6 +41,7 @@ export default function Landing() {
   return (
     // The landing page stays light even when the system is dark (see design/theme.css).
     <div data-page-theme="light" className="contents">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
       <Nav />
       <main>
         <Welcome />

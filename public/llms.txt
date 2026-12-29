@@ -1,0 +1,42 @@
+# vDocs
+
+> vDocs is a web app for writing group papers together, like GitHub but for documents. Each person edits their own private draft in Word, Excel, Google Docs or Google Sheets, and vDocs brings the changes together into one shared document.
+
+vDocs is made for students writing a thesis, research paper or report as a group, and for any small group that shares documents. No knowledge of Git is needed.
+
+## The problem it solves
+
+Groups often email copies of a file around, or all edit one shared document at once. Work gets overwritten, and it's hard to tell who changed what. In vDocs, nothing reaches the main document until it's merged.
+
+## How it works
+
+1. Someone creates a project, uploads the paper and sends the group an invite link.
+2. Each member starts a private draft: a copy of the main document that only they can change.
+3. They edit it in Word or Google Docs (Excel or Google Sheets for spreadsheets) and bring it back.
+4. vDocs shows the changes side by side.
+5. The draft is merged into the main document. The project's owner can review drafts first.
+
+## Features
+
+- Merging, paragraph by paragraph: changes combine on their own. People choose only when two of them changed the same paragraph, and can keep either version or combine both.
+- Spreadsheets, cell by cell: vDocs shows which cells and rows changed.
+- History: every version is kept with who changed what and when, and earlier versions can be brought back.
+- Google Docs and Google Sheets: open a draft there, edit it, and bring the changes back.
+- A short tutorial inside the app.
+
+## Limits
+
+- Two people's edits to the same spreadsheet can't be combined yet. The second person starts again from the newest version.
+- Files can be Word (.docx) or Excel (.xlsx) up to 10 MB, Markdown (.md) or plain text (.txt).
+- People don't type in the same document at the same time in vDocs. Each works in their own draft.
+- vDocs isn't made by or affiliated with Google, Microsoft or GitHub.
+
+## Pages
+
+- [Home](https://vdocs.site/): what vDocs is and how it works
+- [Start a project](https://vdocs.site/get-started): create an account
+- [Sign in](https://vdocs.site/sign-in)
+- [Terms of service](https://vdocs.site/terms): the rules for using vDocs
+- [Privacy policy](https://vdocs.site/privacy): what vDocs collects, why, and who can see it
+
+Projects and documents are private to their members, so they can't be read without an account.
