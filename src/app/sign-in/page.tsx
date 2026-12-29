@@ -4,7 +4,7 @@ import { ForgetWordFiles } from '@/app/(app)/signed-out/ForgetWordFiles';
 import { RedirectIfSignedIn } from './RedirectIfSignedIn';
 import { SignInScreen } from './SignInScreen';
 
-export const metadata: Metadata = { title: 'Sign in · vDocs' };
+export const metadata: Metadata = { title: 'Sign in · vDocs', alternates: { canonical: '/sign-in' } };
 
 // "Sign in" on the landing page. /get-started is the same card for making an account.
 export default function SignInPage() {

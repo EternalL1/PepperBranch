@@ -6,6 +6,7 @@ import { TERMS_UPDATED } from '@/lib/legal';
 export const metadata: Metadata = {
   title: 'Terms of service · vDocs',
   description: 'The rules for using vDocs: your account, your writing, and what we promise.',
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsPage() {

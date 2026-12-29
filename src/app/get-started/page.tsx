@@ -4,7 +4,7 @@ import { ForgetWordFiles } from '@/app/(app)/signed-out/ForgetWordFiles';
 import { RedirectIfSignedIn } from '../sign-in/RedirectIfSignedIn';
 import { SignInScreen } from '../sign-in/SignInScreen';
 
-export const metadata: Metadata = { title: 'Start a project · vDocs' };
+export const metadata: Metadata = { title: 'Start a project · vDocs', alternates: { canonical: '/get-started' } };
 
 // "Start a project" on the landing page: make an account.
 export default function GetStartedPage() {

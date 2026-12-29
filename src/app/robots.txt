@@ -1,0 +1,5 @@
+# Nothing is blocked here: private screens say "noindex" themselves, which only works if they can be read.
+User-Agent: *
+Allow: /
+
+Sitemap: https://vdocs.site/sitemap.xml
