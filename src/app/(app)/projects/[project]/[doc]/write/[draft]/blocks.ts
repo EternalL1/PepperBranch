@@ -1,7 +1,4 @@
-/**
- * Moving between a block's runs and the editable element that shows it, and
- * keeping the caret in place by counting characters.
- */
+/** Moving between a block's runs and the editable element that shows it. */
 
 import { type Run, normalizeRuns } from '@/lib/versioning/types';
 
@@ -43,53 +40,4 @@ export function nodeToRuns(node: Node): Run[] {
   };
   walk(node, false, false);
   return normalizeRuns(runs);
-}
-
-/** How many characters into `el` the caret is (its start, if text is selected). */
-export function caretOffset(el: HTMLElement): number | null {
-  const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0) return null;
-  const range = sel.getRangeAt(0);
-  if (!el.contains(range.startContainer)) return null;
-  const before = document.createRange();
-  before.selectNodeContents(el);
-  before.setEnd(range.startContainer, range.startOffset);
-  return before.toString().length;
-}
-
-/** Puts the caret `offset` characters into `el` (clamped to its length). */
-export function placeCaret(el: HTMLElement, offset: number) {
-  el.focus();
-  const sel = window.getSelection();
-  if (!sel) return;
-  const range = document.createRange();
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  let left = offset;
-  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-    const len = t.textContent?.length ?? 0;
-    if (left <= len) {
-      range.setStart(t, left);
-      range.collapse(true);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      return;
-    }
-    left -= len;
-  }
-  range.selectNodeContents(el);
-  range.collapse(false);
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-/** True when the caret sits on the element's first (or last) line, so Up (or Down) should leave it. */
-export function onEdgeLine(el: HTMLElement, edge: 'first' | 'last'): boolean {
-  const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return false;
-  const rects = sel.getRangeAt(0).getClientRects();
-  const box = el.getBoundingClientRect();
-  if (rects.length === 0) return true; // An empty block has a single line.
-  const line = parseFloat(getComputedStyle(el).lineHeight) || 24;
-  const r = rects[0];
-  return edge === 'first' ? r.top - box.top < line * 0.8 : box.bottom - r.bottom < line * 0.8;
 }

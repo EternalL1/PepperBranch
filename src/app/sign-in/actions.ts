@@ -15,8 +15,8 @@ export type AuthState =
   | { status: 'error'; field: 'email' | 'password' | 'agree' | null; message: string; email: string }
   /** Account made, but Supabase wants the address confirmed first (only if "Confirm email" is on). */
   | { status: 'confirm'; email: string }
-  /** The reset link is on its way. `sure` is false when we couldn't check there's an account. */
-  | { status: 'sent'; email: string; sure: boolean }
+  /** The reset link is on its way, if the address has an account. */
+  | { status: 'sent'; email: string }
   /** The new password is saved. */
   | { status: 'saved' };
 
@@ -83,21 +83,18 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
 }
 
 /**
- * Forgot password: emails a link that opens /new-password, or says no account
- * uses the address. Supabase only emails addresses with an account, and limits how often.
+ * Forgot password: emails a link that opens /new-password. Supabase only emails
+ * addresses with an account, and limits how often. The answer is the same either
+ * way, or anyone could find out who uses vDocs.
  */
 export async function sendReset(_previous: AuthState, formData: FormData): Promise<AuthState> {
   const { email } = read(formData);
   if (!EMAIL.test(email)) return err('email', 'Enter a full email, like name@school.edu', email);
   const supabase = await createClient();
-  // Null when too many people have asked lately (has_account.sql): carry on without knowing.
-  const { data: exists, error: unknown } = await supabase.rpc('has_account', { p_email: email });
-  if (unknown) console.error('Checking for an account failed:', unknown.message);
-  if (exists === false) return err('email', 'No vDocs account uses this email. Check it for typos, or create an account.', email);
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${await origin()}/auth/confirm?next=/new-password` });
   // Asked again too soon: nothing new is sent, and the last link still works.
   if (error && !/only request this after/i.test(error.message)) return failed(error, email);
-  return { status: 'sent', email, sure: exists === true };
+  return { status: 'sent', email };
 }
 
 /** Saves a new password for whoever the reset link signed in, and signs out their other devices. */
