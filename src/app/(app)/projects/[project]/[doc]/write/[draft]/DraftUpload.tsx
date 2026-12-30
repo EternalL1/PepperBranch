@@ -15,7 +15,7 @@ import { keepWordFile } from '../../wordFile';
 import { changedFile } from './changedFile';
 import '../../document.css';
 import { SideColumn } from '@/components/app/SideColumn';
-import { DeleteDraft } from './DeleteDraft';
+import { DraftLinks } from './DraftLinks';
 import { OpenInGoogle } from './OpenInGoogle';
 import { toast, toastProblem } from '@/components/app/Toaster';
 
@@ -379,7 +379,7 @@ export function DraftUpload({
           <p className="meta m-0 px-1">
             When you’re ready, review your changes to send them to the main document. <Link href={documentHref}>Back to the main document</Link>
           </p>
-          {writable && <DeleteDraft documentHref={documentHref} draftId={draft.id} name={draft.name} versions={draft.versions.length} />}
+          {writable && <DraftLinks documentHref={documentHref} draftId={draft.id} name={draft.name} versions={draft.versions.length} />}
         </SideColumn>
       </div>
 

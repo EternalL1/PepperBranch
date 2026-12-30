@@ -7,6 +7,7 @@ import { signOut } from '@/app/sign-in/actions';
 import { getSignedInEmail } from '@/lib/session';
 import { getProfile, listProjects } from '@/lib/data';
 import { hasSupabase } from '@/lib/supabase/config';
+import { DeleteAccount } from './DeleteAccount';
 import { ProfileForm } from './ProfileForm';
 import './profile.css';
 
@@ -62,6 +63,13 @@ export default function ProfilePage() {
             </button>
           </form>
         </section>
+        {hasSupabase && (
+          <section className="card card-b out">
+            <Suspense fallback={<span className="skel w-48" />}>
+              <Delete />
+            </Suspense>
+          </section>
+        )}
       </main>
     </>
   );
@@ -75,6 +83,10 @@ async function Profile() {
   const profile = await getProfile();
   // Without Supabase there's no profile yet: the sample one is Ben's.
   return <ProfileForm initialName={profile?.name ?? 'Ben Okafor'} live={hasSupabase} />;
+}
+
+async function Delete() {
+  return <DeleteAccount owned={(await listProjects()).filter((p) => p.role === 'Owner').map((p) => ({ id: p.id, name: p.name }))} />;
 }
 
 async function ProjectCount() {

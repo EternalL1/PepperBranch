@@ -37,12 +37,12 @@ export function ForgotPassword() {
             <EmailAddress email={state.email} />
           </p>
           <p className="mt-1 text-balance text-muted">
-            {state.sure ? 'A link to set a new password is on its way.' : 'If this address has an account, a link to set a new password is on its way.'}
+            If this address has an account, a link to set a new password is on its way.
           </p>
           {/* Set apart by a line, not a filled box: that would look like the button below it. */}
           <div className="mt-6 border-t border-line pt-6 text-[0.93em]">
-            <p className="font-medium">No need to ask again</p>
-            <p className="mt-1 text-balance text-muted">A new link cancels this one. It works once, for an hour, and may land in your spam folder.</p>
+            <p className="font-medium">Nothing after a few minutes?</p>
+            <p className="mt-1 text-balance text-muted">Look in your spam folder, and check the address above for typos. The link works once, for an hour, and asking for a new one cancels it.</p>
           </div>
         </div>
         <Link className={`${secondary} mt-8`} href="/sign-in">

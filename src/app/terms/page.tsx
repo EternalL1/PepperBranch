@@ -83,7 +83,7 @@ export default function TermsPage() {
 
       <h2>Ending your use</h2>
       <p>
-        You can stop using vDocs at any time, and ask us to delete your account (<Contact label="email us" />). We may suspend or close an account
+        You can stop using vDocs at any time, and delete your account in Your profile, or <Contact label="email us" /> if you can&apos;t sign in. We may suspend or close an account
         that breaks these terms or puts others at risk, and we&apos;ll tell you why when we can.
       </p>
 

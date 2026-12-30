@@ -2,16 +2,18 @@
 
 import { useId, useRef, useState } from 'react';
 import { useBusy } from '@/components/app/BusyScreen';
+import { RenameDialog } from '@/components/app/RenameDialog';
 import { attempt } from '@/lib/attempt';
-import { deleteDraft } from '../actions';
+import { deleteDraft, renameDraft } from '../actions';
 
 /**
- * "Delete this draft": a quiet link at the foot of the side column, then a
- * card that says what goes, since it can't be undone. Deleting takes you to
- * the main document.
+ * "Rename" and "Delete this draft": quiet links at the foot of the side
+ * column. Deleting asks first, since it can't be undone, then takes you to the
+ * main document. `onDeleting` hears when it starts, and when it didn't work.
  */
-export function DeleteDraft({ documentHref, draftId, name, versions }: { documentHref: string; draftId: string; name: string; versions: number }) {
+export function DraftLinks({ documentHref, draftId, name, versions, onDeleting }: { documentHref: string; draftId: string; name: string; versions: number; onDeleting?: (deleting: boolean) => void }) {
   const id = useId();
+  const rename = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const { busy, run, screen } = useBusy();
@@ -20,10 +22,12 @@ export function DeleteDraft({ documentHref, draftId, name, versions }: { documen
   function confirm() {
     // The card sits above everything, so it steps aside for the busy screen.
     dialog.current?.close();
+    onDeleting?.(true);
     run({ title: 'Deleting your draft', steps: ['Removing it and its versions'] }, async () => {
       // On success the action opens the main document, so this only returns a problem.
       const result = await attempt(() => deleteDraft(projectId, documentId, draftId), (error) => ({ error }));
       if (!result) return;
+      onDeleting?.(false);
       setError(result.error);
       dialog.current?.showModal();
     });
@@ -32,7 +36,10 @@ export function DeleteDraft({ documentHref, draftId, name, versions }: { documen
   return (
     <>
       {screen}
-      <p className="meta m-0 px-1">
+      <p className="meta m-0 flex flex-wrap gap-x-4 px-1">
+        <button type="button" className="link" onClick={() => rename.current?.showModal()}>
+          Rename this draft
+        </button>
         <button
           type="button"
           className="link"
@@ -45,6 +52,7 @@ export function DeleteDraft({ documentHref, draftId, name, versions }: { documen
           Delete this draft
         </button>
       </p>
+      <RenameDialog dialog={rename} what="draft" name={name} max={120} save={(next) => renameDraft(projectId, documentId, draftId, next)} />
       <dialog ref={dialog} className="sheet-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-what`} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
         <form
           onSubmit={(e) => {

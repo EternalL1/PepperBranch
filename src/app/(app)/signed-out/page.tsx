@@ -10,7 +10,7 @@ export default function SignedOutPage() {
   // -mb-16 takes back .app's bottom padding, so the page is exactly one screen.
   return (
     <main className="-mb-16 min-h-svh max-w-[640px]! items-center justify-center gap-0! py-10! text-center">
-      <ForgetWordFiles />
+      <ForgetWordFiles unsaved />
       <AuthorRing className="mb-11 w-[min(240px,58vw)]">
         <RingLogo />
       </AuthorRing>

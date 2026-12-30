@@ -69,3 +69,53 @@ export async function deleteProject(projectId: string): Promise<string | undefin
   revalidatePath('/projects');
   redirect('/projects?deleted=1');
 }
+
+/** The owner renames the project. Returns what went wrong, or null. */
+export async function renameProject(projectId: string, name: string): Promise<string | null> {
+  const supabase = await signedInClient();
+  const { error } = await supabase.rpc('rename_project', { p_project: projectId, p_name: name });
+  if (error) return notDone('Rename project', error, 'The project couldn’t be renamed. Try again in a moment.');
+  revalidatePath(`/projects/${projectId}`);
+  return null;
+}
+
+/** The owner renames a document. Returns what went wrong, or null. */
+export async function renameDocument(projectId: string, documentId: string, title: string): Promise<string | null> {
+  const supabase = await signedInClient();
+  const { error } = await supabase.rpc('rename_document', { p_document: documentId, p_title: title });
+  if (error) return notDone('Rename document', error, 'The document couldn’t be renamed. Try again in a moment.');
+  revalidatePath(`/projects/${projectId}`);
+  return null;
+}
+
+/** The owner turns off the invite link, for a new one. Returns what went wrong, or null. */
+export async function newInvite(projectId: string): Promise<string | null> {
+  const supabase = await signedInClient();
+  const { error } = await supabase.rpc('new_invite', { p_project: projectId });
+  if (error) return notDone('New invite link', error, 'The link couldn’t be changed. Try again in a moment.');
+  revalidatePath(`/projects/${projectId}`);
+  return null;
+}
+
+/** The owner takes someone out of the project, and turns off its invite link. Returns what went wrong, or null. */
+export async function removeMember(projectId: string, userId: string): Promise<string | null> {
+  const supabase = await signedInClient();
+  const { error } = await supabase.rpc('remove_member', { p_project: projectId, p_user: userId });
+  if (error) return notDone('Remove member', error, 'They couldn’t be removed. Reload the page and try again.');
+  revalidatePath(`/projects/${projectId}`);
+  return null;
+}
+
+/** Leave a project, then open your others. Returns only if something went wrong. */
+export async function leaveProject(projectId: string): Promise<string | undefined> {
+  const supabase = await signedInClient();
+  const { error } = await supabase.rpc('leave_project', { p_project: projectId });
+  if (error) return notDone('Leave project', error, 'You couldn’t leave the project. Reload the page and try again.');
+  revalidatePath('/projects');
+  redirect('/projects');
+}
+
+function notDone(what: string, error: { code?: string; message: string }, message: string): string {
+  console.error(`${what} failed:`, error.message);
+  return error.code === '42501' ? 'Only the project’s owner can do that.' : message;
+}
