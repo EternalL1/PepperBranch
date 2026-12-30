@@ -44,6 +44,7 @@ export default function PrivacyPage() {
           <li>Cookies that keep you signed in until 24 hours pass without you using vDocs, and a short-lived cookie (10 minutes) used only while you connect Google Drive.</li>
           <li>Your choice of dark mode, and where you are in the tutorial.</li>
           <li>A copy of the Word files you open, so they open faster next time. It&apos;s removed when you sign out.</li>
+          <li>Words you typed in a draft that haven&apos;t been saved yet, say because you&apos;re offline. They&apos;re removed once they&apos;re saved, or when you sign out.</li>
         </ul>
         <p>We don&apos;t use analytics, advertising or tracking tools, and we don&apos;t follow you across other sites.</p>
 
@@ -122,9 +123,9 @@ export default function PrivacyPage() {
 
         <h2>Keeping and deleting</h2>
         <p>
-          We keep your account and work while your account exists, so your group&apos;s history stays complete. To delete your account and the data tied to
-          it, <Contact label="email us" /> from the address you signed up with. Versions you saved in a shared
-          project are part of that project&apos;s history; ask us and we&apos;ll remove your name from them.
+          We keep your account and work while your account exists, so your group&apos;s history stays complete. To delete your account, open Your profile and choose
+          <em> Delete account</em>. That deletes your profile, your sign-in, your Google connection and the drafts you haven&apos;t merged. What you merged into a shared
+          project stays in that project&apos;s history, without your name. If you can&apos;t sign in, <Contact label="email us" /> from the address you signed up with.
         </p>
         <p>
           What you delete can stay in our encrypted backups for up to about two months, until those copies are deleted. We use backups only to bring

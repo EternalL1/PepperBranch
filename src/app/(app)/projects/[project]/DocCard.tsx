@@ -7,6 +7,8 @@ import type { DocumentSummary } from '@/lib/demo';
 import { FILES, type FileKind } from '@/lib/files';
 import type { Block } from '@/lib/versioning/types';
 import { type State, WordRender } from './[doc]/WordPages';
+import { RenameDialog } from '@/components/app/RenameDialog';
+import { renameDocument } from '../actions';
 import { DeleteDocument } from './DeleteDocument';
 
 /**
@@ -19,7 +21,7 @@ export function DocCard({
   preview,
   members,
   colourClass,
-  deleteFrom,
+  ownedIn,
 }: {
   doc: DocumentSummary;
   /** Null for sample documents with nothing to open. */
@@ -27,10 +29,11 @@ export function DocCard({
   preview: DocumentPreview | undefined;
   members: number;
   colourClass: string | undefined;
-  /** The project's id, if you may delete the document: you own the project, and it's a real one. */
-  deleteFrom?: string;
+  /** The project's id, if you may rename and delete the document: you own the project, and it's a real one. */
+  ownedIn?: string;
 }) {
   const confirmDelete = useRef<HTMLDialogElement>(null);
+  const rename = useRef<HTMLDialogElement>(null);
   const text = (
     <div className={`doc-page${colourClass ? ` ${colourClass}` : ''}`}>
       {preview?.kind === 'sheet' ? (
@@ -83,10 +86,11 @@ export function DocCard({
             {doc.when}
           </span>
           {!href && <span className="chip doc-example">Example</span>}
-          {href && <DocMenu title={doc.title} href={href} kind={preview?.file ? (preview.kind ?? 'word') : null} onDelete={deleteFrom ? () => confirmDelete.current?.showModal() : undefined} />}
+          {href && <DocMenu title={doc.title} href={href} kind={preview?.file ? (preview.kind ?? 'word') : null} onRename={ownedIn ? () => rename.current?.showModal() : undefined} onDelete={ownedIn ? () => confirmDelete.current?.showModal() : undefined} />}
         </div>
       </div>
-      {deleteFrom && <DeleteDocument dialog={confirmDelete} projectId={deleteFrom} documentId={doc.id} title={doc.title} />}
+      {ownedIn && <RenameDialog dialog={rename} what="document" name={doc.title} max={200} save={(title) => renameDocument(ownedIn, doc.id, title)} />}
+      {ownedIn && <DeleteDocument dialog={confirmDelete} projectId={ownedIn} documentId={doc.id} title={doc.title} />}
     </li>
   );
 }
@@ -144,7 +148,7 @@ function MiniSheet({ blocks }: { blocks: Block[] }) {
 }
 
 /** The ⋮ menu. It opens from its button, and closes on a pick, a click outside or Escape. */
-function DocMenu({ title, href, kind, onDelete }: { title: string; href: string; kind: FileKind | null; onDelete?: () => void }) {
+function DocMenu({ title, href, kind, onRename, onDelete }: { title: string; href: string; kind: FileKind | null; onRename?: () => void; onDelete?: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -189,6 +193,11 @@ function DocMenu({ title, href, kind, onDelete }: { title: string; href: string;
             <a role="menuitem" href={`${href}/download`}>
               Download .{FILES[kind].ext}
             </a>
+          )}
+          {onRename && (
+            <button type="button" role="menuitem" onClick={onRename}>
+              Rename
+            </button>
           )}
           {onDelete && (
             <button type="button" role="menuitem" className="danger" onClick={onDelete}>

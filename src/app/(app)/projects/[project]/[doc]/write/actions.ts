@@ -107,6 +107,18 @@ export async function withdrawDraft(projectId: string, documentId: string, draft
   redirect(draftHref(projectId, documentId, draftId));
 }
 
+/** Rename your draft, while you can still change it. Returns what went wrong, or null. */
+export async function renameDraft(projectId: string, documentId: string, draftId: string, name: string): Promise<string | null> {
+  const supabase = await signedInClient();
+  const { error } = await supabase.rpc('rename_draft', { p_draft: draftId, p_name: name });
+  if (error) {
+    console.error('Rename draft failed:', error.message);
+    return 'The draft couldn’t be renamed. Reload the page and try again.';
+  }
+  revalidatePath(draftHref(projectId, documentId, draftId));
+  return null;
+}
+
 /**
  * Delete your draft, with its versions, while you can still change it.
  * Then removes the Word files only it used, and opens the main document.

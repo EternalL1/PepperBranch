@@ -2,16 +2,18 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/app/EmptyState';
 import { NewDocumentCard } from '@/components/app/Plus';
+import { RenameDialog } from '@/components/app/RenameDialog';
 import { toast, toastProblem } from '@/components/app/Toaster';
 import { colour, hasContent, type Project } from '@/lib/demo';
 import type { DocumentPreview } from '@/lib/data';
 import { attempt } from '@/lib/attempt';
-import { setMergePolicy } from '../actions';
+import { renameProject, setMergePolicy } from '../actions';
 import { DeleteProject } from './DeleteProject';
 import { DocCard } from './DocCard';
+import { LeaveProject, NewInvite, RemoveMember } from './People';
 import './project.css';
 
 const TABS = [
@@ -138,7 +140,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                   preview={previews[d.id]}
                   members={project.members.length}
                   colourClass={d.lastBy ? colour(d.lastBy) : undefined}
-                  deleteFrom={project.live && owner ? project.id : undefined}
+                  ownedIn={project.live && owner ? project.id : undefined}
                 />
               ))}
             </ul>
@@ -208,6 +210,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
             {project.inviteCode && (
               <div className="invite">
                 {project.inviteUntil && <span className="meta">Works until {project.inviteUntil}</span>}
+                {project.live && <NewInvite projectId={project.id} />}
                 <CopyInvite code={project.inviteCode} />
               </div>
             )}
@@ -220,9 +223,11 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 </span>
                 <span className="grow">{m.name}</span>
                 <span className="meta">{m.role}</span>
+                {project.live && owner && m.id && m.role !== 'Owner' && <RemoveMember projectId={project.id} userId={m.id} name={m.name} />}
               </li>
             ))}
           </ul>
+          {project.live && !owner && <LeaveProject project={project} />}
         </section>
       )}
 
@@ -245,10 +250,28 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
               </span>
             </label>
           </fieldset>
+          {project.live && <RenameProject project={project} />}
           {project.live && <DeleteProject project={project} />}
         </section>
       )}
     </>
+  );
+}
+
+/** Settings → Rename. */
+function RenameProject({ project }: { project: Project }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <div className="setting">
+      <div>
+        <strong>Project name</strong>
+        <p className="meta [overflow-wrap:anywhere]">{project.name}</p>
+      </div>
+      <button className="btn" type="button" onClick={() => dialog.current?.showModal()}>
+        Rename
+      </button>
+      <RenameDialog dialog={dialog} what="project" name={project.name} max={120} save={(name) => renameProject(project.id, name)} />
+    </div>
   );
 }
 

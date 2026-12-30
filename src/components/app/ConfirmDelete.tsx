@@ -7,12 +7,14 @@ import { type Busy, useBusy } from './BusyScreen';
 const plain = (name: string) => name.trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
 
 /**
- * The card that checks before something is deleted for good. `remove` returns
+ * The card that checks before something is deleted, or someone removed, for good. `remove` returns
  * what went wrong, to show here, or null.
  */
 export function ConfirmDelete({
   dialog,
   name,
+  title = `Delete “${name}”?`,
+  keep = 'Keep it',
   button,
   busy: what,
   remove,
@@ -21,6 +23,9 @@ export function ConfirmDelete({
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   name: string;
+  title?: string;
+  /** The other button, which changes nothing. */
+  keep?: string;
   /** The red button: "Delete document". */
   button: string;
   busy: Busy;
@@ -61,7 +66,7 @@ export function ConfirmDelete({
         >
           <div>
             <h2 id={`${id}-title`} className="[overflow-wrap:anywhere]">
-              Delete “{name}”?
+              {title}
             </h2>
             <p className="lede" id={`${id}-what`}>
               {children}
@@ -81,7 +86,7 @@ export function ConfirmDelete({
           <div className="btn-row">
             {/* autoFocus: the safe choice is the one Enter presses. With a name to type, Enter does nothing until it matches. */}
             <button className="btn quiet" type="button" autoFocus={!typeName} onClick={() => dialog.current?.close()}>
-              Keep it
+              {keep}
             </button>
             <button className="btn danger" type="submit" disabled={busy || (typeName && plain(typed) !== plain(name))}>
               {button}
