@@ -106,6 +106,15 @@ export async function removeMember(projectId: string, userId: string): Promise<s
   return null;
 }
 
+/** The owner hands the project to another member, and becomes a member. Returns what went wrong, or null. */
+export async function makeOwner(projectId: string, userId: string): Promise<string | null> {
+  const supabase = await signedInClient();
+  const { error } = await supabase.rpc('make_owner', { p_project: projectId, p_user: userId });
+  if (error) return notDone('Make owner', error, 'They couldn’t be made the owner. Reload the page and try again.');
+  revalidatePath(`/projects/${projectId}`);
+  return null;
+}
+
 /** Leave a project, then open your others. Returns only if something went wrong. */
 export async function leaveProject(projectId: string): Promise<string | undefined> {
   const supabase = await signedInClient();

@@ -5,7 +5,7 @@ import { ConfirmDelete } from '@/components/app/ConfirmDelete';
 import { toast } from '@/components/app/Toaster';
 import { attempt } from '@/lib/attempt';
 import type { Project } from '@/lib/demo';
-import { leaveProject, newInvite, removeMember } from '../actions';
+import { leaveProject, makeOwner, newInvite, removeMember } from '../actions';
 
 /** Members → New link: turns off the invite link you've shared, in case it got around. */
 export function NewInvite({ projectId }: { projectId: string }) {
@@ -29,6 +29,33 @@ export function NewInvite({ projectId }: { projectId: string }) {
         }}
       >
         The link you’ve shared stops working at once. People who already joined stay in the project.
+      </ConfirmDelete>
+    </>
+  );
+}
+
+/** Members → Make owner, next to each person but you. */
+export function MakeOwner({ projectId, userId, name }: { projectId: string; userId: string; name: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button className="btn small quiet" type="button" aria-label={`Make ${name} the owner`} onClick={() => dialog.current?.showModal()}>
+        Make owner
+      </button>
+      <ConfirmDelete
+        dialog={dialog}
+        name={name}
+        title={`Make ${name} the owner?`}
+        keep="Cancel"
+        button="Make owner"
+        busy={{ title: `Making ${name} the owner`, steps: ['Handing the project over'] }}
+        remove={async () => {
+          const problem = await attempt(() => makeOwner(projectId, userId), (message) => message);
+          if (!problem) toast(`${name} owns this project now. You’re a member.`);
+          return problem;
+        }}
+      >
+        They’ll review drafts, invite and remove people, and can delete the project. You become a member, and only they can make you the owner again.
       </ConfirmDelete>
     </>
   );

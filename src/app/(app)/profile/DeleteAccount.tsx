@@ -6,7 +6,7 @@ import { ConfirmDelete } from '@/components/app/ConfirmDelete';
 import { attempt } from '@/lib/attempt';
 import { deleteAccount } from './actions';
 
-/** Profile → Delete account. The projects you own come first: deleting one takes everyone's work in it, so that's never done along the way. */
+/** Profile → Delete account. The projects you own come first: deleting one takes everyone's work in it, so that's never done along the way. Or another member can take it over. */
 export function DeleteAccount({ owned }: { owned: { id: string; name: string }[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   if (owned.length)
@@ -14,11 +14,11 @@ export function DeleteAccount({ owned }: { owned: { id: string; name: string }[]
       <div>
         <h2>Delete account</h2>
         <p>
-          First delete the {owned.length === 1 ? 'project' : 'projects'} you own, in {owned.length === 1 ? 'its' : 'their'} Settings:{' '}
+          First give the {owned.length === 1 ? 'project' : 'projects'} you own a new owner in Members, or delete {owned.length === 1 ? 'it' : 'them'} in Settings:{' '}
           {owned.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ', '}
-              <Link href={`/projects/${p.id}?tab=settings`}>{p.name}</Link>
+              <Link href={`/projects/${p.id}?tab=members`}>{p.name}</Link>
             </span>
           ))}
           .

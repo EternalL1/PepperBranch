@@ -13,6 +13,8 @@
     .setting > div:first-child { flex: 1 1 200px; min-width: 0; }
     .setting p, .delete-project p { margin: 0; }
     .delete-project.leave { margin: 0; padding: 20px; }
+    /* Make owner and Remove: on a phone they go under the name together. */
+    .member-acts { display: flex; margin-left: auto; }
     .delete-project > .btn { color: var(--danger); }
     .drafts { flex: 0 0 120px; color: var(--muted); }
     .when { flex: 0 0 120px; color: var(--muted); text-align: right; }
