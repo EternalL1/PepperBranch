@@ -10,6 +10,7 @@ import { getDraftView, getMyDraft } from '@/lib/data';
 import { createHash } from 'node:crypto';
 import { rebuild } from '@/lib/docx/parts';
 import { FILES, kindOf } from '@/lib/files';
+import { PROJECT_FULL, isProjectFull } from '@/lib/projectFull';
 import { diffSheets } from '@/lib/xlsx/diff';
 import { matchSheets } from '@/lib/xlsx/match';
 import { XlsxError, readXlsx, xlsxMessage } from '@/lib/xlsx/read';
@@ -192,7 +193,7 @@ export async function mergeDraft(projectId: string, documentId: string, draftId:
     }
     // When the main document moved on, the merged text needs a file of its own. Otherwise the draft's file is it.
     const stored = view.main.id === view.base.id ? { file: null } : await storeMergedFile(supabase, projectId, view, preview.merged);
-    if ('failed' in stored) return { error: 'The merged Word file couldn’t be made, so nothing was merged. Try again in a moment. If it keeps happening, start a new draft from the newest version and upload your file there.' };
+    if ('failed' in stored) return { error: stored.failed === 'full' ? `Nothing was merged. ${PROJECT_FULL}` : 'The merged Word file couldn’t be made, so nothing was merged. Try again in a moment. If it keeps happening, start a new draft from the newest version and upload your file there.' };
     const { error } = await supabase.rpc('merge_draft', { p_draft: draftId, p_main: view.main.id, p_content: preview.merged, p_file: stored.file, p_from: view.draft.rev });
     if (!error) {
       revalidatePath(`/projects/${projectId}/${documentId}`);
@@ -229,7 +230,7 @@ export async function settleConflicts(projectId: string, documentId: string, dra
     };
   }
   const stored = await storeMergedFile(supabase, projectId, view, out.doc);
-  if ('failed' in stored) return { error: 'The Word file couldn’t be updated with your choices, so nothing was saved. Try again in a moment. If you combined a table or a text box, keep one side instead.' };
+  if ('failed' in stored) return { error: stored.failed === 'full' ? `Nothing was saved. ${PROJECT_FULL}` : 'The Word file couldn’t be updated with your choices, so nothing was saved. Try again in a moment. If you combined a table or a text box, keep one side instead.' };
   const { error } = await supabase.rpc('update_draft', { p_draft: draftId, p_main: view.main.id, p_content: out.doc, p_file: stored.file, p_from: view.draft.rev });
   if (error) {
     console.error('Settling conflicts failed:', error.message);
@@ -303,7 +304,7 @@ export async function uploadDraftParts(projectId: string, documentId: string, dr
   const { error: upError } = await supabase.storage.from('files').upload(path, new Blob([bytes as BlobPart], { type: DOCX_TYPE }), { contentType: DOCX_TYPE, upsert: false });
   if (upError) {
     console.error('Saving the upload failed:', upError.message);
-    return { retry: true };
+    return (await isProjectFull(supabase, projectId)) ? { error: PROJECT_FULL } : { retry: true };
   }
   const saved = await saveDraftFile(supabase, found, bytes, path, name, `Uploaded ${name}`, String(form.get('rev') ?? ''), String(form.get('version') ?? ''));
   if ('error' in saved) return saved;
@@ -333,7 +334,7 @@ export async function updateFromGoogle(projectId: string, documentId: string, dr
   const { error: upError } = await supabase.storage.from('files').upload(path, new Blob([bytes as BlobPart], { type }), { contentType: type, upsert: false });
   if (upError) {
     console.error('Saving the Google Doc failed:', upError.message);
-    return { error: `Y${yours.slice(1)} couldn’t be saved. Try again in a moment.` };
+    return { error: (await isProjectFull(supabase, projectId)) ? PROJECT_FULL : `Y${yours.slice(1)} couldn’t be saved. Try again in a moment.` };
   }
   const saved = await saveDraftFile(supabase, found, bytes, path, `Y${yours.slice(1)}`, `Updated from ${google}`, found.draft.rev);
   if ('error' in saved) return saved;

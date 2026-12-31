@@ -13,7 +13,7 @@ import { attempt } from '@/lib/attempt';
 import { renameProject, setMergePolicy } from '../actions';
 import { DeleteProject } from './DeleteProject';
 import { DocCard } from './DocCard';
-import { LeaveProject, NewInvite, RemoveMember } from './People';
+import { LeaveProject, MakeOwner, NewInvite, RemoveMember } from './People';
 import './project.css';
 
 const TABS = [
@@ -223,7 +223,12 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 </span>
                 <span className="grow">{m.name}</span>
                 <span className="meta">{m.role}</span>
-                {project.live && owner && m.id && m.role !== 'Owner' && <RemoveMember projectId={project.id} userId={m.id} name={m.name} />}
+                {project.live && owner && m.id && m.role !== 'Owner' && (
+                  <span className="member-acts">
+                    <MakeOwner projectId={project.id} userId={m.id} name={m.name} />
+                    <RemoveMember projectId={project.id} userId={m.id} name={m.name} />
+                  </span>
+                )}
               </li>
             ))}
           </ul>
