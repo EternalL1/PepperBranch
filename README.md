@@ -58,6 +58,11 @@ Add these to `.env.local`, and to your host's environment settings when you depl
 
 Without the three Google settings, the Google card on a draft stays hidden.
 
+## Limits
+
+- A file can be up to 10 MB.
+- A project's files can take up to 50 MB in all, because Supabase's free plan stores 1 GB for everyone together. Every uploaded or merged version keeps its own file. When a project is full, people can still write in vDocs, but not add files until a draft or document is deleted. The limit is in `project_full()` in the database, and in `src/lib/projectFull.ts`.
+
 ## Deleting and backups
 
 Deleting is permanent: there is no undo.
@@ -67,6 +72,8 @@ Deleting is permanent: there is no undo.
 | A draft | Its author, unless it's submitted or merged | A warning |
 | A document, with everyone's drafts of it | The project's owner | A warning |
 | A project, with everything in it | The project's owner | A warning, and typing the project's name |
+
+The owner can hand the project to another member first: **Members** → **Make owner**.
 
 The database enforces who can delete, not only the buttons. Every merged version stays in History, and an earlier one can be brought back.
 

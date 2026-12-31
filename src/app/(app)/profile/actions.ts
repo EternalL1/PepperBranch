@@ -34,7 +34,7 @@ export async function deleteAccount(): Promise<string | undefined> {
   const { data, error } = await supabase.rpc('empty_account');
   if (error) {
     console.error('Emptying an account failed:', error.message);
-    return error.code === '22023' ? 'You still own a project. Delete it first, then your account.' : failed;
+    return error.code === '22023' ? 'You still own a project. Make someone else its owner or delete it first, then your account.' : failed;
   }
   if (!(await removeFiles(supabase, (data as string[] | null) ?? [], 'a deleted account’s'))) return failed;
   // Google forgets vDocs too; the database would only forget the token.
