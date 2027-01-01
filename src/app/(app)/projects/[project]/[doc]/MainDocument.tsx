@@ -44,6 +44,7 @@ export function MainDocument({
       <Sheet title={title} main={main} />
     </Suspense>
   );
+  const note = main.number > 1 && main.note ? main.note : null;
   return (
     <main className="wide opened">
       <ArrivalToast param="merged" text="Merged into the main document" />
@@ -58,11 +59,14 @@ export function MainDocument({
               </span>
             )}
             <div>
-              <p>
-                <strong>Version {main.number}</strong>
-                {main.by ? `, saved by ${main.by.name}` : ''}. {main.when}.
+              {/* What changed, as History's cards lead with it, and when; then which version this is and who saved it. */}
+              <p className="what">
+                {note ?? `Version ${main.number}`} <span className="when">{main.when}</span>
               </p>
-              {main.note && main.number > 1 && <p>“{main.note}”</p>}
+              <p className="meta">
+                {note && <strong>Version {main.number}</strong>}
+                {main.by && `${note ? ', saved' : 'Saved'} by ${main.by.name}`}
+              </p>
             </div>
           </div>
         </div>
@@ -95,7 +99,7 @@ export function MainDocument({
               <div className="card-h">
                 <h2>{owner ? 'Waiting for your review' : 'Waiting for review'}</h2>
               </div>
-              <ul className="versions">
+              <ul className="versions links">
                 {waiting.map((d) => (
                   <li key={d.id}>
                     <Link href={`${base}/drafts/${d.id}`}>{d.name}</Link>
@@ -113,11 +117,11 @@ export function MainDocument({
               <div className="card-h">
                 <h2>Your drafts</h2>
               </div>
-              <ul className="versions">
+              <ul className="versions links">
                 {drafts.map((d) => (
                   <li key={d.id}>
                     <Link href={`${base}/write/${d.id}`}>{d.name}</Link>
-                    <div className="meta">
+                    <div className="meta status" data-status={d.status}>
                       {DRAFT_STATUS[d.status]}, {d.when.replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}
                     </div>
                   </li>
@@ -125,10 +129,12 @@ export function MainDocument({
               </ul>
             </section>
           )}
-          <p className="meta m-0 px-1">
-            Everyone in this project can read the main document. Changes come in through drafts: write in your own, then submit it or merge it.{' '}
-            <Link href={projectHref}>Back to the project</Link>
-          </p>
+          <div className="meta side-note">
+            <p className="m-0">Everyone in this project can read the main document. Changes come in through drafts: write in your own, then submit it or merge it.</p>
+            <Link className="back" href={projectHref}>
+              <span aria-hidden="true">←</span> Back to the project
+            </Link>
+          </div>
         </SideColumn>
       </div>
     </main>

@@ -6,6 +6,7 @@ import { loadFirstPage, loadWordFile } from './wordFile';
 import { showBullet } from './bullets';
 import { spaceLines } from './lineSpacing';
 import { keepElementsInside, keepInside, outside } from './outside';
+import { pageSize } from './pageSize';
 import type { Mark } from './wordMarks';
 import './word.css';
 
@@ -143,6 +144,7 @@ export function WordRender({
         if (stop) return;
         keepElementsInside(pages);
         dropUnsafeLinks(pages);
+        for (const page of pages.querySelectorAll<HTMLElement>('section')) pageSize(page.style);
         el.replaceChildren(...pages.childNodes);
         tidyStyles(el, name);
         await spaceLines(el);
