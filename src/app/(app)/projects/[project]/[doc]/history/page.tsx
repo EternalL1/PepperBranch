@@ -14,7 +14,7 @@ import { History } from './History';
 export const generateStaticParams = documentParams;
 export const metadata: Metadata = { title: 'History · vDocs' };
 
-const lede = 'Every version, newest first. The dark line is the main document. Each draft branches off in its author’s colour and joins back where it was merged.';
+const lede = 'Every version, newest first. Open one to see it before and after. The dark line is the main document; drafts join it where they were merged.';
 
 type HistoryProps = DocParams & { searchParams: Promise<{ show?: string | string[] }> };
 
@@ -93,7 +93,7 @@ async function LiveHistory({ load, show }: { load: ReturnType<typeof getHistory>
   if (!found) notFound();
   return (
     <>
-      <History entries={found.entries} live={{ canRestore: found.canRestore }} />
+      <History entries={found.entries} live={{ project: found.project.id, document: found.document.id, canRestore: found.canRestore }} />
       {found.more && show < MOST && (
         <Link className="btn self-center" href={`?show=${show + STEP}`} replace scroll={false} prefetch={false}>
           Show older versions

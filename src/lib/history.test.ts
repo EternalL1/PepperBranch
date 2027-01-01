@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type VersionRow, buildHistory } from './history';
+import { type VersionRow, buildHistory, compareVersions } from './history';
 import { p } from './versioning/test-helpers';
 
 const ana = { name: 'Ana', slot: 1 as const };
@@ -40,12 +40,6 @@ describe('buildHistory', () => {
     expect(history[2].changes).toEqual([['', 'Many students.'], ['', 'We surveyed 50.']]);
   });
 
-  it('compares older main versions with the current one, but not the current one itself', () => {
-    expect(history[0].compare).toBeUndefined();
-    expect(history[2].compare).toEqual([{ then: 'We surveyed 50.', now: 'We surveyed 50 in April.' }]);
-    expect(history[1].compare).toBeUndefined();
-  });
-
   it('drops parents it can’t see', () => {
     const [d] = buildHistory([v('d2', ['hidden'], 'x', null, 1, one)], () => ana, (iso) => iso);
     expect(d.parents).toEqual([]);
@@ -54,11 +48,30 @@ describe('buildHistory', () => {
   it('shows what the oldest version on the page changed, against one that isn’t on it', () => {
     const [d] = buildHistory([rows[1]], () => ana, (iso) => iso, new Map([['v1', one]]));
     expect(d.parents).toEqual([]);
+    expect(d.first).toBe(false);
     expect(d.changes).toEqual([['We surveyed 50.', 'We surveyed 50 in April.']]);
   });
 
   it('puts a merge after the draft version it merged, even when saved in the same instant', () => {
     const same = [v('v1', [], null, 1, 0, one), v('d1', ['v1'], 'draft', null, 5, drafted), v('v2', ['v1', 'd1'], null, 2, 5, drafted)];
     expect(buildHistory(same, () => ana, (iso) => iso).map((e) => e.id)).toEqual(['v2', 'd1', 'v1']);
+  });
+});
+
+describe('compareVersions', () => {
+  const before = { doc: one, file: 'v1', number: 1 };
+  const after = { doc: drafted, file: null, number: null };
+
+  it('has both texts and what changed between them', () => {
+    const c = compareVersions(before, after, false);
+    expect(c).toMatchObject({ kind: 'doc', before, after, diff: { changes: 1 } });
+  });
+
+  it('shows the first version on its own', () => {
+    expect(compareVersions(undefined, before, false)).toEqual({ kind: 'first', after: before, sheet: false });
+  });
+
+  it('compares a spreadsheet by cell', () => {
+    expect(compareVersions({ ...before, doc: [] }, { ...after, doc: [] }, true)).toMatchObject({ kind: 'sheet', before: { number: 1 }, after: { number: null }, diff: { changes: 0 } });
   });
 });

@@ -80,6 +80,8 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Brings what to press into view when it's off the screen, or under the bar or the guide's card. */
 function reveal(target: HTMLElement, card: HTMLElement | null) {
+  // The bar at the top is always on screen.
+  if (target.closest('.top')) return;
   const { top, bottom } = target.getBoundingClientRect();
   const phone = window.innerWidth <= 900;
   const floor = window.innerHeight - (phone ? (card?.offsetHeight ?? 0) + 24 : 24);

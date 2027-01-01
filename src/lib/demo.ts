@@ -3,6 +3,7 @@
  * walks through. You see it as Ben, its owner. Its address always opens it;
  * it's only listed with your projects when Supabase isn't set up.
  */
+import type { ComparedSide } from './history';
 import type { Block, Doc } from './versioning/types';
 
 /** A person's colour: their join order in the project (see theme.css, --author-1 to 6). */
@@ -75,22 +76,24 @@ export const PRACTICE_VERSIONS = ['v1', 'v2', 'ben', 'carl'] as const;
 type PracticeVersion = (typeof PRACTICE_VERSIONS)[number];
 
 /** Where a version's Word file is downloaded. Browsers keep it by this address, so a changed file needs a new version name. */
-export const practiceFile = (version: PracticeVersion) => `/projects/practice-thesis/thesis-proposal/download?version=${version}`;
+export const practiceFile = (version: string) => `/projects/practice-thesis/thesis-proposal/download?version=${version}`;
 
 const BACKGROUND = ['Background goes here.', 'Potholes damage cars and hurt people. Finding them quickly is the first step to fixing them.'] as const;
 const PHOTOS = ['We will test the detector on 500 road photos.', 'We will test the detector on 500 road photos taken in October.', 'We will test the detector on 1,200 road photos.'] as const;
 const RESULTS = ['Expected results go here.', 'We expect the corrected scores to help most in dark and rainy photos.'] as const;
 
 /** The paragraphs that differ between versions: background, research design, expected results. */
-const PARTS: Record<PracticeVersion, [string, string, string]> = {
+const BOTH = 'We will test the detector on 1,200 road photos taken in October.';
+const PARTS: Record<PracticeVersion | 'v3', [string, string, string]> = {
   v1: [BACKGROUND[0], PHOTOS[0], RESULTS[0]],
   ben: [BACKGROUND[1], PHOTOS[1], RESULTS[0]],
   v2: [BACKGROUND[0], PHOTOS[2], RESULTS[0]],
   carl: [BACKGROUND[0], PHOTOS[2], RESULTS[1]],
+  v3: [BACKGROUND[1], BOTH, RESULTS[0]],
 };
 
-/** A version's text, as lib/docx/read.ts reads its Word file (demo.test.ts checks they match), with the same ids in every version. */
-export function practiceText(version: PracticeVersion): Doc {
+/** A version's text (v3, which you make by merging, has no file), as lib/docx/read.ts reads its Word file (demo.test.ts checks they match), with the same ids in every version. */
+export function practiceText(version: PracticeVersion | 'v3'): Doc {
   const [background, photos, results] = PARTS[version];
   const p = (text: string): Omit<Block, 'id'> => ({ type: 'paragraph', runs: [{ text }] });
   const bold = (text: string): Omit<Block, 'id'> => ({ type: 'paragraph', runs: [{ text, bold: true }] });
@@ -156,6 +159,8 @@ export type HistoryEntry = {
   main: boolean;
   /** The graph (see lib/versioning/graph.ts): one parent, two for a merge (main first), none for the first version. */
   parents: string[];
+  /** Nothing came before it. `parents` can be empty for others too: the page doesn't have every version. */
+  first?: boolean;
   /** 'main', or whose draft it was saved in. */
   line: string;
   /** For ordering; `when` is what's shown. */
@@ -163,30 +168,28 @@ export type HistoryEntry = {
   tag?: string;
   /** Each paragraph it changed: the old text ('' if new) and the new text. */
   changes: [before: string, after: string][];
-  /** The practice thesis's main versions: the text of each of practiceSections, to compare with the current one. */
-  text?: string[];
-  /** A spreadsheet's version: `changes` lists cells, rows and columns, so words aren't counted. */
-  sheet?: boolean;
+  /** A spreadsheet's version: how much changed. `changes` lists its cells, rows and columns, but not past a few hundred. */
+  cells?: number;
   /** Real documents: what the card's chip says ("v3"), as `id` is the database id. */
   label?: string;
-  /** Real main versions: each paragraph that differs from the current main version, then and now ('' if missing). */
-  compare?: { then: string; now: string }[];
 };
-
-/** The sections that change between the practice thesis's versions, in order. */
-export const practiceSections = ['Background of the Study', 'Research Design', 'Expected Results'];
-
-const BOTH = 'We will test the detector on 1,200 road photos taken in October.';
 
 /** Every saved version of the practice thesis, newest first. */
 export const practiceHistory: HistoryEntry[] = [
-  { id: 'v3', parents: ['v2', 'b1'], line: 'main', createdAt: '2026-12-16T15:50:00Z', by: ben, message: "Merge Ben's background", tag: 'Main', when: 'Today, 3:50 PM', main: true, changes: [[BACKGROUND[0], BACKGROUND[1]], [PHOTOS[2], BOTH]], text: [BACKGROUND[1], BOTH, RESULTS[0]] },
+  { id: 'v3', parents: ['v2', 'b1'], line: 'main', createdAt: '2026-12-16T15:50:00Z', by: ben, message: "Merge Ben's background", tag: 'Main', when: 'Today, 3:50 PM', main: true, changes: [[BACKGROUND[0], BACKGROUND[1]], [PHOTOS[2], BOTH]] },
   { id: 'c1', parents: ['v2'], line: 'carl', createdAt: '2026-12-16T15:40:00Z', by: carl, message: 'Add the expected results', tag: "Carl's draft", when: 'Today, 3:40 PM', main: false, changes: [[RESULTS[0], RESULTS[1]]] },
   { id: 'b1', parents: ['v1'], line: 'ben', createdAt: '2026-12-16T15:25:00Z', by: ben, message: 'Write the background', when: 'Today, 3:25 PM', main: false, changes: [[BACKGROUND[0], BACKGROUND[1]], [PHOTOS[0], PHOTOS[1]]] },
-  { id: 'v2', parents: ['v1', 'a1'], line: 'main', createdAt: '2026-12-16T14:10:00Z', by: ana, message: "Merge Ana's research design", when: 'Today, 2:10 PM', main: true, changes: [[PHOTOS[0], PHOTOS[2]]], text: PARTS.v2 },
+  { id: 'v2', parents: ['v1', 'a1'], line: 'main', createdAt: '2026-12-16T14:10:00Z', by: ana, message: "Merge Ana's research design", when: 'Today, 2:10 PM', main: true, changes: [[PHOTOS[0], PHOTOS[2]]] },
   { id: 'a1', parents: ['v1'], line: 'ana', createdAt: '2026-12-16T13:15:00Z', by: ana, message: 'Use more photos', when: 'Today, 1:15 PM', main: false, changes: [[PHOTOS[0], PHOTOS[2]]] },
-  { id: 'v1', parents: [], line: 'main', createdAt: '2026-12-14T10:00:00Z', by: ana, message: 'Create the outline', when: 'Monday', main: true, changes: [['', BACKGROUND[0]], ['', PHOTOS[0]], ['', RESULTS[0]]], text: PARTS.v1 },
+  { id: 'v1', parents: [], first: true, line: 'main', createdAt: '2026-12-14T10:00:00Z', by: ana, message: 'Create the outline', when: 'Monday', main: true, changes: [['', BACKGROUND[0]], ['', PHOTOS[0]], ['', RESULTS[0]]] },
 ];
+
+/** The text and file of each version in practiceHistory. Ana's draft became version 2 as it was. */
+const PRACTICE_SIDES: Record<string, PracticeVersion | 'v3'> = { v3: 'v3', c1: 'carl', b1: 'ben', v2: 'v2', a1: 'v2', v1: 'v1' };
+export function practiceSide(id: string): ComparedSide {
+  const version = PRACTICE_SIDES[id];
+  return { doc: practiceText(version), file: version === 'v3' ? null : version, number: id.startsWith('v') ? Number(id.slice(1)) : null };
+}
 
 /* ── Reads ── */
 
