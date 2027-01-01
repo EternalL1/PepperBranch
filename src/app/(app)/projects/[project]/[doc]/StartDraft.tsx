@@ -44,7 +44,7 @@ export function StartDraft({ projectId, documentId, primary }: { projectId: stri
   return (
     <>
       {screen}
-      <button className={`btn${primary ? ' primary' : ' quiet'}`} type="button" disabled={starting} onClick={open}>
+      <button className={`btn${primary ? ' primary' : ''}`} type="button" disabled={starting} onClick={open}>
         {primary ? 'Start a draft' : 'New draft'}
       </button>
       <dialog ref={dialog} className="sheet-dialog" aria-labelledby={`${id}-title`} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
