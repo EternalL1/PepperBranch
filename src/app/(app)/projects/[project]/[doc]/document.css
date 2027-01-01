@@ -41,15 +41,41 @@
     .versions { margin: 0; padding: 0 20px 8px; list-style: none; }
     .versions li { padding: 10px 0; border-top: 1px solid var(--line); }
     .versions li:first-child { border-top: 0; }
+    /* How far a draft has got, beside the words that say it. */
+    .status::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: color-mix(in oklab, var(--author-3), #f59e0b); }
+    .status[data-status="submitted"]::before { background: var(--accent); }
+    .status[data-status="sent_back"]::before { background: var(--danger); }
+    .status[data-status="merged"]::before { background: var(--add); }
+    /* Drafts to open: the whole row is the link, and answers a pointer and a press. Its words line up with the card's heading. */
+    .versions.links { padding: 0 12px 10px; }
+    .links li { position: relative; padding-inline: 10px; border-top: 0; border-radius: 10px; transition: background-color var(--state) ease; }
+    .links li + li::before { content: ''; position: absolute; inset: 0 10px auto; height: 1px; background: var(--line); }
+    .links a { text-decoration: none; }
+    .links a::after { content: ''; position: absolute; inset: 0; }
+    .links a:focus-visible { outline: none; }
+    .links li:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+    @media (hover: hover) and (pointer: fine) {
+      .links li:hover { background: var(--hover); }
+      .links li:is(:hover, :hover + li)::before { background: transparent; }
+    }
+    .links li:has(a:active) { background: var(--selected); transition-duration: 0s; }
+    /* Under the cards, in line with their words. */
+    .side-note { padding-inline: 23px; /* the card's 22px and its border */ }
+    /* On a line of its own, easy to hit with a finger. */
+    .back { display: inline-block; padding-block: 12px; }
     /* Opening a document: its card answers the click at once, then stays put, without fading in again, until the pages are drawn. */
     .opening .upload-card { animation-delay: 0ms; }
     .opened .upload-card { animation: none; }
-    /* Who saved this version, when, and their note, under the title. */
-    .saved-by { display: flex; gap: 10px; margin-top: 10px; }
+    /* Under the title: what this version changed and when, then which one it is and who saved it. */
+    .saved-by { display: flex; gap: 12px; margin-top: 12px; }
+    .saved-by .av { margin-top: 6px; /* centred on the two lines */ }
     .saved-by > div { min-width: 0; }
     .saved-by p { margin: 0; }
-    .saved-by p:first-child { padding-block: 2px; }
-    .saved-by strong { color: var(--ink); font-weight: 600; }
+    .saved-by .what { color: var(--ink); font-size: 1.07em; font-weight: 600; letter-spacing: -0.012em; line-height: 1.31; text-wrap: pretty; }
+    /* Follows the note's last word, and never splits over two lines. */
+    .saved-by .when { margin-left: 6px; color: var(--muted); font-size: .81em; font-weight: 400; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .saved-by .meta { margin-top: 1px; line-height: 1.4; }
+    .saved-by strong { color: var(--ink); font-weight: 500; }
     /* On a phone the likeliest next step comes first, on a line of its own. */
     @media (max-width: 720px) { .opened .page-head .actions > .btn.primary { order: -1; flex: 1 0 100%; } }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } aside { position: static; } .sheet { padding: 28px 20px; } }
