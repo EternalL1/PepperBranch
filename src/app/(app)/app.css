@@ -134,19 +134,15 @@
     .card-h h2 { margin: 0; font-size: 1.07em; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
     .card-b { padding: 22px; }
     .rows { margin: 0; padding: 0 8px 8px; list-style: none; }
-    .rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 14px; border-radius: 14px; transition: background-color var(--state) ease; }
-    .rows > li + li { box-shadow: 0 -1px 0 var(--line); }
+    .rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 14px; position: relative; }
+    /* A straight line between rows, starting under the words. */
+    .rows > li + li::before { content: ''; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
+    .rows > li + li:has(> .av)::before { left: 62px; }
     .rows .grow { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .rows > li:has(> .av) { column-gap: 12px; padding-block: 10px; }
     .rows > li > .av { width: 36px; height: 36px; font-size: 15px; }
     .rows > li > .av + .grow { font-weight: 500; }
-    /* A member: picture, name and role stay on one line on a phone. */
-    .rows > li > .av + .grow:has(+ .meta) { flex-basis: 0; overflow-wrap: anywhere; }
     .rows .title { font-size: 16px; font-weight: 600; text-decoration: none; color: var(--ink); }
-    @media (hover: hover) and (pointer: fine) {
-      .rows > li:has(a.title):hover { background: var(--hover); box-shadow: none; }
-      .rows > li:has(a.title):hover + li { box-shadow: none; }
-    }
     .chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; font-size: .8em; line-height: 24px; background: var(--hover); color: var(--accent); white-space: nowrap; }
     .chip.by { background: color-mix(in oklab, var(--pc) 16%, transparent); color: var(--ink); }
     .chip.by::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pc); }
