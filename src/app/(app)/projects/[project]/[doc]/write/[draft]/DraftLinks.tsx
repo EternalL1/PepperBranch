@@ -36,7 +36,7 @@ export function DraftLinks({ documentHref, draftId, name, versions, onDeleting }
   return (
     <>
       {screen}
-      <p className="meta m-0 flex flex-wrap gap-x-4 px-1">
+      <p className="meta side-note draft-links">
         <button type="button" className="link" onClick={() => rename.current?.showModal()}>
           Rename this draft
         </button>

@@ -43,7 +43,7 @@ export function PracticeDraft({ draft, upstream, clashes, documentTitle, base }:
       <div className="page-head">
         <div>
           <h1>{draft.name}</h1>
-          <p className="lede">Your private draft, started from version {draft.startedFrom}. Nobody else can see or change it.</p>
+          <p className="lede">Only you can see this draft. Started from version {draft.startedFrom}.</p>
         </div>
         <div className="actions">
           <button className="btn primary" type="button" disabled={busy} onClick={upload}>
