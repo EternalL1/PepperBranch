@@ -17,7 +17,7 @@ import '../../document.css';
 import { SideColumn } from '@/components/app/SideColumn';
 import { DraftLinks } from './DraftLinks';
 import { OpenInGoogle } from './OpenInGoogle';
-import { toast, toastProblem } from '@/components/app/Toaster';
+import { toast } from '@/components/app/Toaster';
 
 /**
  * Your draft of a Word or Excel document: download the file, edit it there or
@@ -72,6 +72,7 @@ export function DraftUpload({
   // Whether your Google Doc has text that isn't in the draft yet; null until asked.
   const [edited, setEdited] = useState<boolean | null>(null);
   const [googleError, setGoogleError] = useState('');
+  const [stillConnected, setStillConnected] = useState('');
   const asked = useRef(0);
   // From pressing Connect until Google's page opens. Pressing Back there can
   // bring this page back as it was, so the loading screen goes then.
@@ -311,10 +312,15 @@ export function DraftUpload({
                   {copy && openInGoogle('btn small')}
                   <p className={`meta m-0${copy ? ' mt-3' : ''}`}>
                     {google.account.email && `${google.account.email} `}
-                    <button type="button" className="link" onClick={() => void attempt(() => disconnectGoogle(path), toastProblem)}>
+                    <button type="button" className="link" onClick={() => void attempt(() => disconnectGoogle(path), setStillConnected)}>
                       Disconnect
                     </button>
                   </p>
+                  {stillConnected && (
+                    <p className="alert mt-1" role="alert">
+                      {stillConnected}
+                    </p>
+                  )}
                   {/* The other way to do it, so it sits in the same card. */}
                   <div className="other-way">
                     <h2>Edit in {F.app}</h2>

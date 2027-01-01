@@ -217,9 +217,9 @@ export class Saver {
       if (this.#stopped) {
         // The copy is waiting for you in the draft.
         track(this, false);
-        toastProblem(`“${this.name}” changed somewhere else, so your last words there aren’t in it. Open it to get them back.`);
-      } else if (this.status === 'signed-out') toastProblem(`Your last words in “${this.name}” aren’t saved: you’re signed out. Sign in again in a new tab, and keep this one open.`);
-      else toastProblem(`Your last words in “${this.name}” aren’t saved yet. Keep this tab open: vDocs keeps trying.`);
+        toastProblem(`“${this.name}” changed somewhere else`, 'Your last words aren’t in it. Open it to get them back.');
+      } else if (this.status === 'signed-out') toastProblem(`“${this.name}” isn’t saved: you’re signed out`, 'Sign in again in a new tab, and keep this one open.');
+      else toastProblem(`“${this.name}” isn’t saved yet`, 'Keep this tab open. vDocs keeps trying.');
     });
   }
 

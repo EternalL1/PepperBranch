@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { toast, toastProblem } from '@/components/app/Toaster';
+import { Said, SaidMark, useSaid } from '@/components/app/Said';
 import { useBusy } from '@/components/app/BusyScreen';
 import { colour, practiceFile, practiceSide, type HistoryEntry } from '@/lib/demo';
 import { type ComparedSide, type Comparison, compareVersions } from '@/lib/history';
@@ -54,21 +54,28 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { p
   const [comparing, setComparing] = useState(false);
   const { busy: restoring, run, screen } = useBusy();
   const router = useRouter();
+  // The version a restore made: its card says so once the list has it. In the practice project, the one you picked.
+  const [restored, setRestored] = useSaid();
+  const [problem, setProblem] = useState('');
+  const isRestored = (e: HistoryEntry) => restored !== null && (live ? e.main && e.label === restored : e.id === restored);
+  const arrived = !!live && entries.some(isRestored);
+  useEffect(() => {
+    if (arrived) window.scrollTo({ top: 0 });
+  }, [arrived]);
 
   function restore(e: HistoryEntry) {
     if (!live) {
       setAsking(false);
-      toast(`Restored ${e.id} as the newest version`);
+      setRestored(e.id);
       return;
     }
     run({ title: `Restoring ${e.label ?? 'this version'}`, steps: ['Making it the newest version of the main document'] }, async () => {
       const result = await attempt(() => restoreVersion(e.id), (error) => ({ error }));
+      if ('error' in result) return setProblem(result.error);
+      // Closed, so the list shows its new top: the version just made.
+      setId(null);
       setAsking(false);
-      if ('error' in result) {
-        toastProblem(result.error);
-        return;
-      }
-      toast(`Restored ${e.label ?? 'that version'} as version ${result.number}`);
+      setRestored(`v${result.number}`);
       router.refresh();
     });
   }
@@ -135,6 +142,8 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { p
   /** Opens a card, or closes it if it's the open one. */
   function pick(next: string) {
     setId((open) => (open === next ? null : next));
+    setRestored(null);
+    setProblem('');
     setAsking(false);
     setComparing(false);
   }
@@ -142,121 +151,135 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { p
   /** Asks before restoring, or stops asking. The button pressed goes away, so the focus stays in the card. */
   function ask(ev: React.MouseEvent<HTMLButtonElement>, sure: boolean) {
     ev.currentTarget.closest<HTMLElement>('.vbody')?.focus({ preventScroll: true });
+    setProblem('');
     setAsking(sure);
   }
 
   return (
-    <ol ref={list} className="timeline" inert={restoring} style={{ '--rail': `${width}px` } as React.CSSProperties} onPointerLeave={() => setHovered(null)}>
-      {/* A portal: it draws over the page, not in this list. */}
-      {screen}
-      {graph.rows.map((row, i) => {
-        const e = byId.get(row.version.id)!;
-        const selected = e.id === id;
-        const open = !e.main && !merged.has(e.line);
-        const tag = e.id === current ? 'Current main' : e.main ? null : `${e.by.name}’s draft${open ? ', not merged yet' : ''}`;
-        const { added, removed } = counts.get(e.id)!;
-        const nodeY = NODE_Y + (days[i] ? DAY_H : 0);
-        return (
-          <li
-            key={e.id}
-            className="vrow"
-            style={{ '--i': Math.min(i, 8) } as React.CSSProperties}
-            onPointerEnter={(ev) => ev.pointerType === 'mouse' && setHovered(e.id)}
-          >
-            <div className="rail" aria-hidden="true">
-              <svg width="100%" height="100%">
-                {graph.rails[i].map((r, k) => (
-                  <RailPath
-                    key={k}
-                    rail={r}
-                    width={width}
-                    nodeY={nodeY}
-                    className={`${r.line === 'main' ? 'main' : colour(owner.get(r.line)!)}${dim(r.line) ? ' dim' : ''}${focus.has(r.line) ? ' lit' : ''}`}
-                  />
-                ))}
-              </svg>
-              <span
-                className={['node av', e.main && 'is-main', open && 'open', selected && 'on', dim(e.line) && 'dim', colour(e.by)].filter(Boolean).join(' ')}
-                style={{ left: `${(x(row.lane) / width) * 100}%`, top: nodeY }}
-              >
-                {e.by.name[0]}
-              </span>
-            </div>
-
-            {days[i] && <p className="day">{days[i]}</p>}
-            <article className={`card vcard ${colour(e.by)}`} data-selected={selected || undefined}>
-              <button className="vhead" type="button" data-version={e.id} aria-expanded={selected} aria-controls={selected ? `v-${e.id}` : undefined} onClick={() => pick(e.id)}>
-                <span className="vtop">
-                  <span className="chip">{e.main ? (e.label ?? e.id) : 'Draft'}</span>
-                  {tag && <span className={`chip${e.id === current ? ' now' : ' by'}`}>{tag}</span>}
-                  <span className="when">{e.when}</span>
+    <>
+      <span className="sr-only" role="status">
+        {arrived && `Restored as version ${restored!.slice(1)}`}
+      </span>
+      <ol ref={list} className="timeline" inert={restoring} style={{ '--rail': `${width}px` } as React.CSSProperties} onPointerLeave={() => setHovered(null)}>
+        {/* A portal: it draws over the page, not in this list. */}
+        {screen}
+        {graph.rows.map((row, i) => {
+          const e = byId.get(row.version.id)!;
+          const selected = e.id === id;
+          const open = !e.main && !merged.has(e.line);
+          const tag = e.id === current ? 'Current main' : e.main ? null : `${e.by.name}’s draft${open ? ', not merged yet' : ''}`;
+          const { added, removed } = counts.get(e.id)!;
+          const nodeY = NODE_Y + (days[i] ? DAY_H : 0);
+          return (
+            <li
+              key={e.id}
+              className="vrow"
+              style={{ '--i': Math.min(i, 8) } as React.CSSProperties}
+              onPointerEnter={(ev) => ev.pointerType === 'mouse' && setHovered(e.id)}
+            >
+              <div className="rail" aria-hidden="true">
+                <svg width="100%" height="100%">
+                  {graph.rails[i].map((r, k) => (
+                    <RailPath
+                      key={k}
+                      rail={r}
+                      width={width}
+                      nodeY={nodeY}
+                      className={`${r.line === 'main' ? 'main' : colour(owner.get(r.line)!)}${dim(r.line) ? ' dim' : ''}${focus.has(r.line) ? ' lit' : ''}`}
+                    />
+                  ))}
+                </svg>
+                <span
+                  className={['node av', e.main && 'is-main', open && 'open', selected && 'on', dim(e.line) && 'dim', colour(e.by)].filter(Boolean).join(' ')}
+                  style={{ left: `${(x(row.lane) / width) * 100}%`, top: nodeY }}
+                >
+                  {e.by.name[0]}
                 </span>
-                <span className="msg">{e.message}</span>
-                <span className="vmeta">
-                  <span>{e.by.name}</span>
-                  <span className="stats">
-                    <span className="bar" aria-hidden="true">
-                      <i className="add" style={{ width: barWidth(added, biggest) }} />
-                      <i className="rem" style={{ width: barWidth(removed, biggest) }} />
+              </div>
+
+              {days[i] && <p className="day">{days[i]}</p>}
+              <article className={`card vcard ${colour(e.by)}`} data-selected={selected || undefined}>
+                <button className="vhead" type="button" data-version={e.id} aria-expanded={selected} aria-controls={selected ? `v-${e.id}` : undefined} onClick={() => pick(e.id)}>
+                  <span className="vtop">
+                    <span className="chip">{e.main ? (e.label ?? e.id) : 'Draft'}</span>
+                    {tag && <span className={`chip${e.id === current ? ' now' : ' by'}`}>{tag}</span>}
+                    {!!live && isRestored(e) && <SaidMark>Just restored</SaidMark>}
+                    <span className="when">{e.when}</span>
+                  </span>
+                  <span className="msg">{e.message}</span>
+                  <span className="vmeta">
+                    <span>{e.by.name}</span>
+                    <span className="stats">
+                      <span className="bar" aria-hidden="true">
+                        <i className="add" style={{ width: barWidth(added, biggest) }} />
+                        <i className="rem" style={{ width: barWidth(removed, biggest) }} />
+                      </span>
+                      {e.cells === undefined ? inWords(added, removed) : `${e.cells.toLocaleString('en-US')} ${e.first ? 'sheet' : 'change'}${e.cells === 1 ? '' : 's'}`}
                     </span>
-                    {e.cells === undefined ? inWords(added, removed) : `${e.cells.toLocaleString('en-US')} ${e.first ? 'sheet' : 'change'}${e.cells === 1 ? '' : 's'}`}
+                    <span className="see">
+                      {selected ? 'Close' : e.first ? 'See the document' : 'See what changed'}
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </span>
                   </span>
-                  <span className="see">
-                    {selected ? 'Close' : e.first ? 'See the document' : 'See what changed'}
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </span>
-                </span>
-              </button>
+                </button>
 
-              {selected && (
-                <div className="vbody" id={`v-${e.id}`} tabIndex={-1}>
-                  <VersionChanges
-                    key={comparing ? current : 'before'}
-                    load={(signal) => compare(e, comparing, signal)}
-                    src={(v) => (live ? `/projects/${live.project}/${live.document}/download?version=${v}` : practiceFile(v))}
-                    kind={e.first && !comparing ? 'first' : e.cells !== undefined ? 'sheet' : 'pages'}
-                    headings={(found) => headings(e, comparing, found)}
-                  />
-                  <div className="vfoot">
-                    {e.id === current ? (
-                      <p className="meta m-0">This is the current main document.</p>
-                    ) : !e.main ? (
-                      <p className="meta m-0">Saved in {e.by.name}’s draft. Drafts reach the main document by merging, so there’s nothing to restore.</p>
-                    ) : asking ? (
-                      <>
-                        <p className="m-0 flex-1">This adds the old version as a new one. Nothing gets deleted.</p>
-                        <div className="btn-row">
-                          <button className="btn quiet small" type="button" onClick={(ev) => ask(ev, false)}>
-                            Cancel
+                {selected && (
+                  <div className="vbody" id={`v-${e.id}`} tabIndex={-1}>
+                    <VersionChanges
+                      key={comparing ? current : 'before'}
+                      load={(signal) => compare(e, comparing, signal)}
+                      src={(v) => (live ? `/projects/${live.project}/${live.document}/download?version=${v}` : practiceFile(v))}
+                      kind={e.first && !comparing ? 'first' : e.cells !== undefined ? 'sheet' : 'pages'}
+                      headings={(found) => headings(e, comparing, found)}
+                    />
+                    <div className="vfoot">
+                      {e.id === current ? (
+                        <p className="meta m-0">This is the current main document.</p>
+                      ) : !e.main ? (
+                        <p className="meta m-0">Saved in {e.by.name}’s draft. Drafts reach the main document by merging, so there’s nothing to restore.</p>
+                      ) : asking ? (
+                        <>
+                          {problem ? (
+                            <p className="alert flex-1" role="alert">
+                              {problem}
+                            </p>
+                          ) : (
+                            <p className="m-0 flex-1">This adds the old version as a new one. Nothing gets deleted.</p>
+                          )}
+                          <div className="btn-row">
+                            <button className="btn quiet small" type="button" onClick={(ev) => ask(ev, false)}>
+                              Cancel
+                            </button>
+                            <button className="btn primary small" type="button" disabled={restoring} onClick={() => restore(e)}>
+                              {restoring ? 'Restoring…' : 'Restore'}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="btn-row ml-auto">
+                          {!live && isRestored(e) && <Said>{`Restored ${e.id} as the newest version`}</Said>}
+                          {live && !live.canRestore && <p className="meta m-0">Only the project owner can restore versions.</p>}
+                          <button className="btn small" type="button" onClick={() => setComparing((v) => !v)}>
+                            {!comparing ? 'Compare with current' : e.first ? 'See the document' : 'See what changed'}
                           </button>
-                          <button className="btn primary small" type="button" disabled={restoring} onClick={() => restore(e)}>
-                            {restoring ? 'Restoring…' : 'Restore'}
-                          </button>
+                          {(!live || live.canRestore) && (
+                            <button className="btn small" type="button" onClick={(ev) => ask(ev, true)}>
+                              Restore version
+                            </button>
+                          )}
                         </div>
-                      </>
-                    ) : (
-                      <div className="btn-row ml-auto">
-                        {live && !live.canRestore && <p className="meta m-0">Only the project owner can restore versions.</p>}
-                        <button className="btn small" type="button" onClick={() => setComparing((v) => !v)}>
-                          {!comparing ? 'Compare with current' : e.first ? 'See the document' : 'See what changed'}
-                        </button>
-                        {(!live || live.canRestore) && (
-                          <button className="btn small" type="button" onClick={(ev) => ask(ev, true)}>
-                            Restore version
-                          </button>
-                        )}
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
-            </article>
-          </li>
-        );
-      })}
-    </ol>
+                )}
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 

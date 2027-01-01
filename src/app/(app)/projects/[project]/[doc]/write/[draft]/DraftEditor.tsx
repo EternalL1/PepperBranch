@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { SavedCloud } from '@/components/SavedCloud';
 import { SideColumn } from '@/components/app/SideColumn';
-import { toast, toastProblem } from '@/components/app/Toaster';
+import { useBriefly } from '@/components/app/Said';
+import { toast } from '@/components/app/Toaster';
 import { SIGN_IN_AGAIN } from '@/lib/attempt';
 import type { DraftVersionRow, LiveDraft } from '@/lib/data';
 import { type Doc, blockText } from '@/lib/versioning/types';
@@ -93,6 +94,11 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
   const noteRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  // "Review changes" was pressed, but what you typed isn't saved.
+  const [stuck, setStuck] = useState(false);
+  const [named, showNamed] = useBriefly();
+  const [copied, showCopied] = useBriefly();
+  const [copyFailed, setCopyFailed] = useState(false);
   const [opening, startOpening] = useTransition();
 
   // The page is hidden, not gone, when you go to another one: this runs again when you're back.
@@ -119,13 +125,11 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
   /** Save what's on the page, then look over the changes before submitting or merging. */
   async function reviewChanges() {
     setLeaving(true);
+    setStuck(false);
     await saver.flush();
     // The page is kept as it was for when you come back, so the button must be ready again.
     setLeaving(false);
-    if (saver.dirty) {
-      if (saver.status !== 'changed') toastProblem(saver.status === 'signed-out' ? SIGN_IN_AGAIN : 'Your latest changes aren’t saved yet. Check your connection and try again.');
-      return;
-    }
+    if (saver.dirty) return setStuck(true);
     startOpening(() => router.push(`${documentHref}/write/${draft.id}/changes`));
   }
 
@@ -144,7 +148,7 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
       return;
     }
     setVersions((v) => [{ id: result.id, note: result.note, when: 'Just now' }, ...v]);
-    toast(`Named this version “${result.note}”`);
+    showNamed();
     setNote('');
     setAsking(false);
   }
@@ -160,8 +164,8 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
         </div>
         {writable && (
           <div className="actions">
-            <button className="btn" type="button" disabled={status === 'changed'} onClick={() => setAsking(true)} aria-expanded={asking}>
-              Name this version
+            <button className="btn" type="button" disabled={status === 'changed'} onClick={() => setAsking(true)} aria-expanded={asking} aria-live="polite">
+              {named ? 'Named' : 'Name this version'}
             </button>
             <button className="btn primary" type="button" disabled={leaving || opening || status === 'changed'} onClick={() => void reviewChanges()}>
               {leaving ? 'Saving…' : opening ? 'Opening…' : 'Review changes'}
@@ -169,6 +173,12 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
           </div>
         )}
       </div>
+
+      {stuck && status !== 'saved' && status !== 'changed' && (
+        <p className="alert sm:text-right" role="alert">
+          {status === 'signed-out' ? SIGN_IN_AGAIN : 'Your latest changes aren’t saved yet. Check your connection and try again.'}
+        </p>
+      )}
 
       {status === 'changed' && (
         <section className="notice scroll-mt-24 max-sm:flex-col" role="alert" id="newer-draft">
@@ -194,6 +204,11 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
           <div>
             <h2>Words from an earlier visit weren’t saved</h2>
             <p>This draft has changed since, so they aren’t in it. Copy them if you still need them.</p>
+            {copyFailed && (
+              <p className="alert mt-1" role="alert">
+                Your browser didn’t allow copying. Try again.
+              </p>
+            )}
           </div>
           <div className="btn-row">
             <button className="btn" type="button" onClick={onKeptDone}>
@@ -202,16 +217,18 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
             <button
               className="btn primary"
               type="button"
+              aria-live="polite"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(kept.map(blockText).join('\n'));
-                  toast('Copied that version of your draft');
+                  setCopyFailed(false);
+                  showCopied();
                 } catch {
-                  toastProblem('Your browser didn’t allow copying. Try again.');
+                  setCopyFailed(true);
                 }
               }}
             >
-              Copy them
+              {copied ? 'Copied' : 'Copy them'}
             </button>
           </div>
         </section>
