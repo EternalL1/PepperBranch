@@ -1,23 +1,25 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast, toastProblem } from '@/components/app/Toaster';
 import { useBusy } from '@/components/app/BusyScreen';
-import { colour, practiceSections, type HistoryEntry } from '@/lib/demo';
+import { colour, practiceFile, practiceSide, type HistoryEntry } from '@/lib/demo';
+import { type ComparedSide, type Comparison, compareVersions } from '@/lib/history';
 import { lcs } from '@/lib/versioning/diff';
 import { Graph, layout } from '@/lib/versioning/graph';
 import { rails, type Rail } from '@/lib/versioning/rails';
 import { attempt } from '@/lib/attempt';
 import { restoreVersion } from './actions';
+import { type Headings, VersionChanges } from './VersionChanges';
 import '../document.css';
 
 /*
  * Every version as a card beside the graph: the main document is the dark
  * line, and each draft leaves it in its author's colour and comes back where
  * it was merged. The graph is worked out from each version's parents
- * (lib/versioning), not drawn by hand. Picking a card opens its changes and,
- * for an older main version, Compare and Restore. With `live` the versions
+ * (lib/versioning), not drawn by hand. Picking a card shows its pages before
+ * and after (VersionChanges) and, for an older main version, Compare and Restore. With `live` the versions
  * come from the database and Restore saves; without it they're the sample's.
  */
 const LANE = 30; // between lanes
@@ -27,7 +29,7 @@ const DAY_H = 34; // a day label above a card pushes its node down by this much
 const CURVE = 40; // how tall a branch's turn is: tall enough to read as one smooth bend
 const x = (lane: number) => PAD + lane * LANE;
 
-export function History({ entries, live }: { entries: HistoryEntry[]; live?: { canRestore: boolean } }) {
+export function History({ entries, live }: { entries: HistoryEntry[]; live?: { project: string; document: string; canRestore: boolean } }) {
   const graph = useMemo(() => {
     const g = new Graph(entries.map((e) => ({ id: e.id, parents: e.parents, line: e.line, authorId: e.by.name, note: e.message, createdAt: e.createdAt })));
     const { rows, edges, lanes } = layout(g);
@@ -40,12 +42,13 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   // The newest main version; a draft may have saved something since.
   const current = graph.rows.find((r) => r.version.line === 'main')!.version.id;
   const width = PAD * 2 + (graph.lanes - 1) * LANE;
-  const counts = new Map(entries.map((e) => [e.id, e.sheet ? changeCounts(e.changes) : wordCounts(e.changes)]));
+  const counts = new Map(entries.map((e) => [e.id, e.cells !== undefined ? changeCounts(e.changes) : wordCounts(e.changes)]));
   const biggest = Math.max(...[...counts.values()].map((c) => c.added + c.removed), 1);
   const days = dayLabels(graph.rows.map((r) => byId.get(r.version.id)!.when));
 
-  // The open card, if any: the current version's to start with.
-  const [id, setId] = useState<string | null>(current);
+  // The open card, if any. None to start with: the list is the overview, and the pages take most of the screen.
+  const [id, setId] = useState<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [comparing, setComparing] = useState(false);
@@ -80,6 +83,55 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
   const focus = lit ? linesOf(lit) : new Set<string>();
   const dim = (line: string) => focus.size > 0 && line !== 'main' && !focus.has(line);
 
+  /** What a version changed or, with `now`, how the current version differs from it. */
+  const compare = (e: HistoryEntry, now: boolean, signal: AbortSignal): Promise<Comparison | { error: string }> => {
+    if (live) {
+      const from = `/projects/${live.project}/${live.document}/history/compare?version=${e.id}${now ? '&against=current' : ''}`;
+      const work = () => fetch(from, { signal }).then((r) => r.json() as Promise<Comparison | { error: string }>);
+      // Stopped because you opened another one: nobody is waiting for this answer.
+      return attempt(() => work().catch((e) => (signal.aborted ? { error: '' } : Promise.reject(e))), (error) => ({ error }));
+    }
+    const [a, b] = now ? [e.id, current] : [e.parents[0], e.id];
+    return Promise.resolve(compareVersions(a ? practiceSide(a) : undefined, practiceSide(b), false));
+  };
+  // By what was loaded, not by this list: someone may have merged a newer version since, and the one before may not be on the page.
+  const headings = (e: HistoryEntry, now: boolean, found: Comparison): Headings => {
+    const nameOf = (side: Pick<ComparedSide, 'number'>) => (side.number ? `Version ${side.number}` : `${e.by.name}’s draft`);
+    const after = nameOf(found.after);
+    if (now && found.kind !== 'first') {
+      const before = nameOf(found.before);
+      return { before: { title: before, meta: e.when, name: before }, after: { title: 'Now', meta: `${after}, the current one`, name: `${after}, the current one` } };
+    }
+    const before = found.kind !== 'first' && found.before.number ? nameOf(found.before) : 'the save before';
+    return { before: { title: 'Before', meta: before, name: before }, after: { title: 'After', meta: after, name: after } };
+  };
+
+  // An opened card goes to the top of the screen, so its pages fit under it. At once: closing the one above already moved it.
+  useLayoutEffect(() => {
+    const card = id && list.current?.querySelector('.vcard[data-selected]');
+    if (!card) return;
+    // Still rising into place, just after the page opened: measured there, it would land a little too high.
+    for (const a of card.getAnimations()) a.finish();
+    card.scrollIntoView({ block: 'start' });
+  }, [id]);
+
+  // Escape closes the open card, and leaves you on its header. Listened for on the page: a click in the
+  // pages, or on a button in Safari, leaves the focus nowhere.
+  useEffect(() => {
+    if (!id) return;
+    const onKey = (ev: KeyboardEvent) => {
+      const card = list.current?.querySelector('.vcard[data-selected]');
+      const on = document.activeElement;
+      if (ev.key !== 'Escape' || ev.defaultPrevented || !card || (on && on !== document.body && !card.contains(on))) return;
+      setId(null);
+      setAsking(false);
+      setComparing(false);
+      card.querySelector<HTMLButtonElement>('.vhead')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [id]);
+
   /** Opens a card, or closes it if it's the open one. */
   function pick(next: string) {
     setId((open) => (open === next ? null : next));
@@ -87,8 +139,14 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
     setComparing(false);
   }
 
+  /** Asks before restoring, or stops asking. The button pressed goes away, so the focus stays in the card. */
+  function ask(ev: React.MouseEvent<HTMLButtonElement>, sure: boolean) {
+    ev.currentTarget.closest<HTMLElement>('.vbody')?.focus({ preventScroll: true });
+    setAsking(sure);
+  }
+
   return (
-    <ol className="timeline" inert={restoring} style={{ '--rail': `${width}px` } as React.CSSProperties} onPointerLeave={() => setHovered(null)}>
+    <ol ref={list} className="timeline" inert={restoring} style={{ '--rail': `${width}px` } as React.CSSProperties} onPointerLeave={() => setHovered(null)}>
       {/* A portal: it draws over the page, not in this list. */}
       {screen}
       {graph.rows.map((row, i) => {
@@ -126,17 +184,8 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
             </div>
 
             {days[i] && <p className="day">{days[i]}</p>}
-            <article
-              className={`card vcard ${colour(e.by)}`}
-              data-selected={selected || undefined}
-              onKeyDown={(ev) => {
-                // Escape closes an open card, and leaves you on its header.
-                if (ev.key !== 'Escape' || !selected) return;
-                pick(e.id);
-                ev.currentTarget.querySelector<HTMLButtonElement>('.vhead')?.focus();
-              }}
-            >
-              <button className="vhead" type="button" aria-expanded={selected} aria-controls={`v-${e.id}`} onClick={() => pick(e.id)}>
+            <article className={`card vcard ${colour(e.by)}`} data-selected={selected || undefined}>
+              <button className="vhead" type="button" data-version={e.id} aria-expanded={selected} aria-controls={selected ? `v-${e.id}` : undefined} onClick={() => pick(e.id)}>
                 <span className="vtop">
                   <span className="chip">{e.main ? (e.label ?? e.id) : 'Draft'}</span>
                   {tag && <span className={`chip${e.id === current ? ' now' : ' by'}`}>{tag}</span>}
@@ -145,73 +194,64 @@ export function History({ entries, live }: { entries: HistoryEntry[]; live?: { c
                 <span className="msg">{e.message}</span>
                 <span className="vmeta">
                   <span>{e.by.name}</span>
-                  <span className="stats" aria-label={e.sheet ? `${added} added or edited, ${removed} removed or replaced` : `${added} words added, ${removed} removed`}>
+                  <span className="stats">
                     <span className="bar" aria-hidden="true">
-                      <i className="add" style={{ width: `${(added / biggest) * 100}%` }} />
-                      <i className="rem" style={{ width: `${(removed / biggest) * 100}%` }} />
+                      <i className="add" style={{ width: barWidth(added, biggest) }} />
+                      <i className="rem" style={{ width: barWidth(removed, biggest) }} />
                     </span>
-                    <span className="plus">+{added}</span> <span className="minus">−{removed}</span> <span>{e.sheet ? 'changes' : 'words'}</span>
+                    {e.cells === undefined ? inWords(added, removed) : `${e.cells.toLocaleString('en-US')} ${e.first ? 'sheet' : 'change'}${e.cells === 1 ? '' : 's'}`}
+                  </span>
+                  <span className="see">
+                    {selected ? 'Close' : e.first ? 'See the document' : 'See what changed'}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </span>
                 </span>
               </button>
 
-              {/* Always in the page, so opening can be animated; closed, it's inert and takes no space. */}
-              <div className="vbody-wrap" data-open={selected || undefined} inert={!selected}>
-                <div className="vbody-clip">
-                  <div className="vbody" id={`v-${e.id}`}>
-                    {e.changes.map(([before, after], k) => (
-                      <div className="change" key={k}>
-                        {before && (
-                          <p className="doc">
-                            <del>{before}</del>
-                          </p>
-                        )}
-                        {after && (
-                          <p className="doc">
-                            <ins className="author-ins">{after}</ins>
-                          </p>
+              {selected && (
+                <div className="vbody" id={`v-${e.id}`} tabIndex={-1}>
+                  <VersionChanges
+                    key={comparing ? current : 'before'}
+                    load={(signal) => compare(e, comparing, signal)}
+                    src={(v) => (live ? `/projects/${live.project}/${live.document}/download?version=${v}` : practiceFile(v))}
+                    kind={e.first && !comparing ? 'first' : e.cells !== undefined ? 'sheet' : 'pages'}
+                    headings={(found) => headings(e, comparing, found)}
+                  />
+                  <div className="vfoot">
+                    {e.id === current ? (
+                      <p className="meta m-0">This is the current main document.</p>
+                    ) : !e.main ? (
+                      <p className="meta m-0">Saved in {e.by.name}’s draft. Drafts reach the main document by merging, so there’s nothing to restore.</p>
+                    ) : asking ? (
+                      <>
+                        <p className="m-0 flex-1">This adds the old version as a new one. Nothing gets deleted.</p>
+                        <div className="btn-row">
+                          <button className="btn quiet small" type="button" onClick={(ev) => ask(ev, false)}>
+                            Cancel
+                          </button>
+                          <button className="btn primary small" type="button" disabled={restoring} onClick={() => restore(e)}>
+                            {restoring ? 'Restoring…' : 'Restore'}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="btn-row ml-auto">
+                        {live && !live.canRestore && <p className="meta m-0">Only the project owner can restore versions.</p>}
+                        <button className="btn small" type="button" onClick={() => setComparing((v) => !v)}>
+                          {!comparing ? 'Compare with current' : e.first ? 'See the document' : 'See what changed'}
+                        </button>
+                        {(!live || live.canRestore) && (
+                          <button className="btn small" type="button" onClick={(ev) => ask(ev, true)}>
+                            Restore version
+                          </button>
                         )}
                       </div>
-                    ))}
-                    {e.changes.length === 0 && <p className="change meta m-0">{e.sheet ? 'No changes to the cells.' : 'No changes to the text.'}</p>}
-                    {selected && comparing && e.compare && <CompareLive id={`compare-${e.id}`} rows={e.compare} />}
-                    {selected && comparing && !e.compare && e.text && byId.get(current)!.text && <Compare id={`compare-${e.id}`} then={e.text} now={byId.get(current)!.text!} />}
-                    <div className="vfoot">
-                      {e.id === current ? (
-                        <p className="meta m-0">This is the current main document.</p>
-                      ) : !e.main ? (
-                        <p className="meta m-0">Saved in {e.by.name}’s draft. Drafts reach the main document by merging, so there’s nothing to restore.</p>
-                      ) : selected && asking ? (
-                        <>
-                          <p className="m-0 flex-1">This adds the old version as a new one. Nothing gets deleted.</p>
-                          <div className="btn-row">
-                            <button className="btn quiet small" type="button" onClick={() => setAsking(false)}>
-                              Cancel
-                            </button>
-                            <button className="btn primary small" type="button" disabled={restoring} onClick={() => restore(e)}>
-                              {restoring ? 'Restoring…' : 'Restore'}
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="btn-row ml-auto">
-                          {live && !live.canRestore && <p className="meta m-0">Only the project owner can restore versions.</p>}
-                          {(e.text || e.compare) && (
-                            <button className="btn small" type="button" aria-expanded={selected && comparing} aria-controls={`compare-${e.id}`} onClick={() => setComparing((v) => !v)}>
-                              {selected && comparing ? 'Hide the comparison' : 'Compare with current'}
-                            </button>
-                          )}
-                          {(!live || live.canRestore) && (
-                            <button className="btn small" type="button" onClick={() => setAsking(true)}>
-                              Restore version
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
-              </div>
+              )}
             </article>
           </li>
         );
@@ -281,62 +321,18 @@ function wordCounts(changes: HistoryEntry['changes']) {
   return { added, removed };
 }
 
-/** A spreadsheet's changes: how many have something new, and how many replaced or removed something. */
+/** A small change next to a big one still shows as a dot. */
+const barWidth = (n: number, biggest: number) => (n ? `max(4px, ${(n / biggest) * 100}%)` : 0);
+
+/** "6 words added, 3 removed" */
+function inWords(added: number, removed: number) {
+  const words = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'word' : 'words'}`;
+  if (added && removed) return `${words(added)} added, ${removed.toLocaleString('en-US')} removed`;
+  if (added || removed) return `${words(added || removed)} ${added ? 'added' : 'removed'}`;
+  return 'No words changed';
+}
+
+/** For the bar of a spreadsheet's card: how many changes have something new, and how many replaced or removed something. */
 function changeCounts(changes: HistoryEntry['changes']) {
   return { added: changes.filter(([, after]) => after).length, removed: changes.filter(([before]) => before).length };
-}
-
-/** The whole document then and now, section by section, so you know what a restore would change. */
-function Compare({ id, then, now }: { id: string; then: string[]; now: string[] }) {
-  return (
-    <dl className="compare" id={id}>
-      {practiceSections.map((heading, i) => (
-        <div key={heading}>
-          <dt>{heading}</dt>
-          {then[i] === now[i] ? (
-            <dd className="meta">The same in both.</dd>
-          ) : (
-            <>
-              <dd>
-                <span className="when">Then</span>
-                <p className="doc">{then[i]}</p>
-              </dd>
-              <dd>
-                <span className="when">Now</span>
-                <p className="doc">{now[i]}</p>
-              </dd>
-            </>
-          )}
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** A real version against the current one: only the paragraphs that differ. */
-function CompareLive({ id, rows }: { id: string; rows: NonNullable<HistoryEntry['compare']> }) {
-  if (!rows.length) {
-    return (
-      <div className="compare" id={id}>
-        <p className="meta m-0">It’s the same as the current version.</p>
-      </div>
-    );
-  }
-  return (
-    <dl className="compare" id={id}>
-      {rows.map((r, i) => (
-        <div key={i}>
-          <dt>{r.then && r.now ? 'Changed since' : r.then ? 'Removed since' : 'Added since'}</dt>
-          <dd>
-            <span className="when">Then</span>
-            <p className="doc">{r.then || <span className="meta">Not there yet</span>}</p>
-          </dd>
-          <dd>
-            <span className="when">Now</span>
-            <p className="doc">{r.now || <span className="meta">Removed</span>}</p>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
 }

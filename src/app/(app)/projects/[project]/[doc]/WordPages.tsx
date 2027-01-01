@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { LoadingCard } from '@/components/app/BusyScreen';
 import { loadFirstPage, loadWordFile } from './wordFile';
 import { showBullet } from './bullets';
@@ -100,13 +100,16 @@ export function WordRender({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  // Read when the pages are drawn, not each render: the marks don't change on their own.
+  // Read when the pages are drawn. Next keeps this page while you're away, so a newer version's marks can arrive later.
   const marksRef = useRef(marks);
   const textsRef = useRef(texts);
   const report = useRef(onState);
   useEffect(() => {
     report.current = onState;
+    marksRef.current = marks;
+    textsRef.current = texts;
   });
+  const marked = useMemo(() => JSON.stringify(marks), [marks]);
 
   useEffect(() => {
     const el = box.current;
@@ -195,7 +198,7 @@ export function WordRender({
     return () => {
       stop = true;
     };
-  }, [src, side, firstPage]);
+  }, [src, side, firstPage, marked]);
 
   // Fit the pages to the column: a Letter page is 816px wide, wider than a phone.
   useEffect(() => {

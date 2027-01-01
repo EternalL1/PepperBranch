@@ -4,7 +4,7 @@ import { blockText } from '@/lib/versioning/types';
 import { columnName } from '@/lib/xlsx/formula';
 import { type CellDiff, type RowDiff, type SheetDiff, type SheetsDiff, shown } from '@/lib/xlsx/diff';
 import { sheetsOf } from '@/lib/xlsx/match';
-import { DiffTools } from './DiffTools';
+import { AtFirstChange, DiffTools } from './DiffTools';
 import { SheetTabs } from './SheetTabs';
 import './sheet.css';
 
@@ -56,7 +56,7 @@ const AROUND = 2;
  * beside the new one. Rows that didn't change are folded away, apart from the
  * first one (usually the headings) and those next to a change.
  */
-export function SheetChanges({ diff, before, after, locked = false }: { diff: SheetsDiff; before: string; after: string; locked?: boolean }) {
+export function SheetChanges({ diff, before, after, locked = false, atChange = false }: { diff: SheetsDiff; before: string; after: string; locked?: boolean; atChange?: boolean }) {
   const first = diff.sheets.findIndex((s) => s.changes > 0);
   const results = diff.sheets.some((s) => s.rows.some((r) => r.cells.some((c) => c.kind === 'result')));
   return (
@@ -74,6 +74,7 @@ export function SheetChanges({ diff, before, after, locked = false }: { diff: Sh
           ))}
         </SheetTabs>
       </div>
+      {atChange && <AtFirstChange />}
     </section>
   );
 }
@@ -81,11 +82,13 @@ export function SheetChanges({ diff, before, after, locked = false }: { diff: Sh
 function Changes({ sheet }: { sheet: SheetDiff }) {
   const { columns, rows } = sheet;
   const note = sheet.kind === 'added' ? 'This sheet is new.' : sheet.kind === 'removed' ? 'This sheet was deleted.' : sheet.was ? `This sheet was called ${sheet.was}.` : null;
-  const matters = (r: RowDiff) => r.kind !== 'same' || r.moved || r.cells.some((c) => c.kind === 'result');
+  // A new or deleted column's values are changes too, though it counts as one.
+  const lone = columns.flatMap((c, i) => (sheet.kind === 'same' && (c.before === undefined || c.after === undefined) ? [i] : []));
+  const matters = (r: RowDiff, at: number) => r.kind !== 'same' || r.moved || r.cells.some((c) => c.kind === 'result') || (at < SHOWN && lone.some((i) => r.cells[i].before ?? r.cells[i].after));
   // Which rows show: the first, and the ones near a change.
   const show = new Uint8Array(rows.length);
   if (rows.length) show[0] = 1;
-  rows.forEach((r, i) => matters(r) && show.fill(1, Math.max(0, i - AROUND), i + AROUND + 1));
+  rows.forEach((r, i) => matters(r, i) && show.fill(1, Math.max(0, i - AROUND), i + AROUND + 1));
 
   // One row on its own takes no more room than saying it's hidden.
   show.forEach((s, i) => !s && (i === 0 || show[i - 1]) && (i === rows.length - 1 || show[i + 1]) && (show[i] = 1));
@@ -101,7 +104,7 @@ function Changes({ sheet }: { sheet: SheetDiff }) {
     body.push(
       <tr key={`fold-${rows[i].id}`} className="grid-fold">
         <td colSpan={columns.length + 1}>
-          {(n - i).toLocaleString('en-US')} rows with no changes
+          {(n - i).toLocaleString('en-US')} rows with no {lone.length > 0 && 'other '}changes
         </td>
       </tr>,
     );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Jump to the previous or next change, and mark it for a moment so your eye
@@ -21,7 +21,7 @@ export function DiffTools({ total }: { total?: number }) {
   function jump(step: 1 | -1) {
     const cols = root.current?.closest('.diff')?.querySelector<HTMLElement>('.word-cols:not([hidden])');
     if (cols) return jumpPages(cols, step);
-    const rows = [...(root.current?.closest('.diff')?.querySelectorAll<HTMLElement>('.diff-row[data-change], tr[data-change]') ?? [])].filter((r) => r.offsetParent);
+    const rows = root.current ? stops(root.current) : [];
     if (!rows.length) return;
     // Not found the first time, or after switching sheets: start at the first change, or the last.
     const last = row.current ? rows.indexOf(row.current) : -1;
@@ -29,8 +29,8 @@ export function DiffTools({ total }: { total?: number }) {
     row.current = target;
     setPlace(rows.indexOf(target) + 1);
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
-    flash(target);
+    show(target, reduce ? 'auto' : 'smooth');
+    flash(target.matches('td') ? target.closest('tr')! : target);
   }
 
   /**
@@ -46,13 +46,7 @@ export function DiffTools({ total }: { total?: number }) {
     setPlace(next + 1);
     const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     cols.scrollIntoView({ block: 'nearest', behavior });
-    for (const col of cols.querySelectorAll<HTMLElement>('.word-col')) {
-      const el = col.querySelector<HTMLElement>(`[data-order="${next}"]`) ?? col.querySelector<HTMLElement>(`[data-anchor~="${next}"]`);
-      if (!el) continue;
-      const top = el.getBoundingClientRect().top - col.getBoundingClientRect().top + col.scrollTop - col.clientHeight * 0.3;
-      col.scrollTo({ top, behavior });
-      if (el.dataset.order === String(next)) flash(el);
-    }
+    lineUp(cols, next, behavior).forEach(flash);
   }
 
   return (
@@ -83,6 +77,61 @@ export function DiffTools({ total }: { total?: number }) {
       </div>
     </div>
   );
+}
+
+/** Cells of one row this far apart don't fit on the screen together, so each gets its own stop. */
+const FAR = 6;
+
+/** What the arrows stop at, in order: each changed paragraph or, on the sheet that's showing, each new or deleted column and the changed cells of each row. */
+function stops(from: HTMLElement): HTMLElement[] {
+  const all = from.closest('.diff')?.querySelectorAll<HTMLElement>('.diff-row[data-change], thead th[data-kind], tr[data-change]') ?? [];
+  return [...all]
+    .filter((el) => el.getClientRects().length)
+    .flatMap((el) => {
+      if (!el.matches('tr')) return [el];
+      const cells = [...el.querySelectorAll<HTMLTableCellElement>('td:is([data-kind="changed"], [data-kind="added"], [data-kind="removed"])')].filter((c) => c.textContent?.trim());
+      let last = -Infinity;
+      const apart = cells.filter((c) => c.cellIndex - last > FAR && ((last = c.cellIndex), true));
+      // A moved row has no changed cells of its own.
+      return apart.length ? apart : [el];
+    });
+}
+
+/** Scrolls to a change. In History only the card's own pages or table move, so its title and buttons stay where they are. */
+function show(target: HTMLElement, behavior: ScrollBehavior) {
+  const box = target.closest<HTMLElement>('.vbody :is(.diff-scroll, .grid-scroll)');
+  if (!box) {
+    target.scrollIntoView({ block: 'center', inline: 'center', behavior });
+    return;
+  }
+  const [a, b] = [target.getBoundingClientRect(), box.getBoundingClientRect()];
+  box.scrollTo({
+    // A column's letter is always at the top: show the column from its first row.
+    top: target.matches('th') ? 0 : a.top - b.top + box.scrollTop - box.clientHeight * 0.3,
+    left: target.matches('th, td') ? a.left - b.left + box.scrollLeft - (box.clientWidth - a.width) / 2 : box.scrollLeft,
+    behavior,
+  });
+}
+
+/** Opens the text or the table it's in at the first change. Real pages do it themselves (WordDiff). */
+export function AtFirstChange() {
+  const here = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const first = here.current && stops(here.current)[0];
+    if (first) show(first, 'auto');
+  }, []);
+  return <span ref={here} hidden />;
+}
+
+/** Scrolls both sides of real pages to a change. Returns its paragraphs, one for each side that has it. */
+export function lineUp(cols: HTMLElement, order: number, behavior: ScrollBehavior): HTMLElement[] {
+  return [...cols.querySelectorAll<HTMLElement>('.word-col')].flatMap((col) => {
+    const el = col.querySelector<HTMLElement>(`[data-order="${order}"]`) ?? col.querySelector<HTMLElement>(`[data-anchor~="${order}"]`);
+    if (!el) return [];
+    const top = el.getBoundingClientRect().top - col.getBoundingClientRect().top + col.scrollTop - col.clientHeight * 0.3;
+    col.scrollTo({ top, behavior });
+    return el.dataset.order === String(order) ? [el] : [];
+  });
 }
 
 /** Marks an element for a moment, restarting the mark even when it's the same one again. */
