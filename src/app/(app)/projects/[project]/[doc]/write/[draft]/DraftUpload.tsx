@@ -234,7 +234,7 @@ export function DraftUpload({
       <div className="page-head">
         <div>
           <h1>{draft.name}</h1>
-          <p className="lede">Your private draft, started from version {draft.startedFrom}. Nobody else can see or change it.</p>
+          <p className="lede">Only you can see this draft. Started from version {draft.startedFrom}.</p>
         </div>
         {writable && (
           <div className="actions">
@@ -294,7 +294,10 @@ export function DraftUpload({
         <SideColumn>
           {writable && google && (
             <section className="card card-b">
-              <h2 className="m-0 mb-1 text-[1em] font-semibold">Edit in {F.google}</h2>
+              <h2>Edit in {F.google}</h2>
+              <p className="meta status linked" data-status={google.account ? 'connected' : 'off'}>
+                {google.account ? 'Connected' : 'Not connected'}
+              </p>
               {google.account ? (
                 <>
                   <p className="meta m-0 mb-3">
@@ -302,16 +305,27 @@ export function DraftUpload({
                       ? `Edit your copy in ${F.google}; Google saves as you type. Then use Update from ${F.google}, at the top.`
                       : draft.google
                         ? `Your draft changed since you last opened it in ${F.google}, so the button at the top opens a new copy of how it is now.`
-                        : 'The button at the top makes a copy of your draft in your Google Drive and opens it.'}
+                        : `Use Open in ${F.google}, at the top. It makes a copy in your Google Drive.`}
                   </p>
                   {extrasWarning}
                   {copy && openInGoogle('btn small')}
                   <p className={`meta m-0${copy ? ' mt-3' : ''}`}>
-                    {google.account.email ? `Connected as ${google.account.email}. ` : 'Google Drive is connected. '}
+                    {google.account.email && `${google.account.email} `}
                     <button type="button" className="link" onClick={() => void attempt(() => disconnectGoogle(path), toastProblem)}>
                       Disconnect
                     </button>
                   </p>
+                  {/* The other way to do it, so it sits in the same card. */}
+                  <div className="other-way">
+                    <h2>Edit in {F.app}</h2>
+                    <p className="meta m-0 mb-3">Download your draft, then drop the edited file anywhere on this page.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <a className="btn small" href={`${documentHref}/download?version=${draft.file!.download}`}>
+                        Download .{F.ext}
+                      </a>
+                      {picker('Upload', 'btn small')}
+                    </div>
+                  </div>
                 </>
               ) : (
                 <>
@@ -329,16 +343,9 @@ export function DraftUpload({
               )}
             </section>
           )}
-          {/* With Google Docs connected, Word is the exception: one line, not a card of steps. */}
-          {writable && google?.account && (
-            <p className="meta m-0 px-1">
-              Prefer {F.app}? <a href={`${documentHref}/download?version=${draft.file!.download}`}>Download .{F.ext}</a>, then drop the edited file on this page or{' '}
-              {picker('upload it', 'cursor-pointer text-[var(--accent)] rounded-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]')}.
-            </p>
-          )}
           {writable && !google?.account && (
             <section className="card card-b">
-              <h2 className="m-0 mb-3 text-[1em] font-semibold">{google ? `Or use ${F.a}` : 'Update your draft'}</h2>
+              <h2>{google ? `Or use ${F.a}` : 'Update your draft'}</h2>
               {!google && extrasWarning}
               <ol className="steps">
                 <li>
@@ -373,12 +380,15 @@ export function DraftUpload({
                 ))}
               </ol>
             ) : (
-              <p className="meta m-0 px-5 pb-4">None yet. Each file you upload becomes one.</p>
+              <p className="meta m-0 px-[22px] pb-5">None yet. Each file you upload becomes one.</p>
             )}
           </section>
-          <p className="meta m-0 px-1">
-            When you’re ready, review your changes to send them to the main document. <Link href={documentHref}>Back to the main document</Link>
-          </p>
+          <div className="meta side-note">
+            <p className="m-0">When you’re ready, review your changes to send them to the main document.</p>
+            <Link className="back" href={documentHref}>
+              <span aria-hidden="true">←</span> Back to the main document
+            </Link>
+          </div>
           {writable && <DraftLinks documentHref={documentHref} draftId={draft.id} name={draft.name} versions={draft.versions.length} />}
         </SideColumn>
       </div>

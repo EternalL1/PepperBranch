@@ -156,9 +156,7 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
       <div className="page-head">
         <div>
           <h1>{name}</h1>
-          <p className="lede">
-            Your private draft, started from version {draft.startedFrom}. Nobody else can see or change it.
-          </p>
+          <p className="lede">Only you can see this draft. Started from version {draft.startedFrom}.</p>
         </div>
         {writable && (
           <div className="actions">
@@ -333,12 +331,15 @@ function Editor({ draft, name, saver, documentHref, kept, onKeptDone }: { draft:
                 ))}
               </ol>
             ) : (
-              <p className="meta m-0 px-5 pb-4">None yet. Name one when you reach a good point, with a note on what you changed.</p>
+              <p className="meta m-0 px-[22px] pb-5">None yet. Name one when you reach a good point, with a note on what you changed.</p>
             )}
           </section>
-          <p className="meta m-0 px-1">
-            When you’re ready, review your changes to send them to the main document. <Link href={documentHref}>Back to the main document</Link>
-          </p>
+          <div className="meta side-note">
+            <p className="m-0">When you’re ready, review your changes to send them to the main document.</p>
+            <Link className="back" href={documentHref}>
+              <span aria-hidden="true">←</span> Back to the main document
+            </Link>
+          </div>
           {writable && <DraftLinks documentHref={documentHref} draftId={draft.id} name={name} versions={versions.length} onDeleting={(deleting) => saver.hold(deleting)} />}
         </SideColumn>
       </div>
