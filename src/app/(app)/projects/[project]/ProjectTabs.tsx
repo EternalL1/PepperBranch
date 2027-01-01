@@ -205,11 +205,13 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
 
       {tab === 'members' && (
         <section className="card" role="tabpanel" id="panel-members" aria-labelledby="tab-members">
-          <div className="card-h">
-            <h2 className="[overflow-wrap:normal]">Members</h2>
+          <div className="card-h members-h">
+            <div>
+              <h2>Members</h2>
+              {project.inviteCode && project.inviteUntil && <p className="meta">Invite link works until {project.inviteUntil}</p>}
+            </div>
             {project.inviteCode && (
               <div className="invite">
-                {project.inviteUntil && <span className="meta">Works until {project.inviteUntil}</span>}
                 {project.live && <NewInvite projectId={project.id} />}
                 <CopyInvite code={project.inviteCode} />
               </div>
@@ -217,12 +219,14 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
           </div>
           <ul className="rows">
             {project.members.map((m) => (
-              <li key={m.id ?? m.name} className={colour(m)}>
+              <li key={m.id ?? m.name} className={`member ${colour(m)}`}>
                 <span className="av" aria-hidden="true">
                   {m.name[0]}
                 </span>
-                <span className="grow">{m.name}</span>
-                <span className="meta">{m.role}</span>
+                <span className="grow">
+                  {m.name}
+                  <span className="meta">{m.role}</span>
+                </span>
                 {project.live && owner && m.id && m.role !== 'Owner' && (
                   <span className="member-acts">
                     <MakeOwner projectId={project.id} userId={m.id} name={m.name} />

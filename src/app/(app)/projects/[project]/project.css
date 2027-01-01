@@ -1,8 +1,9 @@
 /* One project (design/project.html). Scoped like app.css. */
 @layer components {
   .app {
-    /* The invite link's button, and how long the link works. */
-    .invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
+    .members-h { flex-wrap: wrap; }
+    .members-h p { margin: 0; }
+    .invite { display: flex; align-items: center; gap: 4px; }
     .policy { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; }
     .policy legend { padding: 0 0 12px; font-size: 1.07em; font-weight: 600; }
     .policy label { display: flex; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; cursor: pointer; transition: border-color var(--state) ease, background-color var(--state) ease; }
@@ -12,9 +13,18 @@
     .setting, .delete-project { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
     .setting > div:first-child { flex: 1 1 200px; min-width: 0; }
     .setting p, .delete-project p { margin: 0; }
-    .delete-project.leave { margin: 0; padding: 20px; }
-    /* Make owner and Remove: on a phone they go under the name together. */
-    .member-acts { display: flex; margin-left: auto; }
+    .delete-project.leave { margin: 0; padding: 20px 22px; }
+    .rows .member .grow { flex-basis: min(280px, 100% - 48px); }
+    .member .meta { font-weight: 400; }
+    /* Make owner and Remove: the words, not their hidden padding, line up with the edge above. On a
+       phone they go under the name together. */
+    .member-acts { display: flex; margin-right: -14px; }
+    .member-acts .remove { color: var(--danger); }
+    @media (max-width: 640px) {
+      .invite { flex-basis: 100%; }
+      .invite > .quiet:first-child { margin-left: -14px; }
+      .member-acts { flex-basis: 100%; margin: -4px 0 0 34px; }
+    }
     .delete-project > .btn { color: var(--danger); }
     .drafts { flex: 0 0 120px; color: var(--muted); }
     .when { flex: 0 0 120px; color: var(--muted); text-align: right; }

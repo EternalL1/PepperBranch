@@ -66,7 +66,7 @@ export function RemoveMember({ projectId, userId, name }: { projectId: string; u
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button className="btn small quiet" type="button" aria-label={`Remove ${name}`} onClick={() => dialog.current?.showModal()}>
+      <button className="btn small quiet remove" type="button" aria-label={`Remove ${name}`} onClick={() => dialog.current?.showModal()}>
         Remove
       </button>
       <ConfirmDelete
