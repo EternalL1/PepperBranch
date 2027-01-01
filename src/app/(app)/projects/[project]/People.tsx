@@ -2,13 +2,15 @@
 
 import { useRef } from 'react';
 import { ConfirmDelete } from '@/components/app/ConfirmDelete';
-import { toast } from '@/components/app/Toaster';
 import { attempt } from '@/lib/attempt';
 import type { Project } from '@/lib/demo';
 import { leaveProject, makeOwner, newInvite, removeMember } from '../actions';
 
+/** `say` puts what happened at the top of the members list, as the person's row or buttons may be gone. */
+type Say = { say: (text: string) => void };
+
 /** Members → New link: turns off the invite link you've shared, in case it got around. */
-export function NewInvite({ projectId }: { projectId: string }) {
+export function NewInvite({ projectId, say }: { projectId: string } & Say) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -24,7 +26,7 @@ export function NewInvite({ projectId }: { projectId: string }) {
         busy={{ title: 'Making a new link', steps: ['Turning the old one off'] }}
         remove={async () => {
           const problem = await attempt(() => newInvite(projectId), (message) => message);
-          if (!problem) toast('The old link is off. Copy the new one to invite people.');
+          if (!problem) say('New link ready. The old one is off.');
           return problem;
         }}
       >
@@ -35,7 +37,7 @@ export function NewInvite({ projectId }: { projectId: string }) {
 }
 
 /** Members → Make owner, next to each person but you. */
-export function MakeOwner({ projectId, userId, name }: { projectId: string; userId: string; name: string }) {
+export function MakeOwner({ projectId, userId, name, say }: { projectId: string; userId: string; name: string } & Say) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -51,7 +53,7 @@ export function MakeOwner({ projectId, userId, name }: { projectId: string; user
         busy={{ title: `Making ${name} the owner`, steps: ['Handing the project over'] }}
         remove={async () => {
           const problem = await attempt(() => makeOwner(projectId, userId), (message) => message);
-          if (!problem) toast(`${name} owns this project now. You’re a member.`);
+          if (!problem) say(`${name} owns this project now. You’re a member.`);
           return problem;
         }}
       >
@@ -62,7 +64,7 @@ export function MakeOwner({ projectId, userId, name }: { projectId: string; user
 }
 
 /** Members → Remove, next to each person but you. */
-export function RemoveMember({ projectId, userId, name }: { projectId: string; userId: string; name: string }) {
+export function RemoveMember({ projectId, userId, name, say }: { projectId: string; userId: string; name: string } & Say) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -78,7 +80,7 @@ export function RemoveMember({ projectId, userId, name }: { projectId: string; u
         busy={{ title: `Removing ${name}`, steps: ['Closing the project to them'] }}
         remove={async () => {
           const problem = await attempt(() => removeMember(projectId, userId), (message) => message);
-          if (!problem) toast(`Removed ${name}. The invite link is new too.`);
+          if (!problem) say(`Removed ${name}. The invite link is new too.`);
           return problem;
         }}
       >

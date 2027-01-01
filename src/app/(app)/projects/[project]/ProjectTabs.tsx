@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/app/EmptyState';
 import { NewDocumentCard } from '@/components/app/Plus';
 import { RenameDialog } from '@/components/app/RenameDialog';
-import { toast, toastProblem } from '@/components/app/Toaster';
+import { Said, SaidMark, useBriefly, useSaid } from '@/components/app/Said';
 import { colour, hasContent, type Project } from '@/lib/demo';
 import type { DocumentPreview } from '@/lib/data';
 import { attempt } from '@/lib/attempt';
@@ -44,20 +44,30 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
   }, [tab]);
   const [policy, setPolicyState] = useState(project.policy);
   const [byName, setByName] = useState(false);
+  // What just happened, said next to what you used: in the members list, or by the merge rule.
+  const [memberNews, sayMembers] = useSaid();
+  const [ruleSaved, setRuleSaved] = useSaid<boolean>();
+  const [ruleProblem, setRuleProblem] = useSaid();
+  const rule = useRef({ saved: project.policy, tries: 0 });
   // Your own projects save the choice; the practice one only changes on this page.
   async function setPolicy(next: Project['policy']) {
-    const before = policy;
     setPolicyState(next);
     if (!project.live) return;
+    setRuleSaved(null);
+    setRuleProblem(null);
+    const mine = ++rule.current.tries;
     let problem = 'That didn’t save. Try again.';
     const saved = await attempt(() => setMergePolicy(project.id, next), (message) => {
       problem = message;
       return false;
     });
-    if (saved) toast(next === 'owner' ? 'Saved: only you merge, after a review' : 'Saved: anyone can merge');
+    if (saved) rule.current.saved = next;
+    // You picked again while this was saving: that one has the last word.
+    if (mine !== rule.current.tries) return;
+    if (saved) setRuleSaved(true);
     else {
-      setPolicyState(before);
-      toastProblem(problem);
+      setPolicyState(rule.current.saved);
+      setRuleProblem(problem);
     }
   }
   // Drafts submitted before reviews were turned off still wait for the owner.
@@ -208,11 +218,14 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
           <div className="card-h members-h">
             <div>
               <h2>Members</h2>
-              {project.inviteCode && project.inviteUntil && <p className="meta">Invite link works until {project.inviteUntil}</p>}
+              <p className="meta">
+                <Said>{memberNews}</Said>
+                {!memberNews && project.inviteCode && project.inviteUntil && `Invite link works until ${project.inviteUntil}`}
+              </p>
             </div>
             {project.inviteCode && (
               <div className="invite">
-                {project.live && <NewInvite projectId={project.id} />}
+                {project.live && <NewInvite projectId={project.id} say={sayMembers} />}
                 <CopyInvite code={project.inviteCode} />
               </div>
             )}
@@ -229,8 +242,8 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 </span>
                 {project.live && owner && m.id && m.role !== 'Owner' && (
                   <span className="member-acts">
-                    <MakeOwner projectId={project.id} userId={m.id} name={m.name} />
-                    <RemoveMember projectId={project.id} userId={m.id} name={m.name} />
+                    <MakeOwner projectId={project.id} userId={m.id} name={m.name} say={sayMembers} />
+                    <RemoveMember projectId={project.id} userId={m.id} name={m.name} say={sayMembers} />
                   </span>
                 )}
               </li>
@@ -250,6 +263,7 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 <strong>Anyone in the project</strong>
                 <span>Members merge their own drafts when they are ready.</span>
               </span>
+              {ruleSaved && policy === 'anyone' && <RuleSaved />}
             </label>
             <label>
               <input type="radio" name="policy" value="owner" checked={policy === 'owner'} onChange={() => setPolicy('owner')} />
@@ -257,13 +271,31 @@ export function ProjectTabs({ project, previews = {} }: { project: Project; prev
                 <strong>Only me, after a review</strong>
                 <span>Members submit drafts. You merge them or send them back with a note.</span>
               </span>
+              {ruleSaved && policy === 'owner' && <RuleSaved />}
             </label>
+            <span className="sr-only" role="status">
+              {ruleSaved && 'Saved'}
+            </span>
+            {ruleProblem && (
+              <p className="alert" role="alert">
+                {ruleProblem}
+              </p>
+            )}
           </fieldset>
           {project.live && <RenameProject project={project} />}
           {project.live && <DeleteProject project={project} />}
         </section>
       )}
     </>
+  );
+}
+
+/** On the merge rule you picked. Said aloud below the choices, so it isn't part of the choice's name. */
+function RuleSaved() {
+  return (
+    <span className="ml-auto self-center" aria-hidden="true">
+      <SaidMark>Saved</SaidMark>
+    </span>
   );
 }
 
@@ -298,12 +330,7 @@ function ReviewLink({ project, documentTitle }: { project: Project; documentTitl
 /** Copies the project's invite link; the label says "Copied" for a moment, and screen readers hear it. */
 function CopyInvite({ code }: { code: string }) {
   const router = useRouter();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const [copied, showCopied] = useBriefly();
   return (
     <button
       className="btn small"
@@ -312,7 +339,7 @@ function CopyInvite({ code }: { code: string }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(`${location.origin}/join/${code}`);
-          setCopied(true);
+          showCopied();
         } catch {
           // No clipboard (an old browser, or permission refused): open the link so it can be copied from the address bar.
           router.push(`/join/${code}`);

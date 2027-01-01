@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { toast, toastProblem } from '@/components/app/Toaster';
+import { Said, useSaid } from '@/components/app/Said';
 import { attempt } from '@/lib/attempt';
 import { saveName } from './actions';
 
@@ -17,6 +17,8 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
   const [name, setName] = useState(stored.name);
   const [pic, setPic] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [saved, setSaved] = useSaid<boolean>();
+  const [problem, setProblem] = useState('');
   const dirty = name.trim() !== stored.name || pic !== stored.pic;
   const initial = (name.trim() || stored.name)[0].toUpperCase();
 
@@ -28,19 +30,20 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
       return;
     }
     setSaving(true);
-    let problem = 'Your profile didn’t save. Try again.';
+    setProblem('');
+    let why = 'Your profile didn’t save. Try again.';
     const ok = await attempt(() => saveName(name), (message) => {
-      problem = message;
+      why = message;
       return false;
     });
     setSaving(false);
     if (!ok) {
-      toastProblem(problem);
+      setProblem(why);
       return;
     }
     setStored({ name: name.trim(), pic });
     setName(name.trim());
-    toast('Profile saved');
+    setSaved(true);
   }
 
   return (
@@ -88,6 +91,7 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
           onChange={(e) => {
             setName(e.target.value);
             setError(false);
+            setSaved(null);
           }}
         />
         <p className="fine" id="name-hint">
@@ -99,8 +103,13 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
           </p>
         )}
       </div>
+      {problem && (
+        <p className="alert" role="alert">
+          {problem}
+        </p>
+      )}
       <div className="save-bar">
-        <span />
+        <Said>{saved && !dirty ? 'Saved' : null}</Said>
         {dirty && (
           <button
             className="btn quiet"
@@ -109,6 +118,7 @@ export function ProfileForm({ initialName, live }: { initialName: string; live: 
               setName(stored.name);
               setPic(stored.pic);
               setError(false);
+              setProblem('');
             }}
           >
             Discard
