@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import * as demo from './demo';
 import { type FileKind, kindOf } from './files';
 import type { DocumentSummary, HistoryEntry, Person, Project, Slot } from './demo';
-import { buildHistory } from './history';
+import { type Against, type ComparedSide, type Comparison, buildHistory, compareVersions } from './history';
 import { comparedFiles, type SavedVersion } from './versioning/review';
 import type { Cell, Doc } from './versioning/types';
 import { hasSupabase } from './supabase/config';
@@ -469,6 +469,33 @@ export async function getHistory(projectId: string, documentId: string, show: nu
     new Map((older ?? []).map((v) => [v.id as string, v.content as Doc])),
   );
   return { project, document: { id: document.id, title: document.title }, entries, canRestore: project.policy === 'anyone' || project.role === 'Owner', more: data.length === show };
+}
+
+/**
+ * A version of a real document beside the one before it on its own line, or
+ * (for an older main version) the current one. Undefined if you can't see it.
+ */
+export async function getComparison(projectId: string, documentId: string, versionId: string, against: Against): Promise<Comparison | undefined> {
+  const supabase = await createClient();
+  const read = () => supabase.from('versions').select('id, parents, number, content, file, documents!inner(project_id)').eq('document_id', documentId).eq('documents.project_id', projectId);
+  const find = async (query: ReturnType<typeof read>) => {
+    const { data, error } = await query.maybeSingle();
+    if (error) throw new Error(`Couldn’t load the version: ${error.message}`);
+    return data;
+  };
+  const [version, current] = await Promise.all([
+    find(read().eq('id', versionId)),
+    against === 'current' ? find(read().is('draft_id', null).order('number', { ascending: false }).limit(1)) : null,
+  ]);
+  if (!version) return undefined;
+  const side = (v: NonNullable<typeof version>): ComparedSide => ({ doc: v.content as Doc, file: v.file ? (v.id as string) : null, number: v.number as number | null });
+  const sheet = kindOf(version.file as string | null) === 'sheet';
+  if (against === 'current') return current ? compareVersions(side(version), side(current), sheet) : undefined;
+  const parent = (version.parents as string[] | null)?.[0];
+  const before = parent ? await find(read().eq('id', parent)) : null;
+  // There is one, but you can't see it: don't pass this version off as the first.
+  if (parent && !before) return undefined;
+  return compareVersions(before ? side(before) : undefined, side(version), sheet);
 }
 
 export type InvitePreview = { code: string; project: { id: string; name: string }; from: Person; expired: boolean };

@@ -55,7 +55,7 @@
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } aside { position: static; } .sheet { padding: 28px 20px; } }
 
     /* ── History: the graph down the left, a card per version (History.tsx) ── */
-    .timeline { --rail-w: var(--rail); margin: 0; padding: 0; list-style: none; }
+    .timeline { --rail-w: min(var(--rail), 200px); margin: 0; padding: 0; list-style: none; }
     .vrow { position: relative; padding: 6px 0 6px calc(var(--rail-w) + 12px); }
     .rail { position: absolute; inset: 0 auto 0 0; width: var(--rail-w); pointer-events: none; }
     .rail svg { display: block; fill: none; stroke-width: 2.5; stroke-linecap: round; }
@@ -80,7 +80,8 @@
 
     .vcard { overflow: hidden; transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, transform 160ms var(--ease-out); }
     .vcard[data-selected] { background: color-mix(in oklab, var(--pc) 7%, var(--surface-strong)); border-color: color-mix(in oklab, var(--pc) 38%, var(--line)); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 22px 48px -26px color-mix(in oklab, var(--pc) 55%, transparent); }
-    .vcard:has(> .vhead:active) { transform: scale(.995); }
+    .vcard:not([data-selected]):has(> .vhead:active) { transform: scale(.995); }
+    .vcard[data-selected] > .vhead:active { background: var(--hover); }
     .vhead { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px 20px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--state) ease; }
     @media (hover: hover) and (pointer: fine) { .vcard:not([data-selected]) > .vhead:hover { background: var(--hover); } }
     .vhead:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
@@ -88,28 +89,35 @@
     .vtop .chip { color: var(--ink); }
     .vtop .chip.now { background: var(--primary); color: var(--on-primary); }
     .vtop .when { margin-left: auto; color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
-    .vhead .msg { margin-top: 4px; font-size: 1.07em; font-weight: 600; letter-spacing: -0.012em; line-height: 1.35; }
+    .vhead .msg { overflow-wrap: anywhere; margin-top: 4px; font-size: 1.07em; font-weight: 600; letter-spacing: -0.012em; line-height: 1.35; }
     .vmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--muted); font-size: .87em; }
     /* How big the change was: added words solid, removed words faint, both in the author's colour. */
     .stats { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
     .stats .bar { display: inline-flex; gap: 2px; width: 56px; height: 6px; padding: 0; border-radius: 3px; background: var(--hover); overflow: hidden; }
     .stats .bar { margin-right: 4px; }
-    .stats .bar i { display: block; min-width: 0; height: 100%; border-radius: 3px; }
+    .stats .bar i { display: block; flex: 0 1 auto; min-width: 0; height: 100%; border-radius: 3px; }
     .stats .bar .add { background: var(--pc); }
     .stats .bar .rem { background: color-mix(in oklab, var(--pc) 32%, transparent); }
-    .stats .plus, .stats .minus { color: var(--ink); font-weight: 600; }
-    .stats .minus { color: var(--muted); }
 
-    /* Opening a card: its height eases open (280ms), closing is quicker (200ms); the text fades in just after. */
-    .vbody-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms var(--ease-out); }
-    .vbody-wrap[data-open] { grid-template-rows: 1fr; transition-duration: 280ms; }
-    .vbody-clip { min-height: 0; overflow: hidden; }
-    .vbody { display: flex; flex-direction: column; border-top: 1px solid var(--line); opacity: 0; transition: opacity 140ms ease; }
-    .vbody-wrap[data-open] .vbody { opacity: 1; transition: opacity 220ms ease 70ms; }
-    .change { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-    .change .doc { margin: 0; font-size: 17px; line-height: 1.5; }
-    .vbody .compare { margin: 0; padding: 14px 20px; border-bottom: 1px solid var(--line); }
-    .vfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px 14px; }
+    .see { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--ink); font-weight: 600; }
+    .see svg { transition: transform 200ms var(--ease-out); }
+    .vcard[data-selected] .see svg { transform: rotate(180deg); }
+
+    /* An open card: both versions' pages (VersionChanges). They scroll inside it, so its title and buttons stay on screen. */
+    .vcard[data-selected] { display: flex; flex-direction: column; max-height: max(480px, calc(100dvh - 96px)); }
+    .vcard:has(.word-wait) { height: 100dvh; /* its full height from the start, so nothing jumps when the pages arrive */ }
+    .vhead, .vfoot { flex: none; }
+    .vbody { flex: 1 1 auto; min-height: 0; outline: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); animation: v-fade 220ms ease; }
+    .vbody > .diff, .vpages, .vsheet { padding: 14px 12px; }
+    .vbody > .diff { --page-gap: 12px; }
+    .vbody :is(.diff-scroll, .vpages, .grid-scroll) { min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain; }
+    .vbody > .diff, .vsheet { min-height: 0; }
+    .vbody :is(.diff-cols, .grid-key) { flex: none; }
+    /* A table scrolls inside its sheet, above the tabs. */
+    .vsheet, .vbody .grid-sheet, .vbody .grid-sheet :is(div:has(> .grid-scroll), div:has(> div > .grid-scroll)):not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
+    .vbody :is(.sheet-tabs, .grid-empty) { flex: none; }
+    .vnote { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 18px 20px; }
+    .vfoot { border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px 14px; }
 
     /* Arriving: the cards rise in one after another and the nodes settle onto the line; once, on load. */
     .vrow .vcard, .vrow .day { animation: v-rise 320ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 38ms); }
@@ -117,15 +125,20 @@
     .rail svg { animation: v-fade 420ms ease backwards; }
 
     @media (max-width: 560px) {
-      .timeline { --rail-w: calc(var(--rail) * .7); }
+      .timeline { --rail-w: min(calc(var(--rail) * .7), 72px); }
+      /* The pages need the whole width: an open card lies over the lines. */
+      .vrow:has(> [data-selected]) { padding-left: 0; }
+      .vrow > [data-selected] { position: relative; background: color-mix(in oklab, var(--pc) 7%, var(--surface-solid)); }
+      .vrow:has(> [data-selected]) .node { visibility: hidden; }
       .vrow { padding-left: calc(var(--rail-w) + 8px); }
       .rail .node { width: 22px; height: 22px; font-size: 10px; }
       .rail .node.is-main { width: 28px; height: 28px; font-size: 12px; }
-      .vhead, .change, .vfoot, .vbody .compare { padding-inline: 16px; }
+      .vhead, .vfoot, .vnote { padding-inline: 16px; }
+      .vbody > .diff, .vpages, .vsheet { padding-inline: 10px; }
       .stats .bar { width: 40px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .vbody-wrap, .vbody-wrap[data-open] { transition: none; }
+      .see svg { transition: none; }
       .vcard:has(> .vhead:active) { transform: none; }
       .vrow .vcard, .vrow .day, .rail .node, .rail svg { animation-name: v-fade; }
     }
@@ -184,16 +197,6 @@
   .app .upstream .meta { margin: 0; }
 }
 
-/* History: a main version next to the current one, before restoring it. */
-@layer components {
-  .app .compare { display: flex; flex-direction: column; gap: 14px; margin: 0; }
-  .app .compare dt { font-weight: 600; font-size: .93em; }
-  .app .compare dd { margin: 4px 0 0; display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: baseline; }
-  .app .compare dd.meta { display: block; }
-  .app .compare .when { color: var(--muted); font-size: .8em; text-transform: uppercase; letter-spacing: .04em; }
-  .app .compare .doc { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 1.5; }
-}
-
 @keyframes v-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes v-node { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
 @keyframes drop-in { from { opacity: 0; transform: scale(0.98); } }
@@ -209,10 +212,10 @@
     .diff ins { color: var(--ink); text-decoration: none; background: color-mix(in oklab, var(--diff-in) 22%, transparent); border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
     /* What each page is; the arrows that jump between changes sit at the right. */
-    .diff-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--page-gap); align-items: baseline; min-height: 34px; margin-bottom: 8px; }
+    .diff-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--page-gap); align-items: center; min-height: 34px; margin-bottom: 8px; }
     .diff-cols > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-inline: 4px; }
     .diff-cols .meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .diff-cols .diff-tools { display: flex; flex: none; align-items: center; gap: 10px; margin-left: auto; align-self: center; }
+    .diff-cols .diff-tools { display: flex; flex: none; align-items: center; gap: 10px; margin-block: -5px; /* taller than the text: centred on its line */ margin-left: auto; align-self: center; }
     .diff-place { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .diff-pages { position: relative; isolation: isolate; padding: 44px 0 52px; }
@@ -244,6 +247,8 @@
     @media (max-width: 720px) {
       .diff-cols { grid-template-columns: 1fr; }
       .diff-cols > div:first-child, .diff-cols > div > :not(.diff-tools) { display: none; }
+      /* In History, say which version the one page is. */
+      .vbody .diff-cols > div:last-child > :not(.diff-tools) { display: block; }
       .diff-pages { padding: 28px 0 32px; }
       .diff-pages::after { display: none; }
       .diff-pages::before { width: auto; right: 0; }

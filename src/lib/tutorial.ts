@@ -90,7 +90,7 @@ export const STEPS: Step[] = [
     title: 'Open an older version',
     body: 'Each card shows who changed what. Open v2, the one Ana merged.',
     at: `${PAPER}/history`,
-    target: '[aria-controls="v-v2"]',
+    target: '[data-version="v2"]',
     shows: '.vcard[data-selected]:not(:has(.chip.now))',
   },
   {

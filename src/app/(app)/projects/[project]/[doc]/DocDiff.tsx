@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DiffRow, DocDiff as Diff } from '@/lib/versioning/diff';
 import { type Block, type Doc, type Run, blockText } from '@/lib/versioning/types';
-import { DiffTools } from './DiffTools';
+import { AtFirstChange, DiffTools } from './DiffTools';
 import { pageMarks } from './pageMarks';
 import { WordDiff } from './WordDiff';
 
@@ -19,18 +19,24 @@ export function DocDiff({
   after,
   locked = false,
   files,
+  atChange,
 }: {
   diff: Diff;
   before: { title: string; meta: string };
   after: { title: string; meta: string };
   locked?: boolean;
   files?: { before: { src: string; doc: Doc }; after: { src: string; doc: Doc } };
+  /** Opens at the first change, in a box that scrolls on its own. */
+  atChange?: boolean;
 }) {
   const rows = (
-    <div className="diff-pages">
-      {diff.rows.map((row) => (
-        <Row key={row.id} row={row} />
-      ))}
+    <div className="diff-scroll">
+      <div className="diff-pages">
+        {diff.rows.map((row) => (
+          <Row key={row.id} row={row} />
+        ))}
+      </div>
+      {atChange && <AtFirstChange />}
     </div>
   );
   const marks = files && pageMarks(diff, files.before.doc, files.after.doc);
@@ -49,6 +55,7 @@ export function DocDiff({
       </div>
       {files && marks ? (
         <WordDiff
+          atChange={atChange}
           before={{ src: files.before.src, label: `${before.title}: ${before.meta}`, marks: marks.before, texts: files.before.doc.map(blockText) }}
           after={{ src: files.after.src, label: `${after.title}: ${after.meta}`, marks: marks.after, texts: files.after.doc.map(blockText) }}
         >

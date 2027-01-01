@@ -60,6 +60,39 @@
   overscroll-behavior: contain;
   padding: 4px 4px 24px 22px;
 }
+/* In History they're inside a card, which fits the screen: they take what its title and buttons leave. */
+.vbody .word-cols:not([hidden]) {
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.vbody .word-col {
+  height: auto;
+  min-height: 0;
+}
+.vbody :is(.word-wait, .vpages:has(.word-wait), .diff:has(.word-wait)) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* The card stays put while the headings come in above it: 14px of padding, 42px of headings. */
+.vbody > .word-wait {
+  padding-top: calc(clamp(24px, 8vh, 72px) + 56px);
+}
+.vpages > .word-wait {
+  padding-top: calc(clamp(24px, 8vh, 72px) + 42px);
+}
+.waited ~ * .upload-card {
+  animation: none;
+}
+/* The pages take the loading card's place. */
+.vbody .word-cols:not([hidden]) {
+  animation: v-fade 160ms ease;
+}
+/* Each heading over its page's edge, past the gutter for the change bars. */
+@media (min-width: 721px) {
+  .vbody .diff:has(> .word-cols:not([hidden])) .diff-cols > div {
+    padding-left: 22px;
+  }
+}
 @media (max-width: 720px) {
   /* One page on a phone: the draft. */
   .word-cols {
