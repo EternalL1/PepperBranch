@@ -11,3 +11,6 @@ export function pageSize(style: CSSStyleDeclaration) {
   if (!style.width) Object.assign(style, PAGE);
   for (const side of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const) style[side] ||= MARGIN;
 }
+
+/** How much of its size a page `width` px wide is shown at, to fit a column `room` px wide. Each page by its own width: a landscape one among portrait ones shrinks more. */
+export const pageScale = (width: number, room: number) => Math.min(1, room / width);
