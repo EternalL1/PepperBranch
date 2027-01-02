@@ -1,6 +1,11 @@
 import Link from 'next/link';
 import { Orchid } from '@/components/Orchid';
 
+/** Readable text, shared with the guides (app/guides). */
+export const PROSE = `mx-auto max-w-3xl px-6 pt-10 pb-20 text-[16px] leading-relaxed text-ink
+  [&_a]:text-accent [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight
+  [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:font-semibold [&_li]:mt-1.5 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6`;
+
 /** The privacy policy and terms: a light page with the logo, a title, its date, and readable prose. */
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
   return (
@@ -18,11 +23,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           </Link>
         </nav>
       </header>
-      <main
-        className="mx-auto max-w-3xl px-6 pt-10 pb-20 text-[16px] leading-relaxed text-ink
-          [&_a]:text-accent [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight
-          [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:font-semibold [&_li]:mt-1.5 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6"
-      >
+      <main className={PROSE}>
         <h1 className="text-4xl font-semibold tracking-tight">{title}</h1>
         <p className="text-muted">Last updated {updated}</p>
         {children}
