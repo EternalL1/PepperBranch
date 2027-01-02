@@ -6,7 +6,7 @@ import { loadFirstPage, loadWordFile } from './wordFile';
 import { showBullet } from './bullets';
 import { spaceLines } from './lineSpacing';
 import { keepElementsInside, keepInside, outside } from './outside';
-import { pageSize } from './pageSize';
+import { pageSize, pageScale } from './pageSize';
 import type { Mark } from './wordMarks';
 import './word.css';
 
@@ -202,13 +202,22 @@ export function WordRender({
     };
   }, [src, side, firstPage, marked]);
 
-  // Fit the pages to the column: a Letter page is 816px wide, wider than a phone.
+  // Fit the pages to the column: a Letter page is 816px wide, wider than a phone, and a landscape one 1056px.
   useEffect(() => {
     const el = box.current;
     if (!el || !ready) return;
+    const pages = [...el.querySelectorAll<HTMLElement>('section')];
     const fit = () => {
-      const page = el.querySelector<HTMLElement>('section');
-      if (page && el.clientWidth) el.style.setProperty('--word-zoom', String(Math.min(1, el.clientWidth / page.offsetWidth)));
+      const room = el.clientWidth;
+      if (!room) return;
+      // Scaled, not zoomed: Safari draws zoomed text no smaller than 9px, so its lines would break elsewhere.
+      // A scaled page still takes its full room, so its margins give back the rest.
+      const sizes = pages.map((p) => [p.offsetWidth, p.offsetHeight, pageScale(p.offsetWidth, room)]);
+      for (const [i, [width, height, scale]] of sizes.entries()) {
+        pages[i].style.transform = scale < 1 ? `scale(${scale})` : '';
+        pages[i].style.margin = `0 ${width * (scale - 1)}px ${height * (scale - 1)}px 0`;
+      }
+      el.style.setProperty('--word-scale', String(Math.max(...sizes.map(([, , scale]) => scale))));
     };
     fit();
     const ro = new ResizeObserver(fit);
