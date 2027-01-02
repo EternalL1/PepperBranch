@@ -57,6 +57,9 @@ export default function Landing() {
         </span>
         <span>Version control for documents.</span>
         <span className="flex gap-4">
+          <Link href="/guides" className="text-muted no-underline hover:text-ink hover:underline">
+            Guides
+          </Link>
           <Link href="/privacy" className="text-muted no-underline hover:text-ink hover:underline">
             Privacy
           </Link>
