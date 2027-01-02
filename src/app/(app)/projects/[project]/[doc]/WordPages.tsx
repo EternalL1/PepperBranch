@@ -6,7 +6,9 @@ import { loadFirstPage, loadWordFile } from './wordFile';
 import { showBullet } from './bullets';
 import { spaceLines } from './lineSpacing';
 import { keepElementsInside, keepInside, outside } from './outside';
-import { pageSize, pageScale } from './pageSize';
+import { metPinch, PinchHint } from './PinchHint';
+import { pageSize } from './pageSize';
+import { type PageZoom, zoomPages } from './pageZoom';
 import type { Mark } from './wordMarks';
 import './word.css';
 
@@ -202,30 +204,34 @@ export function WordRender({
     };
   }, [src, side, firstPage, marked]);
 
-  // Fit the pages to the column: a Letter page is 816px wide, wider than a phone, and a landscape one 1056px.
+  // Fits the pages to the column, and lets two fingers zoom them: a Letter page is 816px wide, wider than a phone.
+  const [zoom, setZoom] = useState(1);
+  const zoomer = useRef<PageZoom>(null);
+  const zoomed = useRef(1);
   useEffect(() => {
-    const el = box.current;
-    if (!el || !ready) return;
-    const pages = [...el.querySelectorAll<HTMLElement>('section')];
-    const fit = () => {
-      const room = el.clientWidth;
-      if (!room) return;
-      // Scaled, not zoomed: Safari draws zoomed text no smaller than 9px, so its lines would break elsewhere.
-      // A scaled page still takes its full room, so its margins give back the rest.
-      const sizes = pages.map((p) => [p.offsetWidth, p.offsetHeight, pageScale(p.offsetWidth, room)]);
-      for (const [i, [width, height, scale]] of sizes.entries()) {
-        pages[i].style.transform = scale < 1 ? `scale(${scale})` : '';
-        pages[i].style.margin = `0 ${width * (scale - 1)}px ${height * (scale - 1)}px 0`;
-      }
-      el.style.setProperty('--word-scale', String(Math.max(...sizes.map(([, , scale]) => scale))));
+    if (!box.current || !ready || hidden) return;
+    // A card's picture stays a picture.
+    const onZoom = (to: number) => {
+      zoomed.current = to;
+      setZoom(to);
+      if (to > 1) metPinch();
     };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ready, hidden]);
+    zoomer.current = zoomPages(box.current, zoomed.current, firstPage ? undefined : onZoom);
+    return () => zoomer.current?.stop();
+  }, [ready, hidden, firstPage]);
 
-  return <div ref={box} className="word-pages" role="document" aria-label={label} hidden={hidden} />;
+  return (
+    <>
+      <div ref={box} className="word-pages" role="document" aria-label={label} hidden={hidden} />
+      {ready && !hidden && !firstPage && <PinchHint />}
+      {!hidden && !firstPage && (
+        <button type="button" className="page-fit" data-on={zoom > 1 || undefined} onClick={() => zoomer.current?.reset()}>
+          Fit
+          <span className="sr-only"> the pages to the screen</span>
+        </button>
+      )}
+    </>
+  );
 }
 
 /**
