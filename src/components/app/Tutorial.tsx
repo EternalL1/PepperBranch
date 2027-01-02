@@ -38,6 +38,11 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener(CHANGED, onChange);
 }
 
+/** Whether the tutorial is on the screen. */
+export function useInTutorial() {
+  return useSyncExternalStore(subscribe, () => read('sessionStorage', STEP), () => null) !== null;
+}
+
 /** A full page load, so a replay finds the practice project as it was at the start. */
 function start() {
   setStep(0);
