@@ -33,6 +33,13 @@ Groups often email copies of a file around, or all edit one shared document at o
 - People don't type in the same document at the same time in vDocs. Each works in their own draft.
 - vDocs isn't made by or affiliated with Google, Microsoft or GitHub.
 
+## Guides
+
+- [How to write a group paper without overwriting each other](https://vdocs.site/guides/group-paper): Google Docs, Word and vDocs compared
+- [How to merge changes from several copies of a Word document](https://vdocs.site/guides/merge-word-documents): with Word's Combine, or with vDocs
+- [Version control for Word documents, without Git](https://vdocs.site/guides/version-control-for-word): keeping every version, and who changed what
+- [What is vDocs?](https://vdocs.site/guides/what-is-vdocs): common questions, answered
+
 ## Pages
 
 - [Home](https://vdocs.site/): what vDocs is and how it works
